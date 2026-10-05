@@ -16,7 +16,7 @@ func TestAnthropicMessagesToGemini(t *testing.T) {
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       []byte(`{"candidates":[{"content":{"role":"model","parts":[{"text":"hello"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":4,"candidatesTokenCount":2},"modelVersion":"gemini-upstream","responseId":"resp_1"}`),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.AnthropicMessagesToGemini(context.Background(), provider.Target{ID: "gemini", Protocol: provider.ProtocolGemini}, "gemini-upstream", http.Header{}, []byte(`{"model":"portable","max_tokens":32,"messages":[{"role":"user","content":"hi"}]}`))
 	if err != nil {
 		t.Fatalf("AnthropicMessagesToGemini() error = %v", err)
@@ -43,7 +43,7 @@ func TestGeminiGenerateContentToAnthropic(t *testing.T) {
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       []byte(`{"id":"msg_1","type":"message","role":"assistant","model":"claude-upstream","content":[{"type":"text","text":"hello"}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":4,"output_tokens":2}}`),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.GeminiGenerateContentToAnthropic(context.Background(), provider.Target{ID: "anthropic", Protocol: provider.ProtocolAnthropic}, "claude-upstream", http.Header{}, []byte(`{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"maxOutputTokens":32}}`))
 	if err != nil {
 		t.Fatalf("GeminiGenerateContentToAnthropic() error = %v", err)

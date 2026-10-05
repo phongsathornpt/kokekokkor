@@ -39,7 +39,7 @@ func TestOpenAIResponsesToAnthropicStreamTranslatesSSE(t *testing.T) {
 		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
 		Body:       io.NopCloser(strings.NewReader(anthropicSSE)),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.OpenAIResponsesToAnthropicStream(
 		context.Background(),
 		provider.Target{ID: "anthropic", Protocol: provider.ProtocolAnthropic, BaseURL: "https://anthropic.example"},

@@ -39,7 +39,7 @@ func TestOpenAIChatToAnthropicStreamTranslatesSSE(t *testing.T) {
 		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
 		Body:       io.NopCloser(strings.NewReader(anthropicSSE)),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.OpenAIChatToAnthropicStream(context.Background(), provider.Target{
 		ID: "anthropic", Protocol: provider.ProtocolAnthropic, BaseURL: "https://anthropic.example",
 	}, "claude-upstream", http.Header{}, []byte(`{"model":"portable","stream":true,"stream_options":{"include_usage":true},"max_tokens":32,"messages":[{"role":"user","content":"hi"}]}`))
@@ -90,7 +90,7 @@ func TestAnthropicMessagesToOpenAIStreamTranslatesSSE(t *testing.T) {
 		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
 		Body:       io.NopCloser(strings.NewReader(openAISSE)),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.AnthropicMessagesToOpenAIStream(context.Background(), provider.Target{
 		ID: "openai", Protocol: provider.ProtocolOpenAI, BaseURL: "https://openai.example",
 	}, "gpt-upstream", http.Header{}, []byte(`{"model":"portable","stream":true,"max_tokens":32,"messages":[{"role":"user","content":"hi"}]}`))

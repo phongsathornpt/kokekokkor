@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 	apptranslation "github.com/phongsathornpt/kokekokkor/internal/application/translation"
 	"github.com/phongsathornpt/kokekokkor/internal/application/upstream"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/forward"
 )
 
 type anthropicCrossProtocolTranslator interface {
@@ -35,7 +35,7 @@ func (h *Handler) serveAnthropicAttempt(w http.ResponseWriter, r *http.Request, 
 		if done, retryErr := handleTranslationError(w, err, allowFallback); done || retryErr != nil {
 			return done, retryErr
 		}
-		return writeAnthropicTranslatedStreamResponse(w, response, allowFallback)
+		return forward.WriteTranslatedStreamResponse(w, response, allowFallback, anthropicResponseCodes, writeError)
 	}
 	if !strings.HasSuffix(r.URL.Path, ":generateContent") {
 		return h.unsupportedAnthropicOperation(w, r, allowFallback)
@@ -48,23 +48,7 @@ func (h *Handler) serveAnthropicAttempt(w http.ResponseWriter, r *http.Request, 
 	if done, retryErr := handleTranslationError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
 	}
-	if upstream.RetryableStatus(response.StatusCode) && allowFallback {
-		return false, fmt.Errorf("retryable Anthropic upstream status %d", response.StatusCode)
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		if retryAfter := response.Header.Get("Retry-After"); retryAfter != "" {
-			w.Header().Set("Retry-After", retryAfter)
-		}
-		writeError(w, response.StatusCode, "UNAVAILABLE", upstream.ErrorMessage(response.Body, response.StatusCode))
-		return true, nil
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if retryAfter := response.Header.Get("Retry-After"); retryAfter != "" {
-		w.Header().Set("Retry-After", retryAfter)
-	}
-	w.WriteHeader(response.StatusCode)
-	_, _ = w.Write(response.Body)
-	return true, nil
+	return forward.WriteTranslatedResponse(w, response, allowFallback, anthropicResponseCodes, writeError)
 }
 
 func (h *Handler) unsupportedAnthropicOperation(w http.ResponseWriter, r *http.Request, allowFallback bool) (bool, error) {
@@ -74,32 +58,4 @@ func (h *Handler) unsupportedAnthropicOperation(w http.ResponseWriter, r *http.R
 	}
 	writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
 	return true, nil
-}
-
-func writeAnthropicTranslatedStreamResponse(w http.ResponseWriter, response upstream.StreamResponse, allowFallback bool) (bool, error) {
-	if response.Body == nil {
-		return false, errors.New("translated stream returned no response body")
-	}
-	defer response.Body.Close()
-	if upstream.RetryableStatus(response.StatusCode) && allowFallback {
-		return false, fmt.Errorf("retryable Anthropic upstream status %d", response.StatusCode)
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		data, err := io.ReadAll(io.LimitReader(response.Body, maxTranslatedStreamErrorBytes))
-		if err != nil {
-			return false, fmt.Errorf("read translated upstream error: %w", err)
-		}
-		if retryAfter := response.Header.Get("Retry-After"); retryAfter != "" {
-			w.Header().Set("Retry-After", retryAfter)
-		}
-		writeError(w, response.StatusCode, "UNAVAILABLE", upstream.ErrorMessage(data, response.StatusCode))
-		return true, nil
-	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	if retryAfter := response.Header.Get("Retry-After"); retryAfter != "" {
-		w.Header().Set("Retry-After", retryAfter)
-	}
-	w.WriteHeader(response.StatusCode)
-	return true, flushStream(w, response.Body)
 }

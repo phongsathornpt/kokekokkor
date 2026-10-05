@@ -37,7 +37,7 @@ func TestOpenAIChatToAnthropicTranslatesBothDirections(t *testing.T) {
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       []byte(`{"id":"msg_1","type":"message","role":"assistant","model":"claude","content":[{"type":"text","text":"hello"}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":4,"output_tokens":2}}`),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.OpenAIChatToAnthropic(context.Background(), provider.Target{
 		ID: "anthropic", Protocol: provider.ProtocolAnthropic, BaseURL: "https://anthropic.example",
 	}, "claude-upstream", http.Header{}, []byte(`{"model":"portable","max_tokens":32,"messages":[{"role":"user","content":"hi"}]}`))

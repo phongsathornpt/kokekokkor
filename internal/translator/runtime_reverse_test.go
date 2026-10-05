@@ -16,7 +16,7 @@ func TestAnthropicMessagesToOpenAITranslatesBothDirections(t *testing.T) {
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       []byte(`{"id":"chatcmpl_1","object":"chat.completion","created":1,"model":"gpt","choices":[{"index":0,"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":2,"total_tokens":6}}`),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.AnthropicMessagesToOpenAI(context.Background(), provider.Target{
 		ID: "openai", Protocol: provider.ProtocolOpenAI, BaseURL: "https://openai.example",
 	}, "gpt-upstream", http.Header{}, []byte(`{"model":"portable","max_tokens":32,"messages":[{"role":"user","content":"hi"}]}`))

@@ -3,6 +3,8 @@ package upstreamhttp
 import (
 	"net/http"
 	"testing"
+
+	"github.com/phongsathornpt/kokekokkor/internal/transport/proxyforward"
 )
 
 func TestClientBoundsResponseHeaders(t *testing.T) {
@@ -11,7 +13,7 @@ func TestClientBoundsResponseHeaders(t *testing.T) {
 	if !ok {
 		t.Fatalf("transport = %T, want *http.Transport", client.httpClient.Transport)
 	}
-	if transport.MaxResponseHeaderBytes != maxResponseHeaderBytes {
-		t.Fatalf("MaxResponseHeaderBytes = %d, want %d", transport.MaxResponseHeaderBytes, maxResponseHeaderBytes)
+	if transport.MaxResponseHeaderBytes != proxyforward.MaxResponseHeaderBytes {
+		t.Fatalf("MaxResponseHeaderBytes = %d, want %d", transport.MaxResponseHeaderBytes, proxyforward.MaxResponseHeaderBytes)
 	}
 }

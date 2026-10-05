@@ -10,6 +10,7 @@ import (
 	apptranslation "github.com/phongsathornpt/kokekokkor/internal/application/translation"
 	"github.com/phongsathornpt/kokekokkor/internal/application/upstream"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/forward"
 )
 
 type geminiChatCrossProtocolTranslator interface {
@@ -58,7 +59,7 @@ func (h *Handler) serveGeminiChatAttempt(w http.ResponseWriter, r *http.Request,
 		if done, retryErr := handleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 			return done, retryErr
 		}
-		return writeAnthropicStreamResponse(w, response, allowFallback)
+		return forward.WriteTranslatedStreamResponse(w, response, allowFallback, geminiResponseCodes, writeError)
 	}
 
 	translator, ok := h.translator.(geminiChatCrossProtocolTranslator)
@@ -69,7 +70,7 @@ func (h *Handler) serveGeminiChatAttempt(w http.ResponseWriter, r *http.Request,
 	if done, retryErr := handleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
 	}
-	return writeGeminiBufferedResponse(w, response, allowFallback)
+	return forward.WriteTranslatedResponse(w, response, allowFallback, geminiResponseCodes, writeError)
 }
 
 func (h *Handler) serveGeminiResponsesAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt routing.Attempt, allowFallback bool) (bool, error) {
@@ -87,7 +88,7 @@ func (h *Handler) serveGeminiResponsesAttempt(w http.ResponseWriter, r *http.Req
 		if done, retryErr := handleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 			return done, retryErr
 		}
-		return writeAnthropicStreamResponse(w, response, allowFallback)
+		return forward.WriteTranslatedStreamResponse(w, response, allowFallback, geminiResponseCodes, writeError)
 	}
 
 	translator, ok := h.translator.(geminiResponsesCrossProtocolTranslator)
@@ -98,7 +99,7 @@ func (h *Handler) serveGeminiResponsesAttempt(w http.ResponseWriter, r *http.Req
 	if done, retryErr := handleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
 	}
-	return writeGeminiBufferedResponse(w, response, allowFallback)
+	return forward.WriteTranslatedResponse(w, response, allowFallback, geminiResponseCodes, writeError)
 }
 
 func (h *Handler) unsupportedGeminiOperation(w http.ResponseWriter, r *http.Request, allowFallback bool) (bool, error) {
@@ -110,21 +111,5 @@ func (h *Handler) unsupportedGeminiOperation(w http.ResponseWriter, r *http.Requ
 		return false, err
 	}
 	writeError(w, http.StatusBadRequest, "unsupported_feature", err.Error())
-	return true, nil
-}
-
-func writeGeminiBufferedResponse(w http.ResponseWriter, response upstream.Response, allowFallback bool) (bool, error) {
-	if upstream.RetryableStatus(response.StatusCode) && allowFallback {
-		return false, fmt.Errorf("retryable Gemini upstream status %d", response.StatusCode)
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		copyRetryAfter(w.Header(), response.Header)
-		writeError(w, response.StatusCode, "upstream_error", upstream.ErrorMessage(response.Body, response.StatusCode))
-		return true, nil
-	}
-
-	copyTranslatedHeaders(w.Header(), response.Header)
-	w.WriteHeader(response.StatusCode)
-	_, _ = w.Write(response.Body)
 	return true, nil
 }

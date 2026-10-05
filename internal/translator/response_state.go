@@ -26,14 +26,17 @@ func newMemoryResponseStateStore() *memoryResponseStateStore {
 }
 
 func (s *memoryResponseStateStore) LoadResponse(_ context.Context, id string) (responsestate.Record, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
 	record, ok := s.responses[id]
+	expired := ok && !record.ExpiresAt.IsZero() && time.Now().After(record.ExpiresAt)
+	s.mu.RUnlock()
 	if !ok {
 		return responsestate.Record{}, responsestate.ErrNotFound
 	}
-	if !record.ExpiresAt.IsZero() && time.Now().After(record.ExpiresAt) {
+	if expired {
+		s.mu.Lock()
 		delete(s.responses, id)
+		s.mu.Unlock()
 		return responsestate.Record{}, responsestate.ErrNotFound
 	}
 	record.Messages = cloneStateMessages(record.Messages)

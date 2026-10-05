@@ -1,38 +1,29 @@
 package gemini
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 
 	"github.com/phongsathornpt/kokekokkor/internal/application/routing"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/forward"
 )
-
-const maxReplayBodyBytes = 64 << 20
-
-var errReplayBodyTooLarge = errors.New("request body exceeds replay limit")
-
-type Forwarder interface {
-	ServeHTTPTo(http.ResponseWriter, *http.Request, provider.Target, bool) error
-}
 
 type Handler struct {
 	target     *provider.Target
 	router     routing.Router
-	forwarder  Forwarder
+	forwarder  forward.Forwarder
 	translator CrossProtocolTranslator
 }
 
-func NewHandler(target *provider.Target, forwarder Forwarder) *Handler {
+func NewHandler(target *provider.Target, forwarder forward.Forwarder) *Handler {
 	return &Handler{target: target, forwarder: forwarder}
 }
 
-func NewRoutedHandler(router routing.Router, target *provider.Target, forwarder Forwarder, translators ...CrossProtocolTranslator) *Handler {
+func NewRoutedHandler(router routing.Router, target *provider.Target, forwarder forward.Forwarder, translators ...CrossProtocolTranslator) *Handler {
 	handler := &Handler{target: target, router: router, forwarder: forwarder}
 	if len(translators) != 0 {
 		handler.translator = translators[0]
@@ -67,9 +58,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	body, err := replayBody(r)
+	body, err := forward.ReplayBody(r)
 	if err != nil {
-		if errors.Is(err, errReplayBodyTooLarge) {
+		if errors.Is(err, forward.ErrReplayBodyTooLarge) {
 			writeError(w, http.StatusRequestEntityTooLarge, "RESOURCE_EXHAUSTED", err.Error())
 			return
 		}
@@ -81,7 +72,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		allowFallback := i < len(plan.Attempts)-1
 		switch attempt.Target.EffectiveProtocol() {
 		case provider.ProtocolGemini:
-			attemptRequest := cloneWithBody(r, body)
+			attemptRequest := forward.CloneWithBody(r, body)
 			if attempt.Model != model {
 				path, rewriteErr := rewriteModelPath(r.URL.Path, attempt.Model)
 				if rewriteErr != nil {
@@ -171,34 +162,6 @@ func rewriteModelPath(path, model string) (string, error) {
 		return "", errors.New("Gemini request path does not contain a model")
 	}
 	return path[:start] + model + rest[end:], nil
-}
-
-func replayBody(r *http.Request) ([]byte, error) {
-	if r.Body == nil || r.Body == http.NoBody {
-		return nil, nil
-	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxReplayBodyBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("read request body: %w", err)
-	}
-	if len(body) > maxReplayBodyBytes {
-		return nil, errReplayBodyTooLarge
-	}
-	return body, nil
-}
-
-func cloneWithBody(r *http.Request, body []byte) *http.Request {
-	clone := r.Clone(r.Context())
-	clone.Header = r.Header.Clone()
-	if len(body) == 0 {
-		clone.Body = http.NoBody
-		clone.ContentLength = 0
-		return clone
-	}
-	clone.Body = io.NopCloser(bytes.NewReader(body))
-	clone.ContentLength = int64(len(body))
-	clone.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
-	return clone
 }
 
 func writeError(w http.ResponseWriter, status int, googleStatus, message string) {

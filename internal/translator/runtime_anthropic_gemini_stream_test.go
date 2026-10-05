@@ -19,7 +19,7 @@ func TestAnthropicMessagesToGeminiStream(t *testing.T) {
 			"data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"hello\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":4,\"candidatesTokenCount\":2},\"modelVersion\":\"gemini-upstream\",\"responseId\":\"gemini_resp_1\"}\n\n",
 		)),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.AnthropicMessagesToGeminiStream(context.Background(), provider.Target{
 		ID: "gemini", Protocol: provider.ProtocolGemini,
 	}, "gemini-upstream", http.Header{}, []byte(`{"model":"portable","max_tokens":32,"stream":true,"messages":[{"role":"user","content":"hi"}]}`))
@@ -55,7 +55,7 @@ func TestGeminiStreamGenerateContentToAnthropic(t *testing.T) {
 				"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
 		)),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.GeminiStreamGenerateContentToAnthropic(context.Background(), provider.Target{
 		ID: "anthropic", Protocol: provider.ProtocolAnthropic,
 	}, "claude-upstream", http.Header{}, []byte(`{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"maxOutputTokens":32}}`))
