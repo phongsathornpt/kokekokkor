@@ -5,7 +5,13 @@ import (
 	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
+
+var anthropicRoles = map[string]llm.Role{
+	"user":      llm.RoleUser,
+	"assistant": llm.RoleAssistant,
+}
 
 type messagesRequest struct {
 	Model        string             `json:"model"`
@@ -53,12 +59,12 @@ func DecodeMessagesRequest(data []byte) (llm.Request, error) {
 		return llm.Request{}, fmt.Errorf("decode Anthropic Messages request: %w", err)
 	}
 
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
+	metadata, err := wireutil.TopLevelMetadata(data, "model", "max_tokens", "system", "messages", "tools", "tool_choice", "thinking", "output_config", "stop_sequences", "temperature", "top_p")
+	if err != nil {
 		return llm.Request{}, fmt.Errorf("decode Anthropic Messages metadata: %w", err)
 	}
-	for _, key := range []string{"model", "max_tokens", "system", "messages", "tools", "tool_choice", "thinking", "output_config", "stop_sequences", "temperature", "top_p"} {
-		delete(raw, key)
+	if metadata == nil {
+		metadata = make(map[string]json.RawMessage)
 	}
 
 	request := llm.Request{
@@ -67,10 +73,10 @@ func DecodeMessagesRequest(data []byte) (llm.Request, error) {
 		Temperature:     wire.Temperature,
 		TopP:            wire.TopP,
 		Stop:            append([]string(nil), wire.Stop...),
-		Metadata:        raw,
+		Metadata:        metadata,
 	}
 
-	if len(wire.System) != 0 && string(wire.System) != "null" {
+	if wireutil.RawNonNull(wire.System) {
 		blocks, err := decodeAnthropicContent(wire.System)
 		if err != nil {
 			return llm.Request{}, fmt.Errorf("decode Anthropic system: %w", err)
@@ -94,25 +100,25 @@ func DecodeMessagesRequest(data []byte) (llm.Request, error) {
 		request.Tools = append(request.Tools, llm.Tool{
 			Name:        tool.Name,
 			Description: tool.Description,
-			InputSchema: cloneAnthropicRaw(tool.InputSchema),
+			InputSchema: wireutil.CloneRaw(tool.InputSchema),
 		})
 	}
 
-	if len(wire.ToolChoice) != 0 && string(wire.ToolChoice) != "null" {
+	if wireutil.RawNonNull(wire.ToolChoice) {
 		choice, err := decodeAnthropicToolChoice(wire.ToolChoice)
 		if err != nil {
 			return llm.Request{}, err
 		}
 		request.ToolChoice = choice
 	}
-	if len(wire.Thinking) != 0 && string(wire.Thinking) != "null" {
+	if wireutil.RawNonNull(wire.Thinking) {
 		reasoning, err := decodeAnthropicThinking(wire.Thinking)
 		if err != nil {
 			return llm.Request{}, err
 		}
 		request.Reasoning = reasoning
 	}
-	if len(wire.OutputConfig) != 0 && string(wire.OutputConfig) != "null" {
+	if wireutil.RawNonNull(wire.OutputConfig) {
 		effort, format, extras, err := decodeAnthropicOutputConfig(wire.OutputConfig)
 		if err != nil {
 			return llm.Request{}, err
@@ -181,7 +187,7 @@ func EncodeMessagesRequest(request llm.Request) ([]byte, error) {
 		wire.Tools = append(wire.Tools, anthropicTool{
 			Name:        tool.Name,
 			Description: tool.Description,
-			InputSchema: cloneAnthropicRaw(tool.InputSchema),
+			InputSchema: wireutil.CloneRaw(tool.InputSchema),
 		})
 	}
 
@@ -203,18 +209,11 @@ func EncodeMessagesRequest(request llm.Request) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode Anthropic Messages request: %w", err)
 	}
-	return mergeAnthropicMetadata(known, request.Metadata)
+	return wireutil.MergeMetadata(known, request.Metadata)
 }
 
 func decodeAnthropicRole(role string) (llm.Role, error) {
-	switch role {
-	case "user":
-		return llm.RoleUser, nil
-	case "assistant":
-		return llm.RoleAssistant, nil
-	default:
-		return "", fmt.Errorf("unsupported Anthropic role %q", role)
-	}
+	return wireutil.DecodeRole(role, "Anthropic", anthropicRoles)
 }
 
 func decodeAnthropicContent(raw json.RawMessage) ([]llm.ContentBlock, error) {
@@ -251,7 +250,7 @@ func decodeAnthropicContent(raw json.RawMessage) ([]llm.ContentBlock, error) {
 			}
 			result = append(result, llm.DocumentBlock{Source: source})
 		case "tool_use":
-			input := cloneAnthropicRaw(block.Input)
+			input := wireutil.CloneRaw(block.Input)
 			if len(input) == 0 {
 				input = []byte(`{}`)
 			}
@@ -444,7 +443,7 @@ func encodeAnthropicThinking(reasoning *llm.ReasoningConfig) (json.RawMessage, e
 	}
 	value := make(map[string]json.RawMessage, len(reasoning.Metadata)+3)
 	for key, raw := range reasoning.Metadata {
-		value[key] = cloneAnthropicRaw(raw)
+		value[key] = wireutil.CloneRaw(raw)
 	}
 
 	mode := reasoning.Mode
@@ -507,7 +506,7 @@ func decodeAnthropicOutputConfig(raw json.RawMessage) (string, *llm.ResponseForm
 		if wire.Type != "json_schema" {
 			return "", nil, nil, fmt.Errorf("unsupported Anthropic output format %q", wire.Type)
 		}
-		format = &llm.ResponseFormat{JSONSchema: cloneAnthropicRaw(wire.Schema), Strict: true}
+		format = &llm.ResponseFormat{JSONSchema: wireutil.CloneRaw(wire.Schema), Strict: true}
 		delete(object, "format")
 	}
 	if len(object) == 0 {
@@ -537,28 +536,4 @@ func encodeAnthropicOutputConfig(reasoning *llm.ReasoningConfig, format *llm.Res
 		return nil, nil
 	}
 	return json.Marshal(value)
-}
-
-func cloneAnthropicRaw(raw json.RawMessage) json.RawMessage {
-	if raw == nil {
-		return nil
-	}
-	return append(json.RawMessage(nil), raw...)
-}
-
-func mergeAnthropicMetadata(known []byte, metadata map[string]json.RawMessage) ([]byte, error) {
-	if len(metadata) == 0 {
-		return known, nil
-	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(known, &object); err != nil {
-		return nil, err
-	}
-	for key, value := range metadata {
-		if _, exists := object[key]; exists {
-			continue
-		}
-		object[key] = cloneAnthropicRaw(value)
-	}
-	return json.Marshal(object)
 }

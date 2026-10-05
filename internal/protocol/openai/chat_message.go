@@ -2,9 +2,9 @@ package openai
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func decodeChatMessages(request *llm.Request, messages []chatMessage) error {
@@ -91,17 +91,13 @@ func encodeChatMessage(message llm.Message) ([]chatMessage, error) {
 	return encoded, nil
 }
 
+var chatRoles = map[string]llm.Role{
+	"system":    llm.RoleSystem,
+	"developer": llm.RoleDeveloper,
+	"user":      llm.RoleUser,
+	"assistant": llm.RoleAssistant,
+}
+
 func decodeChatRole(role string) (llm.Role, error) {
-	switch role {
-	case "system":
-		return llm.RoleSystem, nil
-	case "developer":
-		return llm.RoleDeveloper, nil
-	case "user":
-		return llm.RoleUser, nil
-	case "assistant":
-		return llm.RoleAssistant, nil
-	default:
-		return "", fmt.Errorf("unsupported chat role %q", role)
-	}
+	return wireutil.DecodeRole(role, "chat", chatRoles)
 }

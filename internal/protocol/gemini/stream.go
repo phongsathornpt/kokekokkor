@@ -71,12 +71,7 @@ func (d *geminiStreamDecoder) decodeEvent(event sse.Event) error {
 		}
 	}
 	if chunk.UsageMetadata != nil {
-		usage := llm.Usage{
-			InputTokens:     chunk.UsageMetadata.PromptTokenCount,
-			OutputTokens:    chunk.UsageMetadata.CandidatesTokenCount,
-			CacheReadTokens: chunk.UsageMetadata.CachedContentTokenCount,
-			ReasoningTokens: chunk.UsageMetadata.ThoughtsTokenCount,
-		}
+		usage := usageFromMetadata(chunk.UsageMetadata)
 		if err := d.emit(llm.StreamEvent{Type: llm.StreamEventUsage, Usage: &usage}); err != nil {
 			return err
 		}
@@ -330,14 +325,8 @@ func (e *GenerateContentStreamEncoder) Encode(event llm.StreamEvent) error {
 			return err
 		}
 		e.stopped = true
-		usage := geminiUsageMetadata{
-			PromptTokenCount:        e.latestUsage.InputTokens,
-			CandidatesTokenCount:    e.latestUsage.OutputTokens,
-			CachedContentTokenCount: e.latestUsage.CacheReadTokens,
-			ThoughtsTokenCount:      e.latestUsage.ReasoningTokens,
-			TotalTokenCount:         e.latestUsage.InputTokens + e.latestUsage.OutputTokens,
-		}
-		return e.writeChunk(nil, finish, &usage)
+		usage := usageMetadata(e.latestUsage)
+		return e.writeChunk(nil, finish, usage)
 	case llm.StreamEventReasoningDelta:
 		return fmt.Errorf("reasoning stream events are not supported by Gemini generateContent translation")
 	case llm.StreamEventError:
@@ -357,11 +346,7 @@ func (e *GenerateContentStreamEncoder) writeChunk(parts []geminiPart, finish str
 		ModelVersion:  e.model,
 		ResponseID:    e.responseID,
 	}
-	data, err := json.Marshal(chunk)
-	if err != nil {
-		return err
-	}
-	return sse.Write(e.w, sse.Event{Data: data})
+	return sse.WriteJSON(e.w, "", chunk)
 }
 
 func stringPointer(value string) *string { return &value }

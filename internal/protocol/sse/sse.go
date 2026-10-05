@@ -3,6 +3,7 @@ package sse
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -91,4 +92,13 @@ func Write(w io.Writer, event Event) error {
 	}
 	_, err := io.WriteString(w, "\n")
 	return err
+}
+
+// WriteJSON marshals payload and writes it as a single SSE event.
+func WriteJSON(w io.Writer, name string, payload any) error {
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	return Write(w, Event{Name: name, Data: data})
 }

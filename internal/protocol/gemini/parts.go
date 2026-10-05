@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func decodeGeminiParts(parts []geminiPart, messageIndex int, callNames map[string]string) ([]llm.ContentBlock, map[string]json.RawMessage, error) {
@@ -73,7 +74,7 @@ func decodeGeminiParts(parts []geminiPart, messageIndex int, callNames map[strin
 		}
 
 		raw, _ := json.Marshal(part)
-		metadata = putMetadata(metadata, fmt.Sprintf("gemini.part.%d", i), raw)
+		metadata = wireutil.PutMetadata(metadata, fmt.Sprintf("gemini.part.%d", i), raw)
 	}
 	return blocks, metadata, nil
 }

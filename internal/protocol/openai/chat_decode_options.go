@@ -5,24 +5,25 @@ import (
 	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func chatMetadata(data []byte) (map[string]json.RawMessage, error) {
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf("decode chat metadata: %w", err)
-	}
-	for _, key := range []string{
+	metadata, err := wireutil.TopLevelMetadata(data,
 		"model", "messages", "tools", "tool_choice", "parallel_tool_calls", "max_completion_tokens",
 		"max_tokens", "temperature", "top_p", "stop", "response_format", "reasoning_effort",
-	} {
-		delete(raw, key)
+	)
+	if err != nil {
+		return nil, fmt.Errorf("decode chat metadata: %w", err)
 	}
-	return raw, nil
+	if metadata == nil {
+		metadata = make(map[string]json.RawMessage)
+	}
+	return metadata, nil
 }
 
 func decodeChatOptions(request *llm.Request, wire chatRequest) error {
-	if len(wire.ToolChoice) != 0 && string(wire.ToolChoice) != "null" {
+	if wireutil.RawNonNull(wire.ToolChoice) {
 		choice, err := decodeChatToolChoice(wire.ToolChoice)
 		if err != nil {
 			return err
@@ -35,7 +36,7 @@ func decodeChatOptions(request *llm.Request, wire chatRequest) error {
 		}
 		request.ToolChoice.DisableParallel = true
 	}
-	if len(wire.ResponseFormat) != 0 && string(wire.ResponseFormat) != "null" {
+	if wireutil.RawNonNull(wire.ResponseFormat) {
 		format, err := decodeChatResponseFormat(wire.ResponseFormat)
 		if err != nil {
 			return err
@@ -53,7 +54,7 @@ func decodeChatTools(request *llm.Request, tools []chatTool) {
 		request.Tools = append(request.Tools, llm.Tool{
 			Name:        tool.Function.Name,
 			Description: tool.Function.Description,
-			InputSchema: cloneRaw(tool.Function.Parameters),
+			InputSchema: wireutil.CloneRaw(tool.Function.Parameters),
 		})
 	}
 }

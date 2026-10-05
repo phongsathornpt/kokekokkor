@@ -3,7 +3,6 @@ package openai
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -377,11 +376,7 @@ func (e *ResponsesStreamEncoder) write(eventType string, fields map[string]any) 
 	fields["type"] = eventType
 	fields["sequence_number"] = e.sequence
 	e.sequence++
-	data, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	return sse.Write(e.w, sse.Event{Name: eventType, Data: data})
+	return sse.WriteJSON(e.w, eventType, fields)
 }
 
 func (e *ResponsesStreamEncoder) snapshot(status string, incomplete any, completed bool) responsesStreamSnapshot {
@@ -390,7 +385,7 @@ func (e *ResponsesStreamEncoder) snapshot(status string, incomplete any, complet
 		now := time.Now().Unix()
 		completedAt = &now
 	}
-	usage := encodeResponsesStreamUsage(e.latestUsage)
+	usage := encodeResponsesUsage(e.latestUsage)
 	var previousResponseID any
 	if e.previousResponseID != "" {
 		previousResponseID = e.previousResponseID
@@ -445,19 +440,4 @@ func NormalizeResponsesID(upstreamID string) string {
 		return "resp_gateway"
 	}
 	return "resp_" + upstreamID
-}
-
-func encodeResponsesStreamUsage(usage llm.Usage) responseUsage {
-	return responseUsage{
-		InputTokens: usage.InputTokens,
-		InputTokensDetails: responseInputTokenDetails{
-			CachedTokens:     usage.CacheReadTokens,
-			CacheWriteTokens: usage.CacheWriteTokens,
-		},
-		OutputTokens: usage.OutputTokens,
-		OutputTokensDetail: responseOutputTokenDetails{
-			ReasoningTokens: usage.ReasoningTokens,
-		},
-		TotalTokens: usage.InputTokens + usage.OutputTokens,
-	}
 }

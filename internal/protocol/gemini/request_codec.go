@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func GenerateContentPath(model string) (string, error) {
@@ -23,15 +24,15 @@ func DecodeGenerateContentRequest(data []byte) (llm.Request, error) {
 		return llm.Request{}, fmt.Errorf("decode Gemini generateContent request: %w", err)
 	}
 
-	metadata, err := topLevelMetadata(data, "contents", "tools", "toolConfig", "systemInstruction", "generationConfig")
+	metadata, err := wireutil.TopLevelMetadata(data, "contents", "tools", "toolConfig", "systemInstruction", "generationConfig")
 	if err != nil {
 		return llm.Request{}, err
 	}
-	if raw := nestedExtras(data, "generationConfig", "maxOutputTokens", "temperature", "topP", "stopSequences", "thinkingConfig", "responseFormat"); len(raw) != 0 {
-		metadata = putMetadata(metadata, "gemini.generationConfig", raw)
+	if raw := wireutil.NestedExtras(data, "generationConfig", "maxOutputTokens", "temperature", "topP", "stopSequences", "thinkingConfig", "responseFormat"); len(raw) != 0 {
+		metadata = wireutil.PutMetadata(metadata, "gemini.generationConfig", raw)
 	}
-	if raw := nestedExtras(data, "toolConfig", "functionCallingConfig"); len(raw) != 0 {
-		metadata = putMetadata(metadata, "gemini.toolConfig", raw)
+	if raw := wireutil.NestedExtras(data, "toolConfig", "functionCallingConfig"); len(raw) != 0 {
+		metadata = wireutil.PutMetadata(metadata, "gemini.toolConfig", raw)
 	}
 
 	request := llm.Request{Metadata: metadata}
@@ -253,15 +254,14 @@ func encodeGeminiThinking(reasoning llm.ReasoningConfig) (*geminiThinkingConfig,
 	return config, nil
 }
 
+var geminiRoles = map[string]llm.Role{
+	"":      llm.RoleUser,
+	"user":  llm.RoleUser,
+	"model": llm.RoleAssistant,
+}
+
 func decodeGeminiRole(role string) (llm.Role, error) {
-	switch role {
-	case "", "user":
-		return llm.RoleUser, nil
-	case "model":
-		return llm.RoleAssistant, nil
-	default:
-		return "", fmt.Errorf("unsupported Gemini role %q", role)
-	}
+	return wireutil.DecodeRole(role, "Gemini", geminiRoles)
 }
 
 func decodeGeminiToolChoice(config geminiFunctionCallingConfig) (*llm.ToolChoice, error) {

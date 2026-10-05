@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func decodeResponsesTextConfig(raw json.RawMessage) (*llm.ResponseFormat, json.RawMessage, error) {
@@ -37,11 +38,11 @@ func decodeResponsesTextConfig(raw json.RawMessage) (*llm.ResponseFormat, json.R
 			responseFormat = &llm.ResponseFormat{
 				Name:        format.Name,
 				Description: format.Description,
-				JSONSchema:  cloneRaw(format.Schema),
+				JSONSchema:  wireutil.CloneRaw(format.Schema),
 				Strict:      format.Strict,
 			}
 		default:
-			object["format"] = cloneRaw(formatRaw)
+			object["format"] = wireutil.CloneRaw(formatRaw)
 		}
 	}
 	if len(object) == 0 {

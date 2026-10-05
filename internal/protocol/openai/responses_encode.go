@@ -48,18 +48,7 @@ func EncodeResponsesResponse(response llm.Response) ([]byte, error) {
 		Store:              response.Store,
 		Output:             output,
 		OutputText:         outputText,
-		Usage: responseUsage{
-			InputTokens: response.Usage.InputTokens,
-			InputTokensDetails: responseInputTokenDetails{
-				CachedTokens:     response.Usage.CacheReadTokens,
-				CacheWriteTokens: response.Usage.CacheWriteTokens,
-			},
-			OutputTokens: response.Usage.OutputTokens,
-			OutputTokensDetail: responseOutputTokenDetails{
-				ReasoningTokens: response.Usage.ReasoningTokens,
-			},
-			TotalTokens: response.Usage.InputTokens + response.Usage.OutputTokens,
-		},
+		Usage:              encodeResponsesUsage(response.Usage),
 	}
 	if status == "completed" {
 		wire.CompletedAt = now
@@ -70,6 +59,21 @@ func EncodeResponsesResponse(response llm.Response) ([]byte, error) {
 		return nil, fmt.Errorf("encode OpenAI Responses response: %w", err)
 	}
 	return encoded, nil
+}
+
+func encodeResponsesUsage(usage llm.Usage) responseUsage {
+	return responseUsage{
+		InputTokens: usage.InputTokens,
+		InputTokensDetails: responseInputTokenDetails{
+			CachedTokens:     usage.CacheReadTokens,
+			CacheWriteTokens: usage.CacheWriteTokens,
+		},
+		OutputTokens: usage.OutputTokens,
+		OutputTokensDetail: responseOutputTokenDetails{
+			ReasoningTokens: usage.ReasoningTokens,
+		},
+		TotalTokens: usage.InputTokens + usage.OutputTokens,
+	}
 }
 
 func encodeResponsesOutput(response llm.Response) ([]responseOutputItem, string, error) {
