@@ -126,7 +126,9 @@ func (r *Runtime) runBackgroundResponses(ctx context.Context, id string, plan re
 				record.Payload = payload
 				record.Status = "failed"
 				record.Continuable = false
-				_ = r.responseState.SaveResponse(context.Background(), id, record)
+				if err := r.responseState.SaveResponse(context.Background(), id, record); err != nil {
+					r.logger.Warn("persist failed background response", "response", id, "error", err)
+				}
 			}
 		}
 	}
@@ -190,7 +192,9 @@ func (r *Runtime) setBackgroundStatus(id, status, message string) {
 	record.Payload = payload
 	record.Status = status
 	record.Continuable = false
-	_ = r.responseState.SaveResponse(ctx, id, record)
+	if err := r.responseState.SaveResponse(ctx, id, record); err != nil {
+		r.logger.Warn("persist background response status", "response", id, "status", status, "error", err)
+	}
 }
 
 func newGatewayResponseID() (string, error) {

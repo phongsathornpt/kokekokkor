@@ -19,7 +19,7 @@ func TestOpenAIChatToGeminiStreamTranslatesSSE(t *testing.T) {
 			"data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"hello\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":4,\"candidatesTokenCount\":2},\"modelVersion\":\"gemini-upstream\",\"responseId\":\"gemini_resp_1\"}\n\n",
 		)),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.OpenAIChatToGeminiStream(context.Background(), provider.Target{
 		ID: "gemini", Protocol: provider.ProtocolGemini, BaseURL: "https://gemini.example",
 	}, "gemini-upstream", http.Header{}, []byte(`{"model":"portable","stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}]}`))
@@ -51,7 +51,7 @@ func TestOpenAIResponsesToGeminiStreamTranslatesLifecycle(t *testing.T) {
 			"data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"hello\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":4,\"candidatesTokenCount\":2},\"modelVersion\":\"gemini-upstream\",\"responseId\":\"gemini_resp_2\"}\n\n",
 		)),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.OpenAIResponsesToGeminiStream(context.Background(), provider.Target{
 		ID: "gemini", Protocol: provider.ProtocolGemini, BaseURL: "https://gemini.example",
 	}, "gemini-upstream", http.Header{}, []byte(`{"model":"portable","stream":true,"stream_options":{"include_obfuscation":false},"input":"hi"}`))
@@ -91,7 +91,7 @@ func TestGeminiStreamGenerateContentToOpenAITranslatesNativeSSE(t *testing.T) {
 			``,
 		}, "\n"))),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.GeminiStreamGenerateContentToOpenAI(context.Background(), provider.Target{
 		ID: "openai", Protocol: provider.ProtocolOpenAI, BaseURL: "https://openai.example",
 	}, "gpt-upstream", http.Header{}, []byte(`{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}`))

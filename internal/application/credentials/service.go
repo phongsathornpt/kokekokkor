@@ -126,7 +126,7 @@ func (s *Service) update(ctx context.Context, providerID string, value *string) 
 	if err := s.apply(ctx, cloneValues(next)); err != nil {
 		rollbackErr := s.rollback(ctx, ref, hadOld, oldValue)
 		if rollbackErr != nil {
-			return fmt.Errorf("apply runtime credentials: %w; rollback persistence: %v", err, rollbackErr)
+			return fmt.Errorf("apply runtime credentials: %w; rollback persistence: %w", err, rollbackErr)
 		}
 		return fmt.Errorf("apply runtime credentials: %w", err)
 	}

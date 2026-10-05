@@ -89,9 +89,9 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
 
 	bufferedUpstream := upstreamhttp.NewWithBearerTokenResolver(cfg.Anthropic.Version, oauth.bearerTokens)
-	crossProtocol := translator.New(bufferedUpstream)
+	crossProtocol := translator.New(logger, bufferedUpstream)
 	if catalogStore != nil {
-		crossProtocol = translator.NewWithResponseStateStore(bufferedUpstream, catalogStore)
+		crossProtocol = translator.NewWithResponseStateStore(logger, bufferedUpstream, catalogStore)
 	}
 
 	openAIUpstream := openaicompat.NewWithBearerTokenResolver(logger, oauth.bearerTokens)

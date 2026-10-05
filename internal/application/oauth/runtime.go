@@ -24,7 +24,9 @@ type RuntimeTokenResolver struct {
 	providers map[string]domainoauth.Provider
 	now       func() time.Time
 	skew      time.Duration
-	mu        sync.Mutex
+
+	locksMu sync.Mutex
+	locks   map[string]*sync.Mutex
 }
 
 func NewRuntimeTokenResolver(tokens TokenRepository, refresher Refresher, providers map[string]domainoauth.Provider) *RuntimeTokenResolver {
@@ -43,20 +45,27 @@ func (r *RuntimeTokenResolver) BearerToken(ctx context.Context, providerID strin
 		return "", false, nil
 	}
 
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	tokens, found, err := r.loadTokens(ctx, providerID)
+	if err != nil || !found {
+		return "", false, err
+	}
+	if r.fresh(tokens) {
+		return tokens.AccessToken, true, nil
+	}
 
-	tokens, err := r.tokens.Get(ctx, providerID)
-	if errors.Is(err, ErrTokenNotFound) {
-		return "", false, nil
+	// Refresh under a per-provider lock so concurrent requests for the same
+	// provider share one refresh instead of stampeding the token endpoint.
+	// Providers never block each other, and the valid-token path above needs
+	// no lock at all.
+	lock := r.lockFor(providerID)
+	lock.Lock()
+	defer lock.Unlock()
+
+	tokens, found, err = r.loadTokens(ctx, providerID)
+	if err != nil || !found {
+		return "", false, err
 	}
-	if err != nil {
-		return "", false, fmt.Errorf("load OAuth token set for %q: %w", providerID, err)
-	}
-	if tokens.AccessToken == "" {
-		return "", false, fmt.Errorf("OAuth token set for %q has no access token", providerID)
-	}
-	if tokens.ExpiresAt.IsZero() || r.now().UTC().Add(r.skew).Before(tokens.ExpiresAt) {
+	if r.fresh(tokens) {
 		return tokens.AccessToken, true, nil
 	}
 
@@ -90,4 +99,36 @@ func (r *RuntimeTokenResolver) BearerToken(ctx context.Context, providerID strin
 		return "", false, fmt.Errorf("persist refreshed OAuth token for %q: %w", providerID, err)
 	}
 	return refreshed.AccessToken, true, nil
+}
+
+func (r *RuntimeTokenResolver) lockFor(providerID string) *sync.Mutex {
+	r.locksMu.Lock()
+	defer r.locksMu.Unlock()
+	if r.locks == nil {
+		r.locks = make(map[string]*sync.Mutex)
+	}
+	lock, ok := r.locks[providerID]
+	if !ok {
+		lock = &sync.Mutex{}
+		r.locks[providerID] = lock
+	}
+	return lock
+}
+
+func (r *RuntimeTokenResolver) loadTokens(ctx context.Context, providerID string) (domainoauth.TokenSet, bool, error) {
+	tokens, err := r.tokens.Get(ctx, providerID)
+	if errors.Is(err, ErrTokenNotFound) {
+		return domainoauth.TokenSet{}, false, nil
+	}
+	if err != nil {
+		return domainoauth.TokenSet{}, false, fmt.Errorf("load OAuth token set for %q: %w", providerID, err)
+	}
+	if tokens.AccessToken == "" {
+		return domainoauth.TokenSet{}, false, fmt.Errorf("OAuth token set for %q has no access token", providerID)
+	}
+	return tokens, true, nil
+}
+
+func (r *RuntimeTokenResolver) fresh(tokens domainoauth.TokenSet) bool {
+	return tokens.ExpiresAt.IsZero() || r.now().UTC().Add(r.skew).Before(tokens.ExpiresAt)
 }

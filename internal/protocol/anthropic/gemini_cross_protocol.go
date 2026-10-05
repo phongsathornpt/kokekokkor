@@ -10,6 +10,7 @@ import (
 	apptranslation "github.com/phongsathornpt/kokekokkor/internal/application/translation"
 	"github.com/phongsathornpt/kokekokkor/internal/application/upstream"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/forward"
 )
 
 type geminiCrossProtocolTranslator interface {
@@ -43,7 +44,7 @@ func (h *Handler) serveGeminiAttempt(w http.ResponseWriter, r *http.Request, bod
 		if done, retryErr := handleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 			return done, retryErr
 		}
-		return writeGeminiTranslatedStreamResponse(w, response, allowFallback)
+		return forward.WriteTranslatedStreamResponse(w, response, allowFallback, geminiResponseCodes, writeError)
 	}
 	translator, ok := h.translator.(geminiCrossProtocolTranslator)
 	if !ok {
@@ -53,39 +54,5 @@ func (h *Handler) serveGeminiAttempt(w http.ResponseWriter, r *http.Request, bod
 	if done, retryErr := handleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
 	}
-	if upstream.RetryableStatus(response.StatusCode) && allowFallback {
-		return false, fmt.Errorf("retryable Gemini upstream status %d", response.StatusCode)
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		copyRetryAfter(w.Header(), response.Header)
-		writeError(w, response.StatusCode, "api_error", upstream.ErrorMessage(response.Body, response.StatusCode))
-		return true, nil
-	}
-	copyTranslatedHeaders(w.Header(), response.Header)
-	w.WriteHeader(response.StatusCode)
-	_, _ = w.Write(response.Body)
-	return true, nil
-}
-
-func writeGeminiTranslatedStreamResponse(w http.ResponseWriter, response upstream.StreamResponse, allowFallback bool) (bool, error) {
-	if response.Body == nil {
-		return false, errors.New("translated stream returned no response body")
-	}
-	defer response.Body.Close()
-	if upstream.RetryableStatus(response.StatusCode) && allowFallback {
-		return false, fmt.Errorf("retryable Gemini upstream status %d", response.StatusCode)
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		message, err := translatedStreamError(response.Body, response.StatusCode)
-		if err != nil {
-			return false, err
-		}
-		copyRetryAfter(w.Header(), response.Header)
-		writeError(w, response.StatusCode, "api_error", message)
-		return true, nil
-	}
-	copyTranslatedHeaders(w.Header(), response.Header)
-	w.WriteHeader(response.StatusCode)
-	_ = flushCopy(w, response.Body)
-	return true, nil
+	return forward.WriteTranslatedResponse(w, response, allowFallback, geminiResponseCodes, writeError)
 }

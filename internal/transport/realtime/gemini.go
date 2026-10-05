@@ -13,20 +13,17 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	openaiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/openai"
 	"github.com/phongsathornpt/kokekokkor/internal/translator"
+	"github.com/phongsathornpt/kokekokkor/internal/transport/proxyforward"
 	ws "github.com/phongsathornpt/kokekokkor/internal/transport/websocket"
 )
 
 const geminiLivePath = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
 
-type bearerTokenResolver interface {
-	BearerToken(context.Context, string) (string, bool, error)
-}
-
 type GeminiBridge struct {
-	bearerTokens bearerTokenResolver
+	bearerTokens proxyforward.BearerTokenResolver
 }
 
-func NewGeminiBridge(bearerTokens bearerTokenResolver) *GeminiBridge {
+func NewGeminiBridge(bearerTokens proxyforward.BearerTokenResolver) *GeminiBridge {
 	return &GeminiBridge{bearerTokens: bearerTokens}
 }
 
@@ -55,17 +52,25 @@ func (b *GeminiBridge) ServeOpenAIRealtimeToGemini(w http.ResponseWriter, r *htt
 	defer downstream.Close()
 	defer upstream.Close()
 
-	created, err := openaiProtocol.EncodeRealtimeSessionCreated(requestedModel)
-	if err != nil {
-		return nil
-	}
-	if err := downstream.WriteText(r.Context(), created); err != nil {
-		return nil
+	if err := sendSessionCreated(downstream, r.Context(), requestedModel); err != nil {
+		// The downstream socket is already upgraded, so report the failure as
+		// a Realtime error event instead of leaving the session silent.
+		if payload, encodeErr := openaiProtocol.EncodeRealtimeError("session_error", err.Error()); encodeErr == nil {
+			_ = downstream.WriteText(r.Context(), payload)
+		}
 	}
 
 	bridge := translator.NewRealtimeSessionBridge(targetModel)
 	b.runSession(r.Context(), downstream, upstream, bridge)
 	return nil
+}
+
+func sendSessionCreated(downstream *ws.Conn, ctx context.Context, model string) error {
+	created, err := openaiProtocol.EncodeRealtimeSessionCreated(model)
+	if err != nil {
+		return err
+	}
+	return downstream.WriteText(ctx, created)
 }
 
 func (b *GeminiBridge) upstreamHandshake(ctx context.Context, target provider.Target) (string, http.Header, error) {

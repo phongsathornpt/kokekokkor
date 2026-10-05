@@ -16,7 +16,7 @@ func TestOpenAIChatToGeminiTranslatesRequestAndResponse(t *testing.T) {
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       []byte(`{"responseId":"resp_1","modelVersion":"gemini-upstream","candidates":[{"content":{"role":"model","parts":[{"text":"hello"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":4,"candidatesTokenCount":2}}`),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.OpenAIChatToGemini(context.Background(), provider.Target{
 		ID: "gemini", Protocol: provider.ProtocolGemini, BaseURL: "https://gemini.example",
 	}, "gemini-upstream", http.Header{}, []byte(`{"model":"portable","messages":[{"role":"system","content":"be concise"},{"role":"user","content":"hi"}]}`))
@@ -64,7 +64,7 @@ func TestGeminiGenerateContentToOpenAITranslatesRequestAndResponse(t *testing.T)
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       []byte(`{"id":"chatcmpl_1","object":"chat.completion","created":1,"model":"gpt-upstream","choices":[{"index":0,"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}`),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.GeminiGenerateContentToOpenAI(context.Background(), provider.Target{
 		ID: "openai", Protocol: provider.ProtocolOpenAI, BaseURL: "https://openai.example",
 	}, "gpt-upstream", http.Header{}, []byte(`{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"maxOutputTokens":32}}`))

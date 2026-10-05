@@ -4,16 +4,32 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/phongsathornpt/kokekokkor/internal/application/routing"
 	apptranslation "github.com/phongsathornpt/kokekokkor/internal/application/translation"
 	"github.com/phongsathornpt/kokekokkor/internal/application/upstream"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/forward"
 )
 
-const maxTranslatedStreamErrorBytes = 1 << 20
+// openAITranslationCodes classifies translation failures for Anthropic
+// clients; the same codes apply to every upstream protocol.
+var openAITranslationCodes = forward.ErrorCodes{
+	Response:    "api_error",
+	Request:     "invalid_request_error",
+	Unsupported: "invalid_request_error",
+}
+
+var openAIResponseCodes = forward.ErrorCodes{
+	Upstream: "api_error",
+	Label:    "OpenAI",
+}
+
+var geminiResponseCodes = forward.ErrorCodes{
+	Upstream: "api_error",
+	Label:    "Gemini",
+}
 
 type CrossProtocolTranslator interface {
 	AnthropicMessagesToOpenAI(context.Context, provider.Target, string, http.Header, []byte) (upstream.Response, error)
@@ -52,20 +68,7 @@ func (h *Handler) serveOpenAIBufferedAttempt(w http.ResponseWriter, r *http.Requ
 	if done, retryErr := handleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
 	}
-
-	if upstream.RetryableStatus(response.StatusCode) && allowFallback {
-		return false, fmt.Errorf("retryable OpenAI upstream status %d", response.StatusCode)
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		copyRetryAfter(w.Header(), response.Header)
-		writeError(w, response.StatusCode, "api_error", upstream.ErrorMessage(response.Body, response.StatusCode))
-		return true, nil
-	}
-
-	copyTranslatedHeaders(w.Header(), response.Header)
-	w.WriteHeader(response.StatusCode)
-	_, _ = w.Write(response.Body)
-	return true, nil
+	return forward.WriteTranslatedResponse(w, response, allowFallback, openAIResponseCodes, writeError)
 }
 
 func (h *Handler) serveOpenAIStreamAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt routing.Attempt, allowFallback bool) (bool, error) {
@@ -73,98 +76,9 @@ func (h *Handler) serveOpenAIStreamAttempt(w http.ResponseWriter, r *http.Reques
 	if done, retryErr := handleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
 	}
-	if response.Body == nil {
-		return false, errors.New("translated stream returned no response body")
-	}
-	defer response.Body.Close()
-
-	if upstream.RetryableStatus(response.StatusCode) && allowFallback {
-		return false, fmt.Errorf("retryable OpenAI upstream status %d", response.StatusCode)
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		message, readErr := translatedStreamError(response.Body, response.StatusCode)
-		if readErr != nil {
-			return false, readErr
-		}
-		copyRetryAfter(w.Header(), response.Header)
-		writeError(w, response.StatusCode, "api_error", message)
-		return true, nil
-	}
-
-	copyTranslatedHeaders(w.Header(), response.Header)
-	w.WriteHeader(response.StatusCode)
-	_ = flushCopy(w, response.Body)
-	return true, nil
+	return forward.WriteTranslatedStreamResponse(w, response, allowFallback, openAIResponseCodes, writeError)
 }
 
 func handleCrossProtocolError(w http.ResponseWriter, err error, allowFallback bool) (bool, error) {
-	if err == nil {
-		return false, nil
-	}
-	var responseErr apptranslation.ResponseError
-	if errors.As(err, &responseErr) {
-		writeError(w, http.StatusBadGateway, "api_error", err.Error())
-		return true, nil
-	}
-	var requestErr apptranslation.RequestError
-	if errors.As(err, &requestErr) {
-		writeError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
-		return true, nil
-	}
-	if errors.Is(err, apptranslation.ErrUnsupported) {
-		if allowFallback {
-			return false, err
-		}
-		writeError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
-		return true, nil
-	}
-	return false, err
-}
-
-func translatedStreamError(body io.Reader, status int) (string, error) {
-	data, err := io.ReadAll(io.LimitReader(body, maxTranslatedStreamErrorBytes))
-	if err != nil {
-		return "", fmt.Errorf("read translated upstream error: %w", err)
-	}
-	return upstream.ErrorMessage(data, status), nil
-}
-
-func flushCopy(w http.ResponseWriter, r io.Reader) error {
-	flusher, _ := w.(http.Flusher)
-	buffer := make([]byte, 32<<10)
-	for {
-		n, readErr := r.Read(buffer)
-		if n > 0 {
-			if _, err := w.Write(buffer[:n]); err != nil {
-				return err
-			}
-			if flusher != nil {
-				flusher.Flush()
-			}
-		}
-		if readErr != nil {
-			if errors.Is(readErr, io.EOF) {
-				return nil
-			}
-			return readErr
-		}
-	}
-}
-
-func copyTranslatedHeaders(dst, src http.Header) {
-	if contentType := src.Get("Content-Type"); contentType != "" {
-		dst.Set("Content-Type", contentType)
-	} else {
-		dst.Set("Content-Type", "application/json")
-	}
-	if cacheControl := src.Get("Cache-Control"); cacheControl != "" {
-		dst.Set("Cache-Control", cacheControl)
-	}
-	copyRetryAfter(dst, src)
-}
-
-func copyRetryAfter(dst, src http.Header) {
-	if retryAfter := src.Get("Retry-After"); retryAfter != "" {
-		dst.Set("Retry-After", retryAfter)
-	}
+	return forward.HandleTranslationError(w, err, allowFallback, openAITranslationCodes, writeError)
 }

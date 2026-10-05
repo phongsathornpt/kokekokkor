@@ -16,7 +16,7 @@ func TestOpenAIResponsesToGeminiTranslatesBufferedRequestAndResponse(t *testing.
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       []byte(`{"candidates":[{"content":{"role":"model","parts":[{"text":"hello"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":4,"candidatesTokenCount":2,"thoughtsTokenCount":1},"modelVersion":"gemini-upstream","responseId":"gemini_resp_1"}`),
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 	response, err := runtime.OpenAIResponsesToGemini(context.Background(), provider.Target{
 		ID: "gemini", Protocol: provider.ProtocolGemini, BaseURL: "https://gemini.example",
 	}, "gemini-upstream", http.Header{}, []byte(`{"model":"portable","instructions":"be concise","input":"hi","max_output_tokens":32}`))

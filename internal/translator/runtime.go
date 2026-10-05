@@ -3,6 +3,8 @@ package translator
 import (
 	"context"
 	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"sync"
 
@@ -17,21 +19,26 @@ import (
 type Runtime struct {
 	client        upstream.Client
 	responseState responsestate.Store
+	logger        *slog.Logger
 	backgroundMu  sync.Mutex
 	background    map[string]backgroundJob
 }
 
-func New(client upstream.Client) *Runtime {
-	return NewWithResponseStateStore(client, newMemoryResponseStateStore())
+func New(logger *slog.Logger, client upstream.Client) *Runtime {
+	return NewWithResponseStateStore(logger, client, newMemoryResponseStateStore())
 }
 
-func NewWithResponseStateStore(client upstream.Client, responseState responsestate.Store) *Runtime {
+func NewWithResponseStateStore(logger *slog.Logger, client upstream.Client, responseState responsestate.Store) *Runtime {
 	if responseState == nil {
 		responseState = newMemoryResponseStateStore()
+	}
+	if logger == nil {
+		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
 	return &Runtime{
 		client:        client,
 		responseState: responseState,
+		logger:        logger,
 		background:    make(map[string]backgroundJob),
 	}
 }

@@ -25,7 +25,7 @@ func TestTranslatedBackgroundResponsesCompletesStoredResource(t *testing.T) {
 			Body:       []byte(`{"id":"msg_bg","type":"message","role":"assistant","model":"claude","content":[{"type":"text","text":"finished"}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":4,"output_tokens":2}}`),
 		}, nil
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 
 	response, err := runtime.OpenAIResponsesToAnthropic(context.Background(), provider.Target{
 		ID: "anthropic", Protocol: provider.ProtocolAnthropic, BaseURL: "https://anthropic.example",
@@ -87,7 +87,7 @@ func TestTranslatedBackgroundResponsesCanBeCancelled(t *testing.T) {
 		<-ctx.Done()
 		return upstream.Response{}, ctx.Err()
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 
 	response, err := runtime.OpenAIResponsesToAnthropic(context.Background(), provider.Target{
 		ID: "anthropic", Protocol: provider.ProtocolAnthropic, BaseURL: "https://anthropic.example",
@@ -130,7 +130,7 @@ func TestDeletingActiveBackgroundResponseDoesNotRecreateResource(t *testing.T) {
 		close(cancelled)
 		return upstream.Response{}, ctx.Err()
 	}}
-	runtime := New(client)
+	runtime := New(nil, client)
 
 	response, err := runtime.OpenAIResponsesToAnthropic(context.Background(), provider.Target{
 		ID: "anthropic", Protocol: provider.ProtocolAnthropic, BaseURL: "https://anthropic.example",

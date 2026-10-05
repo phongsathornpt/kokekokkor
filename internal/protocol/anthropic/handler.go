@@ -8,24 +8,21 @@ import (
 
 	"github.com/phongsathornpt/kokekokkor/internal/application/routing"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/forward"
 )
-
-type Forwarder interface {
-	ServeHTTPTo(http.ResponseWriter, *http.Request, provider.Target, bool) error
-}
 
 type Handler struct {
 	target     *provider.Target
 	router     routing.Router
-	forwarder  Forwarder
+	forwarder  forward.Forwarder
 	translator CrossProtocolTranslator
 }
 
-func NewHandler(target *provider.Target, forwarder Forwarder) *Handler {
+func NewHandler(target *provider.Target, forwarder forward.Forwarder) *Handler {
 	return &Handler{target: target, forwarder: forwarder}
 }
 
-func NewRoutedHandler(router routing.Router, target *provider.Target, forwarder Forwarder, translator CrossProtocolTranslator) *Handler {
+func NewRoutedHandler(router routing.Router, target *provider.Target, forwarder forward.Forwarder, translator CrossProtocolTranslator) *Handler {
 	return &Handler{target: target, router: router, forwarder: forwarder, translator: translator}
 }
 
@@ -58,9 +55,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	body, err := replayBody(r)
+	body, err := forward.ReplayBody(r)
 	if err != nil {
-		if errors.Is(err, errReplayBodyTooLarge) {
+		if errors.Is(err, forward.ErrReplayBodyTooLarge) {
 			writeError(w, http.StatusRequestEntityTooLarge, "invalid_request_error", err.Error())
 			return
 		}
@@ -74,13 +71,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case provider.ProtocolAnthropic:
 			attemptBody := body
 			if attempt.Model != model {
-				attemptBody, err = rewriteTopLevelModel(body, attempt.Model)
+				attemptBody, err = forward.RewriteTopLevelModel(body, attempt.Model)
 				if err != nil {
 					writeError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 					return
 				}
 			}
-			if err := h.forwarder.ServeHTTPTo(w, cloneWithBody(r, attemptBody), attempt.Target, allowFallback); err != nil {
+			if err := h.forwarder.ServeHTTPTo(w, forward.CloneWithBody(r, attemptBody), attempt.Target, allowFallback); err != nil {
 				lastErr = err
 				continue
 			}

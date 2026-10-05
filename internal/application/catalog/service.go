@@ -170,7 +170,7 @@ func (s *Service) update(ctx context.Context, runtimeFirst bool, mutate func(*do
 	}
 	if err := s.apply(next); err != nil {
 		if rollbackErr := s.repository.Replace(ctx, current); rollbackErr != nil {
-			return fmt.Errorf("apply runtime catalog: %w; rollback persistence: %v", err, rollbackErr)
+			return fmt.Errorf("apply runtime catalog: %w; rollback persistence: %w", err, rollbackErr)
 		}
 		return fmt.Errorf("apply runtime catalog: %w", err)
 	}
@@ -183,7 +183,7 @@ func (s *Service) applyThenPersist(ctx context.Context, current, next domaincata
 	}
 	if err := s.repository.Replace(ctx, next); err != nil {
 		if rollbackErr := s.apply(current); rollbackErr != nil {
-			return fmt.Errorf("persist catalog: %w; rollback runtime: %v", err, rollbackErr)
+			return fmt.Errorf("persist catalog: %w; rollback runtime: %w", err, rollbackErr)
 		}
 		return fmt.Errorf("persist catalog: %w", err)
 	}
