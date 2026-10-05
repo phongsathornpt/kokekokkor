@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func decodeChatResponseFormat(raw json.RawMessage) (*llm.ResponseFormat, error) {
@@ -26,7 +27,7 @@ func decodeChatResponseFormat(raw json.RawMessage) (*llm.ResponseFormat, error) 
 	return &llm.ResponseFormat{
 		Name:        format.JSONSchema.Name,
 		Description: format.JSONSchema.Description,
-		JSONSchema:  cloneRaw(format.JSONSchema.Schema),
+		JSONSchema:  wireutil.CloneRaw(format.JSONSchema.Schema),
 		Strict:      format.JSONSchema.Strict,
 	}, nil
 }

@@ -125,43 +125,43 @@ func (h *Handler) serveLegacy(w http.ResponseWriter, r *http.Request) {
 }
 
 func requestModel(path string) string {
-	const marker = "/models/"
-	index := strings.Index(path, marker)
-	if index < 0 {
+	_, model, _, ok := splitModelPath(path)
+	if !ok {
 		return ""
 	}
-	rest := path[index+len(marker):]
-	if rest == "" {
-		return ""
-	}
-	if end := strings.IndexAny(rest, ":/"); end >= 0 {
-		rest = rest[:end]
-	}
-	return rest
+	return model
 }
 
 func rewriteModelPath(path, model string) (string, error) {
 	if strings.TrimSpace(model) == "" {
 		return "", errors.New("upstream Gemini model must not be empty")
 	}
+	prefix, existing, suffix, ok := splitModelPath(path)
+	if !ok {
+		return "", errors.New("Gemini model alias requires a models/{model} endpoint")
+	}
+	if existing == "" {
+		return "", errors.New("Gemini request path does not contain a model")
+	}
+	return prefix + model + suffix, nil
+}
+
+// splitModelPath splits a Gemini endpoint path at the
+// "/models/" marker, returning the prefix, the model, and the
+// suffix that follows the model up to the next ":" or "/" separator.
+func splitModelPath(path string) (prefix, model, suffix string, ok bool) {
 	const marker = "/models/"
 	index := strings.Index(path, marker)
 	if index < 0 {
-		return "", errors.New("Gemini model alias requires a models/{model} endpoint")
+		return "", "", "", false
 	}
 	start := index + len(marker)
 	rest := path[start:]
-	if rest == "" {
-		return "", errors.New("Gemini request path does not contain a model")
-	}
 	end := len(rest)
 	if separator := strings.IndexAny(rest, ":/"); separator >= 0 {
 		end = separator
 	}
-	if end == 0 {
-		return "", errors.New("Gemini request path does not contain a model")
-	}
-	return path[:start] + model + rest[end:], nil
+	return path[:start], rest[:end], rest[end:], true
 }
 
 func writeError(w http.ResponseWriter, status int, googleStatus, message string) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 type messagesResponse struct {
@@ -38,12 +39,12 @@ func DecodeMessagesResponse(data []byte) (llm.Response, error) {
 		return llm.Response{}, fmt.Errorf("decode Anthropic response content: %w", err)
 	}
 
-	var metadata map[string]json.RawMessage
-	if err := json.Unmarshal(data, &metadata); err != nil {
+	metadata, err := wireutil.TopLevelMetadata(data, "id", "type", "role", "content", "model", "stop_reason", "stop_sequence", "usage")
+	if err != nil {
 		return llm.Response{}, fmt.Errorf("decode Anthropic response metadata: %w", err)
 	}
-	for _, key := range []string{"id", "type", "role", "content", "model", "stop_reason", "stop_sequence", "usage"} {
-		delete(metadata, key)
+	if metadata == nil {
+		metadata = make(map[string]json.RawMessage)
 	}
 
 	response := llm.Response{
@@ -99,39 +100,29 @@ func EncodeMessagesResponse(response llm.Response) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode Anthropic Messages response: %w", err)
 	}
-	return mergeAnthropicMetadata(known, response.Metadata)
+	return wireutil.MergeMetadata(known, response.Metadata)
+}
+
+var anthropicStopReasons = map[string]llm.StopReason{
+	"end_turn":      llm.StopReasonEndTurn,
+	"max_tokens":    llm.StopReasonMaxTokens,
+	"stop_sequence": llm.StopReasonStopSequence,
+	"tool_use":      llm.StopReasonToolUse,
+	"refusal":       llm.StopReasonContentBlock,
+}
+
+var anthropicStopReasonValues = map[llm.StopReason]string{
+	llm.StopReasonEndTurn:      "end_turn",
+	llm.StopReasonMaxTokens:    "max_tokens",
+	llm.StopReasonStopSequence: "stop_sequence",
+	llm.StopReasonToolUse:      "tool_use",
+	llm.StopReasonContentBlock: "refusal",
 }
 
 func decodeAnthropicStopReason(reason string) llm.StopReason {
-	switch reason {
-	case "end_turn":
-		return llm.StopReasonEndTurn
-	case "max_tokens":
-		return llm.StopReasonMaxTokens
-	case "stop_sequence":
-		return llm.StopReasonStopSequence
-	case "tool_use":
-		return llm.StopReasonToolUse
-	case "refusal":
-		return llm.StopReasonContentBlock
-	default:
-		return llm.StopReasonUnknown
-	}
+	return wireutil.DecodeStopReason(reason, anthropicStopReasons)
 }
 
 func encodeAnthropicStopReason(reason llm.StopReason) (string, error) {
-	switch reason {
-	case llm.StopReasonEndTurn:
-		return "end_turn", nil
-	case llm.StopReasonMaxTokens:
-		return "max_tokens", nil
-	case llm.StopReasonStopSequence:
-		return "stop_sequence", nil
-	case llm.StopReasonToolUse:
-		return "tool_use", nil
-	case llm.StopReasonContentBlock:
-		return "refusal", nil
-	default:
-		return "", fmt.Errorf("unsupported canonical stop reason %q for Anthropic response", reason)
-	}
+	return wireutil.EncodeStopReason(reason, "for Anthropic response", anthropicStopReasonValues)
 }

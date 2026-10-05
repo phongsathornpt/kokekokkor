@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 const openAIRealtimePCM16MediaType = "audio/pcm;rate=24000"
@@ -70,10 +71,10 @@ func DecodeRealtimeEvent(data []byte) (llm.RealtimeEvent, error) {
 		Type:     realtimeEventType(wire.Type),
 		EventID:  wire.EventID,
 		WireType: wire.Type,
-		Session:  cloneRawMessage(wire.Session),
-		Item:     cloneRawMessage(wire.Item),
+		Session:  wireutil.CloneRaw(wire.Session),
+		Item:     wireutil.CloneRaw(wire.Item),
 		Audio:    wire.Audio,
-		Response: cloneRawMessage(wire.Response),
+		Response: wireutil.CloneRaw(wire.Response),
 	}
 	if len(wire.Session) != 0 {
 		session, err := decodeRealtimeSession(wire.Session)
@@ -156,10 +157,10 @@ func decodeRealtimeSession(data json.RawMessage) (*llm.RealtimeSessionConfig, er
 		session.Tools = append(session.Tools, llm.Tool{
 			Name:        tool.Name,
 			Description: tool.Description,
-			InputSchema: cloneRawMessage(tool.Parameters),
+			InputSchema: wireutil.CloneRaw(tool.Parameters),
 		})
 	}
-	if len(wire.ToolChoice) != 0 && string(wire.ToolChoice) != "null" {
+	if wireutil.RawNonNull(wire.ToolChoice) {
 		choice, err := decodeRealtimeToolChoice(wire.ToolChoice)
 		if err != nil {
 			return nil, err
@@ -265,11 +266,4 @@ func realtimeEventType(wireType string) llm.RealtimeEventType {
 	default:
 		return llm.RealtimeEventUnknown
 	}
-}
-
-func cloneRawMessage(value json.RawMessage) json.RawMessage {
-	if len(value) == 0 {
-		return nil
-	}
-	return append(json.RawMessage(nil), value...)
 }

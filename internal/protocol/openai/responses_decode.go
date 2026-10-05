@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func DecodeResponsesRequest(data []byte) (llm.Request, error) {
@@ -21,7 +22,7 @@ func DecodeResponsesRequest(data []byte) (llm.Request, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return llm.Request{}, fmt.Errorf("decode OpenAI Responses metadata: %w", err)
 	}
-	rawTools := cloneRaw(raw["tools"])
+	rawTools := wireutil.CloneRaw(raw["tools"])
 	for _, key := range []string{
 		"model", "instructions", "input", "tools", "tool_choice",
 		"parallel_tool_calls", "max_output_tokens", "temperature", "top_p", "reasoning", "text",
@@ -45,7 +46,7 @@ func DecodeResponsesRequest(data []byte) (llm.Request, error) {
 	if wire.Reasoning != nil {
 		request.Reasoning = decodeResponsesReasoning(*wire.Reasoning)
 	}
-	if len(wire.Text) != 0 && string(wire.Text) != "null" {
+	if wireutil.RawNonNull(wire.Text) {
 		format, extras, err := decodeResponsesTextConfig(wire.Text)
 		if err != nil {
 			return llm.Request{}, err
@@ -59,7 +60,7 @@ func DecodeResponsesRequest(data []byte) (llm.Request, error) {
 		}
 	}
 
-	if len(wire.Instructions) != 0 && string(wire.Instructions) != "null" {
+	if wireutil.RawNonNull(wire.Instructions) {
 		var instructions string
 		if err := json.Unmarshal(wire.Instructions, &instructions); err != nil {
 			return llm.Request{}, fmt.Errorf("Responses instructions must be a string: %w", err)
@@ -83,7 +84,7 @@ func DecodeResponsesRequest(data []byte) (llm.Request, error) {
 	request.Messages = append(request.Messages, messages...)
 
 	var rawToolObjects []map[string]json.RawMessage
-	if len(rawTools) != 0 && string(rawTools) != "null" {
+	if wireutil.RawNonNull(rawTools) {
 		if err := json.Unmarshal(rawTools, &rawToolObjects); err != nil {
 			return llm.Request{}, fmt.Errorf("decode Responses tool metadata: %w", err)
 		}
@@ -98,7 +99,7 @@ func DecodeResponsesRequest(data []byte) (llm.Request, error) {
 				Kind:        llm.ToolKindFunction,
 				Name:        tool.Name,
 				Description: tool.Description,
-				InputSchema: cloneRaw(tool.Parameters),
+				InputSchema: wireutil.CloneRaw(tool.Parameters),
 			}
 			if tool.Strict {
 				canonical.Metadata = map[string]json.RawMessage{"openai.strict": json.RawMessage("true")}
@@ -117,7 +118,7 @@ func DecodeResponsesRequest(data []byte) (llm.Request, error) {
 		}
 	}
 
-	if len(wire.ToolChoice) != 0 && string(wire.ToolChoice) != "null" {
+	if wireutil.RawNonNull(wire.ToolChoice) {
 		choice, err := decodeResponsesToolChoice(wire.ToolChoice)
 		if err != nil {
 			return llm.Request{}, err
@@ -160,13 +161,11 @@ func decodeResponsesReasoning(wire responseReasoningConfig) *llm.ReasoningConfig
 }
 
 func ResponsesRequestStreams(data []byte) (bool, error) {
-	var request struct {
-		Stream bool `json:"stream"`
-	}
-	if err := json.Unmarshal(data, &request); err != nil {
+	stream, err := wireutil.StreamFlag(data)
+	if err != nil {
 		return false, fmt.Errorf("decode Responses stream flag: %w", err)
 	}
-	return request.Stream, nil
+	return stream, nil
 }
 
 func decodeResponsesInput(raw json.RawMessage) ([]llm.Message, error) {
@@ -229,7 +228,7 @@ func decodeResponseInputItem(item responseInputItem) ([]llm.Message, error) {
 			Content: []llm.ContentBlock{llm.ToolCallBlock{
 				ID:        item.CallID,
 				Name:      item.Name,
-				Arguments: cloneRaw(arguments),
+				Arguments: wireutil.CloneRaw(arguments),
 			}},
 		}}, nil
 
@@ -325,19 +324,15 @@ func decodeFunctionCallOutput(raw json.RawMessage) ([]llm.ContentBlock, error) {
 	return decodeResponsesContent(trimmed)
 }
 
+var responsesRoles = map[string]llm.Role{
+	"system":    llm.RoleSystem,
+	"developer": llm.RoleDeveloper,
+	"user":      llm.RoleUser,
+	"assistant": llm.RoleAssistant,
+}
+
 func decodeResponsesRole(role string) (llm.Role, error) {
-	switch role {
-	case "system":
-		return llm.RoleSystem, nil
-	case "developer":
-		return llm.RoleDeveloper, nil
-	case "user":
-		return llm.RoleUser, nil
-	case "assistant":
-		return llm.RoleAssistant, nil
-	default:
-		return "", fmt.Errorf("unsupported Responses message role %q", role)
-	}
+	return wireutil.DecodeRole(role, "Responses message", responsesRoles)
 }
 
 func decodeResponsesToolChoice(raw json.RawMessage) (*llm.ToolChoice, error) {
@@ -398,7 +393,7 @@ func decodeResponsesState(wire responsesRequest) (*llm.ResponseState, error) {
 	if wire.Background != nil {
 		state.Background = *wire.Background
 	}
-	if len(wire.Conversation) != 0 && string(wire.Conversation) != "null" {
+	if wireutil.RawNonNull(wire.Conversation) {
 		var id string
 		if err := json.Unmarshal(wire.Conversation, &id); err != nil {
 			var object struct {

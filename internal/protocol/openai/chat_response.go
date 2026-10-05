@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 type chatCompletionResponse struct {
@@ -63,14 +64,7 @@ func DecodeChatResponse(data []byte) (llm.Response, error) {
 		StopReason: decodeChatFinishReason(wire.Choices[0].FinishReason),
 	}
 	if wire.Usage != nil {
-		response.Usage.InputTokens = wire.Usage.PromptTokens
-		response.Usage.OutputTokens = wire.Usage.CompletionTokens
-		if wire.Usage.PromptTokensDetails != nil {
-			response.Usage.CacheReadTokens = wire.Usage.PromptTokensDetails.CachedTokens
-		}
-		if wire.Usage.CompletionTokensDetails != nil {
-			response.Usage.ReasoningTokens = wire.Usage.CompletionTokensDetails.ReasoningTokens
-		}
+		response.Usage = usageFromCompletion(wire.Usage)
 	}
 	return response, nil
 }
@@ -88,17 +82,7 @@ func EncodeChatResponse(response llm.Response) ([]byte, error) {
 		return nil, err
 	}
 
-	usage := &chatCompletionUsage{
-		PromptTokens:     response.Usage.InputTokens,
-		CompletionTokens: response.Usage.OutputTokens,
-		TotalTokens:      response.Usage.InputTokens + response.Usage.OutputTokens,
-	}
-	if response.Usage.CacheReadTokens != 0 {
-		usage.PromptTokensDetails = &promptTokenDetails{CachedTokens: response.Usage.CacheReadTokens}
-	}
-	if response.Usage.ReasoningTokens != 0 {
-		usage.CompletionTokensDetails = &completionTokenDetails{ReasoningTokens: response.Usage.ReasoningTokens}
-	}
+	usage := completionUsage(response.Usage)
 
 	wire := chatCompletionResponse{
 		ID:      response.ID,
@@ -116,35 +100,58 @@ func EncodeChatResponse(response llm.Response) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode OpenAI chat response: %w", err)
 	}
-	return mergeMetadata(known, response.Metadata)
+	return wireutil.MergeMetadata(known, response.Metadata)
+}
+
+var chatFinishReasons = map[string]llm.StopReason{
+	"stop":           llm.StopReasonEndTurn,
+	"length":         llm.StopReasonMaxTokens,
+	"tool_calls":     llm.StopReasonToolUse,
+	"function_call":  llm.StopReasonToolUse,
+	"content_filter": llm.StopReasonContentBlock,
+}
+
+var chatFinishReasonValues = map[llm.StopReason]string{
+	llm.StopReasonEndTurn:      "stop",
+	llm.StopReasonStopSequence: "stop",
+	llm.StopReasonMaxTokens:    "length",
+	llm.StopReasonToolUse:      "tool_calls",
+	llm.StopReasonContentBlock: "content_filter",
 }
 
 func decodeChatFinishReason(reason string) llm.StopReason {
-	switch reason {
-	case "stop":
-		return llm.StopReasonEndTurn
-	case "length":
-		return llm.StopReasonMaxTokens
-	case "tool_calls", "function_call":
-		return llm.StopReasonToolUse
-	case "content_filter":
-		return llm.StopReasonContentBlock
-	default:
-		return llm.StopReasonUnknown
-	}
+	return wireutil.DecodeStopReason(reason, chatFinishReasons)
 }
 
 func encodeChatFinishReason(reason llm.StopReason) (string, error) {
-	switch reason {
-	case llm.StopReasonEndTurn, llm.StopReasonStopSequence:
-		return "stop", nil
-	case llm.StopReasonMaxTokens:
-		return "length", nil
-	case llm.StopReasonToolUse:
-		return "tool_calls", nil
-	case llm.StopReasonContentBlock:
-		return "content_filter", nil
-	default:
-		return "", fmt.Errorf("unsupported canonical stop reason %q for OpenAI chat response", reason)
+	return wireutil.EncodeStopReason(reason, "for OpenAI chat response", chatFinishReasonValues)
+}
+
+func usageFromCompletion(usage *chatCompletionUsage) llm.Usage {
+	result := llm.Usage{
+		InputTokens:  usage.PromptTokens,
+		OutputTokens: usage.CompletionTokens,
 	}
+	if usage.PromptTokensDetails != nil {
+		result.CacheReadTokens = usage.PromptTokensDetails.CachedTokens
+	}
+	if usage.CompletionTokensDetails != nil {
+		result.ReasoningTokens = usage.CompletionTokensDetails.ReasoningTokens
+	}
+	return result
+}
+
+func completionUsage(usage llm.Usage) *chatCompletionUsage {
+	wire := &chatCompletionUsage{
+		PromptTokens:     usage.InputTokens,
+		CompletionTokens: usage.OutputTokens,
+		TotalTokens:      usage.InputTokens + usage.OutputTokens,
+	}
+	if usage.CacheReadTokens != 0 {
+		wire.PromptTokensDetails = &promptTokenDetails{CachedTokens: usage.CacheReadTokens}
+	}
+	if usage.ReasoningTokens != 0 {
+		wire.CompletionTokensDetails = &completionTokenDetails{ReasoningTokens: usage.ReasoningTokens}
+	}
+	return wire
 }

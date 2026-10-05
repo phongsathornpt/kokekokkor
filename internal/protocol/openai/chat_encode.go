@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func EncodeChatRequest(request llm.Request) ([]byte, error) {
@@ -34,7 +35,7 @@ func EncodeChatRequest(request llm.Request) ([]byte, error) {
 			Function: chatToolFunction{
 				Name:        tool.Name,
 				Description: tool.Description,
-				Parameters:  cloneRaw(tool.InputSchema),
+				Parameters:  wireutil.CloneRaw(tool.InputSchema),
 			},
 		})
 	}
@@ -58,5 +59,5 @@ func EncodeChatRequest(request llm.Request) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode chat request: %w", err)
 	}
-	return mergeMetadata(known, request.Metadata)
+	return wireutil.MergeMetadata(known, request.Metadata)
 }

@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 	"github.com/phongsathornpt/kokekokkor/internal/protocol/sse"
 )
 
@@ -43,13 +44,11 @@ type chatStreamToolFunction struct {
 }
 
 func ChatRequestStreams(data []byte) (bool, error) {
-	var request struct {
-		Stream bool `json:"stream"`
-	}
-	if err := json.Unmarshal(data, &request); err != nil {
+	stream, err := wireutil.StreamFlag(data)
+	if err != nil {
 		return false, fmt.Errorf("decode OpenAI stream flag: %w", err)
 	}
-	return request.Stream, nil
+	return stream, nil
 }
 
 func DecodeChatStream(r io.Reader, emit func(llm.StreamEvent) error) error {
@@ -94,7 +93,7 @@ func DecodeChatStream(r io.Reader, emit func(llm.StreamEvent) error) error {
 		}
 
 		if chunk.Usage != nil {
-			usage := decodeChatStreamUsage(chunk.Usage)
+			usage := usageFromCompletion(chunk.Usage)
 			if err := emit(llm.StreamEvent{Type: llm.StreamEventUsage, Usage: &usage}); err != nil {
 				return err
 			}
@@ -192,20 +191,6 @@ func closeOpenBlocks(open map[int]struct{}, emit func(llm.StreamEvent) error) er
 		delete(open, index)
 	}
 	return nil
-}
-
-func decodeChatStreamUsage(usage *chatCompletionUsage) llm.Usage {
-	result := llm.Usage{
-		InputTokens:  usage.PromptTokens,
-		OutputTokens: usage.CompletionTokens,
-	}
-	if usage.PromptTokensDetails != nil {
-		result.CacheReadTokens = usage.PromptTokensDetails.CachedTokens
-	}
-	if usage.CompletionTokensDetails != nil {
-		result.ReasoningTokens = usage.CompletionTokensDetails.ReasoningTokens
-	}
-	return result
 }
 
 type ChatStreamEncoder struct {
@@ -320,35 +305,16 @@ func (e *ChatStreamEncoder) writeChoice(delta chatStreamDelta, finish *string) e
 			FinishReason: finish,
 		}},
 	}
-	data, err := json.Marshal(chunk)
-	if err != nil {
-		return err
-	}
-	return sse.Write(e.w, sse.Event{Data: data})
+	return sse.WriteJSON(e.w, "", chunk)
 }
 
 func (e *ChatStreamEncoder) writeUsage(usage llm.Usage) error {
-	wire := &chatCompletionUsage{
-		PromptTokens:     usage.InputTokens,
-		CompletionTokens: usage.OutputTokens,
-		TotalTokens:      usage.InputTokens + usage.OutputTokens,
-	}
-	if usage.CacheReadTokens != 0 {
-		wire.PromptTokensDetails = &promptTokenDetails{CachedTokens: usage.CacheReadTokens}
-	}
-	if usage.ReasoningTokens != 0 {
-		wire.CompletionTokensDetails = &completionTokenDetails{ReasoningTokens: usage.ReasoningTokens}
-	}
 	chunk := chatStreamChunk{
 		ID:      e.id,
 		Object:  "chat.completion.chunk",
 		Model:   e.model,
 		Choices: []chatStreamChoice{},
-		Usage:   wire,
+		Usage:   completionUsage(usage),
 	}
-	data, err := json.Marshal(chunk)
-	if err != nil {
-		return err
-	}
-	return sse.Write(e.w, sse.Event{Data: data})
+	return sse.WriteJSON(e.w, "", chunk)
 }

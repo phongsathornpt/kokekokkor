@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 )
 
 func DecodeGenerateContentResponse(data []byte) (llm.Response, error) {
@@ -12,12 +13,12 @@ func DecodeGenerateContentResponse(data []byte) (llm.Response, error) {
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return llm.Response{}, fmt.Errorf("decode Gemini generateContent response: %w", err)
 	}
-	metadata, err := topLevelMetadata(data, "candidates", "usageMetadata", "modelVersion", "responseId")
+	metadata, err := wireutil.TopLevelMetadata(data, "candidates", "usageMetadata", "modelVersion", "responseId")
 	if err != nil {
 		return llm.Response{}, err
 	}
-	if raw := nestedExtras(data, "usageMetadata", "promptTokenCount", "candidatesTokenCount", "cachedContentTokenCount", "thoughtsTokenCount", "totalTokenCount"); len(raw) != 0 {
-		metadata = putMetadata(metadata, "gemini.usageMetadata", raw)
+	if raw := wireutil.NestedExtras(data, "usageMetadata", "promptTokenCount", "candidatesTokenCount", "cachedContentTokenCount", "thoughtsTokenCount", "totalTokenCount"); len(raw) != 0 {
+		metadata = wireutil.PutMetadata(metadata, "gemini.usageMetadata", raw)
 	}
 	if len(wire.Candidates) != 1 {
 		return llm.Response{}, fmt.Errorf("Gemini response has %d candidates; cross-protocol translation requires exactly one", len(wire.Candidates))
@@ -31,7 +32,7 @@ func DecodeGenerateContentResponse(data []byte) (llm.Response, error) {
 	}
 	var candidateMetadata map[string]json.RawMessage
 	if len(envelope.Candidates) == 1 {
-		candidateMetadata, err = topLevelMetadata(envelope.Candidates[0], "content", "finishReason")
+		candidateMetadata, err = wireutil.TopLevelMetadata(envelope.Candidates[0], "content", "finishReason")
 		if err != nil {
 			return llm.Response{}, err
 		}
@@ -41,7 +42,7 @@ func DecodeGenerateContentResponse(data []byte) (llm.Response, error) {
 		return llm.Response{}, fmt.Errorf("decode Gemini candidate: %w", err)
 	}
 	for key, value := range partMetadata {
-		metadata = putMetadata(metadata, key, value)
+		metadata = wireutil.PutMetadata(metadata, key, value)
 	}
 	if raw := candidateMetadata["groundingMetadata"]; len(raw) != 0 {
 		grounded, consumed, err := applyGeminiGrounding(content, raw)
@@ -58,7 +59,7 @@ func DecodeGenerateContentResponse(data []byte) (llm.Response, error) {
 		if err != nil {
 			return llm.Response{}, err
 		}
-		metadata = putMetadata(metadata, "gemini.candidate", raw)
+		metadata = wireutil.PutMetadata(metadata, "gemini.candidate", raw)
 	}
 	response := llm.Response{
 		ID:         wire.ResponseID,
@@ -68,12 +69,7 @@ func DecodeGenerateContentResponse(data []byte) (llm.Response, error) {
 		Metadata:   metadata,
 	}
 	if wire.UsageMetadata != nil {
-		response.Usage = llm.Usage{
-			InputTokens:     wire.UsageMetadata.PromptTokenCount,
-			OutputTokens:    wire.UsageMetadata.CandidatesTokenCount,
-			CacheReadTokens: wire.UsageMetadata.CachedContentTokenCount,
-			ReasoningTokens: wire.UsageMetadata.ThoughtsTokenCount,
-		}
+		response.Usage = usageFromMetadata(wire.UsageMetadata)
 	}
 	return response, nil
 }
@@ -92,15 +88,9 @@ func EncodeGenerateContentResponse(response llm.Response) ([]byte, error) {
 			Content:      geminiContent{Role: "model", Parts: parts},
 			FinishReason: finishReason,
 		}},
-		UsageMetadata: &geminiUsageMetadata{
-			PromptTokenCount:        response.Usage.InputTokens,
-			CandidatesTokenCount:    response.Usage.OutputTokens,
-			CachedContentTokenCount: response.Usage.CacheReadTokens,
-			ThoughtsTokenCount:      response.Usage.ReasoningTokens,
-			TotalTokenCount:         response.Usage.InputTokens + response.Usage.OutputTokens,
-		},
-		ModelVersion: response.Model,
-		ResponseID:   response.ID,
+		UsageMetadata: usageMetadata(response.Usage),
+		ModelVersion:  response.Model,
+		ResponseID:    response.ID,
 	}
 	data, err := json.Marshal(wire)
 	if err != nil {
@@ -109,34 +99,54 @@ func EncodeGenerateContentResponse(response llm.Response) ([]byte, error) {
 	return data, nil
 }
 
+var geminiFinishReasons = map[string]llm.StopReason{
+	"":                   llm.StopReasonEndTurn,
+	"STOP":               llm.StopReasonEndTurn,
+	"MAX_TOKENS":         llm.StopReasonMaxTokens,
+	"SAFETY":             llm.StopReasonContentBlock,
+	"RECITATION":         llm.StopReasonContentBlock,
+	"BLOCKLIST":          llm.StopReasonContentBlock,
+	"PROHIBITED_CONTENT": llm.StopReasonContentBlock,
+	"SPII":               llm.StopReasonContentBlock,
+}
+
+var geminiFinishReasonValues = map[llm.StopReason]string{
+	llm.StopReasonEndTurn:      "STOP",
+	llm.StopReasonStopSequence: "STOP",
+	llm.StopReasonToolUse:      "STOP",
+	llm.StopReasonMaxTokens:    "MAX_TOKENS",
+	llm.StopReasonContentBlock: "SAFETY",
+}
+
 func decodeGeminiFinishReason(reason string, content []llm.ContentBlock) llm.StopReason {
 	for _, block := range content {
 		if _, ok := block.(llm.ToolCallBlock); ok {
 			return llm.StopReasonToolUse
 		}
 	}
-	switch reason {
-	case "", "STOP":
-		return llm.StopReasonEndTurn
-	case "MAX_TOKENS":
-		return llm.StopReasonMaxTokens
-	case "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII":
-		return llm.StopReasonContentBlock
-	default:
-		return llm.StopReasonUnknown
-	}
+	return wireutil.DecodeStopReason(reason, geminiFinishReasons)
 }
 
 func encodeGeminiFinishReason(reason llm.StopReason) (string, error) {
-	switch reason {
-	case llm.StopReasonEndTurn, llm.StopReasonStopSequence, llm.StopReasonToolUse:
-		return "STOP", nil
-	case llm.StopReasonMaxTokens:
-		return "MAX_TOKENS", nil
-	case llm.StopReasonContentBlock:
-		return "SAFETY", nil
-	default:
-		return "", fmt.Errorf("unsupported canonical stop reason %q for Gemini", reason)
+	return wireutil.EncodeStopReason(reason, "for Gemini", geminiFinishReasonValues)
+}
+
+func usageFromMetadata(metadata *geminiUsageMetadata) llm.Usage {
+	return llm.Usage{
+		InputTokens:     metadata.PromptTokenCount,
+		OutputTokens:    metadata.CandidatesTokenCount,
+		CacheReadTokens: metadata.CachedContentTokenCount,
+		ReasoningTokens: metadata.ThoughtsTokenCount,
+	}
+}
+
+func usageMetadata(usage llm.Usage) *geminiUsageMetadata {
+	return &geminiUsageMetadata{
+		PromptTokenCount:        usage.InputTokens,
+		CandidatesTokenCount:    usage.OutputTokens,
+		CachedContentTokenCount: usage.CacheReadTokens,
+		ThoughtsTokenCount:      usage.ReasoningTokens,
+		TotalTokenCount:         usage.InputTokens + usage.OutputTokens,
 	}
 }
 

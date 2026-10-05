@@ -6,17 +6,16 @@ import (
 	"io"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
 	"github.com/phongsathornpt/kokekokkor/internal/protocol/sse"
 )
 
 func MessagesRequestStreams(data []byte) (bool, error) {
-	var request struct {
-		Stream bool `json:"stream"`
-	}
-	if err := json.Unmarshal(data, &request); err != nil {
+	stream, err := wireutil.StreamFlag(data)
+	if err != nil {
 		return false, fmt.Errorf("decode Anthropic stream flag: %w", err)
 	}
-	return request.Stream, nil
+	return stream, nil
 }
 
 type streamUsage struct {
@@ -437,9 +436,5 @@ func (e *MessagesStreamEncoder) Encode(event llm.StreamEvent) error {
 }
 
 func (e *MessagesStreamEncoder) write(name string, value any) error {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-	return sse.Write(e.w, sse.Event{Name: name, Data: data})
+	return sse.WriteJSON(e.w, name, value)
 }
