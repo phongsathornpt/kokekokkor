@@ -108,13 +108,6 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore}, nil
 }
 
-func (a *App) Handler() http.Handler {
-	if a == nil || a.server == nil {
-		return nil
-	}
-	return a.server.Handler
-}
-
 func (a *App) Run(ctx context.Context) (err error) {
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", a.server.Addr)
 	if err != nil {

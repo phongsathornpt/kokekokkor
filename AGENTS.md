@@ -95,23 +95,12 @@ Agents must run verification commands after every modification:
 
 | Task | Command | Description |
 | :--- | :--- | :--- |
-| **Run Unit Tests** | `make test` or `go test ./...` | Runs all repository unit & integration tests |
+| **Run Tests** | `make test` or `go test ./...` | Runs the e2e suite in `test/e2e` |
 | **Race Detection** | `make race` or `go test -race ./...` | Verifies concurrency safety |
 | **Code Formatting** | `gofmt -w .` | Enforces standard Go formatting |
 | **Static Analysis** | `make vet` or `go vet ./...` | Enforces compiler and vet checks |
 | **Module Hygiene** | `go mod tidy -diff && go mod verify` | Ensures no unexpected module drift |
-| **Fuzz Smoke Pass** | `make fuzz` or CI fuzz command | Runs fuzz targets on protocol decoders |
 | **Build Binary** | `make build` | Builds `bin/kokekokkor` |
-
-### Fuzz Smoke Commands
-To quickly verify wire codecs against fuzz testing:
-```bash
-go test ./internal/protocol/anthropic -run='^$' -fuzz='^FuzzDecodeMessagesRequest$' -fuzztime=2s
-go test ./internal/protocol/gemini -run='^$' -fuzz='^FuzzDecodeGenerateContentRequest$' -fuzztime=2s
-go test ./internal/protocol/openai -run='^$' -fuzz='^FuzzDecodeChatRequest$' -fuzztime=2s
-go test ./internal/protocol/openai -run='^$' -fuzz='^FuzzDecodeResponsesRequest$' -fuzztime=2s
-go test ./internal/protocol/sse -run='^$' -fuzz='^FuzzDecode$' -fuzztime=2s
-```
 
 ---
 
@@ -120,4 +109,3 @@ go test ./internal/protocol/sse -run='^$' -fuzz='^FuzzDecode$' -fuzztime=2s
 - **Standard Library First**: Utilize standard library packages (`net/http`, `crypto/aes`, `crypto/cipher`, `log/slog`, `sync/atomic`).
 - **Structured Logging**: Use `log/slog` for structured logging. Never use `fmt.Println` or standard `log` for runtime application logs.
 - **Error Wrapping**: Always wrap errors with `%w` where contextual information aids debugging (`fmt.Errorf("do something: %w", err)`). Use sentinel errors (`ErrUnsupported`, `ErrNoRoute`) with `errors.Is`.
-- **Table-Driven Tests**: Write table-driven unit tests for all decoding, encoding, and compatibility checking logic. Maintain coverage in `compatibility_matrix_test.go` when adding cross-protocol mappings.

@@ -12,10 +12,6 @@ type Proxy struct {
 	*proxyforward.Proxy
 }
 
-func New(logger *slog.Logger, defaultVersion string) *Proxy {
-	return NewWithBearerTokenResolver(logger, defaultVersion, nil)
-}
-
 func NewWithBearerTokenResolver(logger *slog.Logger, defaultVersion string, bearerTokens proxyforward.BearerTokenResolver) *Proxy {
 	return &Proxy{Proxy: proxyforward.New(proxyforward.Options{
 		Logger:          logger,
