@@ -19,10 +19,6 @@ type Handler struct {
 	translator CrossProtocolTranslator
 }
 
-func NewHandler(target *provider.Target, forwarder forward.Forwarder) *Handler {
-	return &Handler{target: target, forwarder: forwarder}
-}
-
 func NewRoutedHandler(router routing.Router, target *provider.Target, forwarder forward.Forwarder, translators ...CrossProtocolTranslator) *Handler {
 	handler := &Handler{target: target, router: router, forwarder: forwarder}
 	if len(translators) != 0 {

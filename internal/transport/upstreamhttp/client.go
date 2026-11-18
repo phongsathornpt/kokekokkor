@@ -22,10 +22,6 @@ type Client struct {
 	bearerTokens            proxyforward.BearerTokenResolver
 }
 
-func New(defaultAnthropicVersion string) *Client {
-	return NewWithBearerTokenResolver(defaultAnthropicVersion, nil)
-}
-
 func NewWithBearerTokenResolver(defaultAnthropicVersion string, bearerTokens proxyforward.BearerTokenResolver) *Client {
 	return &Client{httpClient: &http.Client{Transport: proxyforward.NewTransport()}, defaultAnthropicVersion: defaultAnthropicVersion, bearerTokens: bearerTokens}
 }

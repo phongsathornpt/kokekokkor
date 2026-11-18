@@ -56,30 +56,12 @@ type Table struct {
 	snapshot atomic.Pointer[snapshot]
 }
 
-// NewTable preserves the original OpenAI-compatible default-provider API.
-func NewTable(targets []provider.Target, defaultProviderID string, modelRoutes map[string][]RouteTarget) (*Table, error) {
-	defaults := make(map[provider.Protocol]string, 1)
-	if defaultProviderID != "" {
-		defaults[provider.ProtocolOpenAI] = defaultProviderID
-	}
-	return NewProtocolTable(targets, defaults, modelRoutes)
-}
-
 func NewProtocolTable(targets []provider.Target, defaultProviderIDs map[provider.Protocol]string, modelRoutes map[string][]RouteTarget) (*Table, error) {
 	router := &Table{}
 	if err := router.ReplaceProtocols(targets, defaultProviderIDs, modelRoutes); err != nil {
 		return nil, err
 	}
 	return router, nil
-}
-
-// Replace preserves the original OpenAI-compatible default-provider API.
-func (r *Table) Replace(targets []provider.Target, defaultProviderID string, modelRoutes map[string][]RouteTarget) error {
-	defaults := make(map[provider.Protocol]string, 1)
-	if defaultProviderID != "" {
-		defaults[provider.ProtocolOpenAI] = defaultProviderID
-	}
-	return r.ReplaceProtocols(targets, defaults, modelRoutes)
 }
 
 func (r *Table) ReplaceProtocols(targets []provider.Target, defaultProviderIDs map[provider.Protocol]string, modelRoutes map[string][]RouteTarget) error {

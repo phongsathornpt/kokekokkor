@@ -17,10 +17,6 @@ type Server struct {
 	HTTP *http.Server
 }
 
-func New(addr, gatewayAPIKey string, ready func() bool, openAI, anthropic, gemini, oauth http.Handler, logger *slog.Logger) *Server {
-	return NewWithAdmin(addr, gatewayAPIKey, ready, openAI, anthropic, gemini, oauth, nil, logger)
-}
-
 func NewWithAdmin(addr, gatewayAPIKey string, ready func() bool, openAI, anthropic, gemini, oauth, admin http.Handler, logger *slog.Logger) *Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {

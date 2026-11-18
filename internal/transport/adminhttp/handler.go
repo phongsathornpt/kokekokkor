@@ -91,14 +91,6 @@ type routeView struct {
 	TargetSpec string
 }
 
-func New(snapshot domaincatalog.Snapshot, tokens TokenStore, oauthProviderIDs []string, apiKeys map[string]bool) (*Handler, error) {
-	return newHandler(snapshot, nil, staticCredentialStatus(apiKeys), tokens, oauthProviderIDs)
-}
-
-func NewEditable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, tokens TokenStore, oauthProviderIDs []string, apiKeys map[string]bool) (*Handler, error) {
-	return newHandler(snapshot, catalog, staticCredentialStatus(apiKeys), tokens, oauthProviderIDs)
-}
-
 func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, credentials CredentialEditor, tokens TokenStore, oauthProviderIDs []string) (*Handler, error) {
 	return newHandler(snapshot, catalog, credentials, tokens, oauthProviderIDs)
 }
@@ -172,7 +164,7 @@ func (h *Handler) disconnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.tokens.Delete(r.Context(), providerID); err != nil && !errors.Is(err, appoauth.ErrTokenNotFound) {
-		http.Error(w, "disconnect failed", http.StatusInternalServerError)
+		writeMutationError(w, http.StatusInternalServerError, "disconnect failed")
 		return
 	}
 	mutationOK(w)
@@ -180,16 +172,16 @@ func (h *Handler) disconnect(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) createProvider(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
-		http.Error(w, "catalog editing requires SQLite persistence", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "catalog editing requires SQLite persistence")
 		return
 	}
 	item, err := providerFromForm(r, r.FormValue("provider_id"))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := h.catalog.CreateProvider(r.Context(), item); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	mutationOK(w)
@@ -197,17 +189,17 @@ func (h *Handler) createProvider(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) updateProvider(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
-		http.Error(w, "catalog editing requires SQLite persistence", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "catalog editing requires SQLite persistence")
 		return
 	}
 	providerID := strings.TrimSpace(r.FormValue("provider_id"))
 	item, err := providerFromForm(r, providerID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := h.catalog.UpdateProvider(r.Context(), providerID, item); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	mutationOK(w)
@@ -215,12 +207,12 @@ func (h *Handler) updateProvider(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) deleteProvider(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
-		http.Error(w, "catalog editing requires SQLite persistence", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "catalog editing requires SQLite persistence")
 		return
 	}
 	providerID := strings.TrimSpace(r.FormValue("provider_id"))
 	if err := h.catalog.DeleteProvider(r.Context(), providerID); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if h.credentials != nil {
@@ -250,16 +242,16 @@ func providerFromForm(r *http.Request, providerID string) (domaincatalog.Provide
 
 func (h *Handler) toggleProvider(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
-		http.Error(w, "catalog editing requires SQLite persistence", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "catalog editing requires SQLite persistence")
 		return
 	}
 	enabled, err := strconv.ParseBool(r.FormValue("enabled"))
 	if err != nil {
-		http.Error(w, "invalid enabled value", http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, "invalid enabled value")
 		return
 	}
 	if err := h.catalog.SetProviderEnabled(r.Context(), r.FormValue("provider_id"), enabled); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	mutationOK(w)
@@ -267,11 +259,11 @@ func (h *Handler) toggleProvider(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) setAPIKey(w http.ResponseWriter, r *http.Request) {
 	if h.credentials == nil || !h.credentials.Editable() {
-		http.Error(w, "credential editing requires encrypted SQLite credentials", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "credential editing requires encrypted SQLite credentials")
 		return
 	}
 	if err := h.credentials.SetAPIKey(r.Context(), r.FormValue("provider_id"), r.FormValue("api_key")); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	mutationOK(w)
@@ -279,11 +271,11 @@ func (h *Handler) setAPIKey(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) deleteAPIKey(w http.ResponseWriter, r *http.Request) {
 	if h.credentials == nil || !h.credentials.Editable() {
-		http.Error(w, "credential editing requires encrypted SQLite credentials", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "credential editing requires encrypted SQLite credentials")
 		return
 	}
 	if err := h.credentials.DeleteAPIKey(r.Context(), r.FormValue("provider_id")); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	mutationOK(w)
@@ -291,18 +283,18 @@ func (h *Handler) deleteAPIKey(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) setDefault(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
-		http.Error(w, "catalog editing requires SQLite persistence", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "catalog editing requires SQLite persistence")
 		return
 	}
 	protocolName := provider.Protocol(strings.TrimSpace(r.FormValue("protocol")))
 	switch protocolName {
 	case provider.ProtocolOpenAI, provider.ProtocolAnthropic, provider.ProtocolGemini:
 	default:
-		http.Error(w, "invalid protocol", http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, "invalid protocol")
 		return
 	}
 	if err := h.catalog.SetDefault(r.Context(), protocolName, r.FormValue("provider_id")); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	mutationOK(w)
@@ -310,16 +302,16 @@ func (h *Handler) setDefault(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) setRoute(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
-		http.Error(w, "catalog editing requires SQLite persistence", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "catalog editing requires SQLite persistence")
 		return
 	}
 	targets, err := parseRouteTargets(r.FormValue("targets"))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := h.catalog.SetRoute(r.Context(), r.FormValue("model"), targets); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	mutationOK(w)
@@ -327,11 +319,11 @@ func (h *Handler) setRoute(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) deleteRoute(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
-		http.Error(w, "catalog editing requires SQLite persistence", http.StatusConflict)
+		writeMutationError(w, http.StatusConflict, "catalog editing requires SQLite persistence")
 		return
 	}
 	if err := h.catalog.DeleteRoute(r.Context(), r.FormValue("model")); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	mutationOK(w)
@@ -340,6 +332,14 @@ func (h *Handler) deleteRoute(w http.ResponseWriter, r *http.Request) {
 func mutationOK(w http.ResponseWriter) {
 	w.Header().Set("HX-Refresh", "true")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+var mutationErrorTemplate = template.Must(template.New("admin-mutation-error").Parse(`<div class="alert">{{.Message}}</div>`))
+
+func writeMutationError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_ = mutationErrorTemplate.Execute(w, struct{ Message string }{Message: message})
 }
 
 func parseRouteTargets(raw string) ([]domaincatalog.RouteTarget, error) {
@@ -425,10 +425,10 @@ func (h *Handler) view(ctx context.Context) (pageData, error) {
 const adminTemplate = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kokekokkor admin</title>
 <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js" integrity="sha384-H5SrcfygHmAuTDZphMHqBJLc3FhssKjG7w/CeCpFReSfwBWDTKpkzPP8c+cLsK+V" crossorigin="anonymous"></script>
-<style>:root{color-scheme:light dark;font-family:ui-sans-serif,system-ui,sans-serif}body{max-width:1100px;margin:0 auto;padding:32px 20px;background:#111;color:#eee}header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}h1{margin:0 0 8px}h2{margin-top:32px}.muted{color:#999}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.card{border:1px solid #333;border-radius:12px;padding:16px;background:#181818}.row{display:flex;justify-content:space-between;gap:16px;margin:7px 0}.tag{font-size:12px;border:1px solid #444;border-radius:999px;padding:2px 8px}.ok{color:#8ee6a1}.off{color:#aaa}a,button{color:#9bc6ff}button,input,select{font:inherit;background:#111;border:1px solid #555;border-radius:8px;padding:7px 10px;color:#eee}.danger{color:#ff9b9b}code{word-break:break-all}.route{margin:8px 0;padding:12px;border-left:2px solid #444}.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:180px}.stack{display:grid;gap:8px;margin-top:12px}ul{padding-left:20px}</style></head>
-<body><header><div><h1>kokekokkor</h1><div class="muted">Gateway administration · secrets are never rendered</div></div><form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit">Sign out</button></form></header>
-<h2>Providers</h2><div class="grid">{{range .Providers}}<section class="card"><div class="row"><strong>{{.ID}}</strong><span class="tag">{{.Protocol}}</span></div><div class="row"><span>Status</span><span class="{{if .Enabled}}ok{{else}}off{{end}}">{{if .Enabled}}enabled{{else}}disabled{{end}}</span></div><div class="row"><span>API key</span><span>{{if .APIKey}}configured{{else}}not configured{{end}}</span></div><div class="row"><span>OAuth</span><span>{{if .OAuthConnected}}connected{{else if .OAuthAvailable}}not connected{{else}}unavailable{{end}}</span></div><div><code>{{.BaseURL}}</code></div>{{if $.Editable}}<form class="stack" hx-post="/admin/providers/update"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><input name="protocol" value="{{.Protocol}}" aria-label="protocol" required><input name="base_url" value="{{.BaseURL}}" aria-label="base URL" required><select name="enabled" aria-label="enabled"><option value="true" {{if .Enabled}}selected{{end}}>enabled</option><option value="false" {{if not .Enabled}}selected{{end}}>disabled</option></select><button type="submit">Save provider</button></form><form style="margin-top:8px" hx-post="/admin/providers/delete" hx-confirm="Delete provider {{.ID}}? Defaults and routes must be cleared first."><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><button class="danger">Delete provider</button></form>{{end}}{{if $.CredentialEditable}}<form class="inline" style="margin-top:10px" hx-post="/admin/credentials/api-key"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><input class="grow" type="password" name="api_key" placeholder="replace API key" autocomplete="new-password" required><button type="submit">Save key</button></form>{{if .APIKey}}<form style="margin-top:8px" hx-post="/admin/credentials/api-key/delete" hx-confirm="Remove API key for {{.ID}}?"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><button class="danger">Remove API key</button></form>{{end}}{{end}}{{if .OAuthAvailable}}<div style="margin-top:10px">{{if .OAuthConnected}}<form hx-delete="/admin/oauth/{{.ID}}"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="danger" hx-confirm="Disconnect OAuth for {{.ID}}?">Disconnect OAuth</button></form>{{else}}<a href="/oauth/{{.ID}}/start">Connect OAuth</a>{{end}}</div>{{end}}</section>{{end}}</div>
-{{if .Editable}}<h3>Add provider</h3><form class="inline" hx-post="/admin/providers"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input name="provider_id" placeholder="provider id" required><input name="protocol" placeholder="openai | anthropic | gemini" required><input class="grow" name="base_url" placeholder="https://upstream.example" required><select name="enabled"><option value="true" selected>enabled</option><option value="false">disabled</option></select><button type="submit">Add provider</button></form>{{end}}
-<h2>Protocol defaults</h2><div class="grid">{{range .Defaults}}<div class="card"><div class="row"><span>{{.Protocol}}</span><strong>{{if .ProviderID}}{{.ProviderID}}{{else}}none{{end}}</strong></div>{{if $.Editable}}<form class="inline" hx-post="/admin/defaults"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="protocol" value="{{.Protocol}}"><input class="grow" name="provider_id" value="{{.ProviderID}}" placeholder="provider id (blank clears)"><button type="submit">Apply</button></form>{{end}}</div>{{end}}</div>
-<h2>Model routes</h2>{{range .Routes}}<div class="route"><strong>{{.Model}}</strong><ul>{{range .Targets}}<li>{{.}}</li>{{end}}</ul>{{if $.Editable}}<form class="inline" hx-post="/admin/routes"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="model" value="{{.Model}}"><input class="grow" name="targets" value="{{.TargetSpec}}" aria-label="route targets"><button type="submit">Apply</button></form><form style="margin-top:8px" hx-post="/admin/routes/delete" hx-confirm="Delete route {{.Model}}?"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="model" value="{{.Model}}"><button class="danger">Delete</button></form>{{end}}</div>{{else}}<div class="muted">No model-specific routes configured.</div>{{end}}
-{{if .Editable}}<h3>Add route</h3><form class="inline" hx-post="/admin/routes"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input name="model" placeholder="model" required><input class="grow" name="targets" placeholder="provider[:upstream-model], ..." required><button type="submit">Add route</button></form>{{else}}<p class="muted">Catalog editing requires SQLite persistence.</p>{{end}}</body></html>`
+<style>:root{color-scheme:light dark;font-family:ui-sans-serif,system-ui,sans-serif}body{max-width:1100px;margin:0 auto;padding:32px 20px;background:#111;color:#eee}header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}h1{margin:0 0 8px}h2{margin-top:32px}.muted{color:#999}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.card{border:1px solid #333;border-radius:12px;padding:16px;background:#181818}.row{display:flex;justify-content:space-between;gap:16px;margin:7px 0}.tag{font-size:12px;border:1px solid #444;border-radius:999px;padding:2px 8px}.ok{color:#8ee6a1}.off{color:#aaa}a,button{color:#9bc6ff}button,input,select{font:inherit;background:#111;border:1px solid #555;border-radius:8px;padding:7px 10px;color:#eee}.danger{color:#ff9b9b}code{word-break:break-all}.route{margin:8px 0;padding:12px;border-left:2px solid #444}.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:180px}.stack{display:grid;gap:8px;margin-top:12px}ul{padding-left:20px}.alerts{margin:0 0 16px}.alerts:empty{display:none}.alert{border:1px solid #7a3b3b;border-radius:8px;padding:10px 12px;background:#2a1616;color:#ff9b9b}.htmx-indicator{display:none}.htmx-request.htmx-indicator,.htmx-request .htmx-indicator{display:inline-flex}.spinner{width:12px;height:12px;border:2px solid #444;border-top-color:#9bc6ff;border-radius:50%;animation:admin-spin .6s linear infinite}@keyframes admin-spin{to{transform:rotate(360deg)}}</style></head>
+<body><header><div><h1>kokekokkor</h1><div class="muted">Gateway administration · secrets are never rendered</div></div><form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit">Sign out</button></form></header><div id="admin-alerts" class="alerts" aria-live="polite"></div>
+<h2>Providers</h2><div class="grid">{{range .Providers}}<section class="card"><div class="row"><strong>{{.ID}}</strong><span class="tag">{{.Protocol}}</span></div><div class="row"><span>Status</span><span class="{{if .Enabled}}ok{{else}}off{{end}}">{{if .Enabled}}enabled{{else}}disabled{{end}}</span></div><div class="row"><span>API key</span><span>{{if .APIKey}}configured{{else}}not configured{{end}}</span></div><div class="row"><span>OAuth</span><span>{{if .OAuthConnected}}connected{{else if .OAuthAvailable}}not connected{{else}}unavailable{{end}}</span></div><div><code>{{.BaseURL}}</code></div>{{if $.Editable}}<form class="stack" hx-post="/admin/providers/update" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><input name="protocol" value="{{.Protocol}}" aria-label="protocol" required><input name="base_url" value="{{.BaseURL}}" aria-label="base URL" required><select name="enabled" aria-label="enabled"><option value="true" {{if .Enabled}}selected{{end}}>enabled</option><option value="false" {{if not .Enabled}}selected{{end}}>disabled</option></select><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit">Save provider</button></form><form style="margin-top:8px" hx-post="/admin/providers/delete" hx-confirm="Delete provider {{.ID}}? Defaults and routes must be cleared first." hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger">Delete provider</button></form>{{end}}{{if $.CredentialEditable}}<form class="inline" style="margin-top:10px" hx-post="/admin/credentials/api-key" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><input class="grow" type="password" name="api_key" placeholder="replace API key" autocomplete="new-password" required><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit">Save key</button></form>{{if .APIKey}}<form style="margin-top:8px" hx-post="/admin/credentials/api-key/delete" hx-confirm="Remove API key for {{.ID}}?" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger">Remove API key</button></form>{{end}}{{end}}{{if .OAuthAvailable}}<div style="margin-top:10px">{{if .OAuthConnected}}<form hx-delete="/admin/oauth/{{.ID}}" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger" hx-confirm="Disconnect OAuth for {{.ID}}?">Disconnect OAuth</button></form>{{else}}<a href="/oauth/{{.ID}}/start">Connect OAuth</a>{{end}}</div>{{end}}</section>{{end}}</div>
+{{if .Editable}}<h3>Add provider</h3><form class="inline" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input name="provider_id" placeholder="provider id" required><input name="protocol" placeholder="openai | anthropic | gemini" required><input class="grow" name="base_url" placeholder="https://upstream.example" required><select name="enabled"><option value="true" selected>enabled</option><option value="false">disabled</option></select><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit">Add provider</button></form>{{end}}
+<h2>Protocol defaults</h2><div class="grid">{{range .Defaults}}<div class="card"><div class="row"><span>{{.Protocol}}</span><strong>{{if .ProviderID}}{{.ProviderID}}{{else}}none{{end}}</strong></div>{{if $.Editable}}<form class="inline" hx-post="/admin/defaults" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="protocol" value="{{.Protocol}}"><input class="grow" name="provider_id" value="{{.ProviderID}}" placeholder="provider id (blank clears)"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit">Apply</button></form>{{end}}</div>{{end}}</div>
+<h2>Model routes</h2>{{range .Routes}}<div class="route"><strong>{{.Model}}</strong><ul>{{range .Targets}}<li>{{.}}</li>{{end}}</ul>{{if $.Editable}}<form class="inline" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="model" value="{{.Model}}"><input class="grow" name="targets" value="{{.TargetSpec}}" aria-label="route targets"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit">Apply</button></form><form style="margin-top:8px" hx-post="/admin/routes/delete" hx-confirm="Delete route {{.Model}}?" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="model" value="{{.Model}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger">Delete</button></form>{{end}}</div>{{else}}<div class="muted">No model-specific routes configured.</div>{{end}}
+{{if .Editable}}<h3>Add route</h3><form class="inline" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input name="model" placeholder="model" required><input class="grow" name="targets" placeholder="provider[:upstream-model], ..." required><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit">Add route</button></form>{{else}}<p class="muted">Catalog editing requires SQLite persistence.</p>{{end}}</body></html>`

@@ -24,10 +24,6 @@ type Handler struct {
 	logger        *slog.Logger
 }
 
-func New(service Service, providers map[string]domainoauth.Provider, publicBaseURL string) (*Handler, error) {
-	return NewWithLogger(service, providers, publicBaseURL, slog.Default())
-}
-
 func NewWithLogger(service Service, providers map[string]domainoauth.Provider, publicBaseURL string, logger *slog.Logger) (*Handler, error) {
 	if service == nil {
 		return nil, fmt.Errorf("OAuth service is not configured")
