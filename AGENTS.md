@@ -100,7 +100,14 @@ Agents must run verification commands after every modification:
 | **Code Formatting** | `gofmt -w .` | Enforces standard Go formatting |
 | **Static Analysis** | `make vet` or `go vet ./...` | Enforces compiler and vet checks |
 | **Module Hygiene** | `go mod tidy -diff && go mod verify` | Ensures no unexpected module drift |
+| **Fuzz Smoke Pass** | `make fuzz` or CI fuzz command | Runs 10s fuzz seeds on wire decoders |
 | **Build Binary** | `make build` | Builds `bin/kokekokkor` |
+
+### Fuzz Smoke Commands
+- `go test ./internal/protocol/sse -run='^$' -fuzz='^FuzzDecode$' -fuzztime=10s`
+- `go test ./internal/protocol/openai -run='^$' -fuzz='^FuzzDecodeChatRequest$' -fuzztime=10s`
+- `go test ./internal/protocol/anthropic -run='^$' -fuzz='^FuzzDecodeMessagesRequest$' -fuzztime=10s`
+- `go test ./internal/protocol/gemini -run='^$' -fuzz='^FuzzDecodeGenerateContentRequest$' -fuzztime=10s`
 
 ---
 
