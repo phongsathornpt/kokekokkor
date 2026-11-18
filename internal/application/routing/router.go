@@ -82,16 +82,26 @@ func (r *Table) Resolve(_ context.Context, request Request) (Plan, error) {
 	if request.Model != "" {
 		if route, ok := current.modelRoutes[request.Model]; ok {
 			attempts := make([]Attempt, 0, len(route))
+			firstUnknown := ""
 			for _, routeTarget := range route {
 				target, ok := current.providers[routeTarget.ProviderID]
 				if !ok {
-					return Plan{}, fmt.Errorf("%w: %s", ErrUnknownProvider, routeTarget.ProviderID)
+					if firstUnknown == "" {
+						firstUnknown = routeTarget.ProviderID
+					}
+					continue
 				}
 				upstreamModel := routeTarget.Model
 				if upstreamModel == "" {
 					upstreamModel = request.Model
 				}
 				attempts = append(attempts, Attempt{Target: target, Model: upstreamModel})
+			}
+			if len(attempts) == 0 {
+				if firstUnknown == "" {
+					return Plan{}, ErrNoRoute
+				}
+				return Plan{}, fmt.Errorf("%w: %s", ErrUnknownProvider, firstUnknown)
 			}
 			return Plan{RequestedModel: request.Model, Attempts: attempts}, nil
 		}
