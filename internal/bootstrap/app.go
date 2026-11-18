@@ -25,10 +25,13 @@ import (
 type closer interface{ Close() error }
 
 type App struct {
-	server       *http.Server
-	logger       *slog.Logger
-	catalogStore closer
+	server          *http.Server
+	logger          *slog.Logger
+	catalogStore    closer
+	shutdownTimeout time.Duration
 }
+
+const defaultShutdownTimeout = 15 * time.Second
 
 func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	if err := cfg.Validate(); err != nil {
@@ -105,7 +108,11 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	geminiAPI := geminiProtocol.NewRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol)
 
 	server := httpserver.NewWithAdmin(cfg.HTTP.Addr, cfg.GatewayAPIKey, router.Ready, openAI, anthropicAPI, geminiAPI, oauth.handler, admin, logger)
-	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore}, nil
+	shutdownTimeout := cfg.HTTP.ShutdownTimeout
+	if shutdownTimeout <= 0 {
+		shutdownTimeout = defaultShutdownTimeout
+	}
+	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, shutdownTimeout: shutdownTimeout}, nil
 }
 
 func (a *App) Run(ctx context.Context) (err error) {
@@ -132,7 +139,12 @@ func (a *App) RunListener(ctx context.Context, listener net.Listener) (err error
 		}
 		return err
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		timeout := a.shutdownTimeout
+		if timeout <= 0 {
+			timeout = defaultShutdownTimeout
+		}
+		a.logger.Info("gateway shutting down", "timeout", timeout)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		if err := a.server.Shutdown(shutdownCtx); err != nil {
 			_ = a.server.Close()
