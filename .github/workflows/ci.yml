@@ -34,5 +34,13 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test -race ./...
+      - name: Fuzz smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test ./internal/protocol/sse -run='^$' -fuzz='^FuzzDecode$' -fuzztime=10s
+          go test ./internal/protocol/openai -run='^$' -fuzz='^FuzzDecodeChatRequest$' -fuzztime=10s
+          go test ./internal/protocol/anthropic -run='^$' -fuzz='^FuzzDecodeMessagesRequest$' -fuzztime=10s
+          go test ./internal/protocol/gemini -run='^$' -fuzz='^FuzzDecodeGenerateContentRequest$' -fuzztime=10s
       - name: Build
         run: go build ./...

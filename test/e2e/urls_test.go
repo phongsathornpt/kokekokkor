@@ -88,6 +88,10 @@ func setupE2E(t *testing.T, enableOAuth bool) *e2eEnv {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/messages":
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("RateLimit-Remaining", "42")
+			if rid := r.Header.Get("X-Request-ID"); rid != "" {
+				w.Header().Set("X-Request-ID", rid)
+			}
 			w.WriteHeader(http.StatusOK)
 			_, _ = io.WriteString(w, `{"id":"msg-e2e","type":"message","role":"assistant","model":"claude-3-5-sonnet","content":[{"type":"text","text":"hello from anthropic"}],"stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":15}}`)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/messages/count_tokens":
@@ -145,7 +149,7 @@ func setupE2E(t *testing.T, enableOAuth bool) *e2eEnv {
 	}
 
 	cfg := config.Config{
-		HTTP:              config.HTTP{Addr: "127.0.0.1:0"},
+		HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
 		GatewayAPIKey:     gatewayKey,
 		DatabaseDSN:       dbPath,
 		DefaultProviderID: "openai",
@@ -548,7 +552,7 @@ func TestE2E_AdminURLs(t *testing.T) {
 		t.Setenv("KOKEKOKKOR_ADMIN_ENABLED", "")
 
 		cfg := config.Config{
-			HTTP:              config.HTTP{Addr: "127.0.0.1:0"},
+			HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
 			DefaultProviderID: "openai",
 			Providers: []config.OpenAICompatible{
 				{ID: "openai", BaseURL: env.mockOpenAI.URL, APIKey: "test"},
@@ -599,7 +603,7 @@ func TestE2E_AdminURLs(t *testing.T) {
 		t.Setenv("KOKEKOKKOR_ADMIN_ENABLED", "false")
 
 		cfg := config.Config{
-			HTTP:              config.HTTP{Addr: "127.0.0.1:0"},
+			HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
 			DefaultProviderID: "openai",
 			Providers: []config.OpenAICompatible{
 				{ID: "openai", BaseURL: env.mockOpenAI.URL, APIKey: "test"},
@@ -941,6 +945,7 @@ func TestE2E_CrossProtocolTranslationURLs(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, env.serverURL+"/v1/chat/completions", strings.NewReader(reqBody))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+env.gatewayKey)
+		req.Header.Set("X-Request-ID", "e2e-translated-req")
 
 		resp, err := env.client.Do(req)
 		if err != nil {
@@ -951,6 +956,12 @@ func TestE2E_CrossProtocolTranslationURLs(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			body, _ := io.ReadAll(resp.Body)
 			t.Fatalf("status = %d, want %d, body=%s", resp.StatusCode, http.StatusOK, string(body))
+		}
+		if got := resp.Header.Get("X-Request-ID"); got == "" {
+			t.Fatal("translated response missing X-Request-ID propagation")
+		}
+		if got := resp.Header.Get("RateLimit-Remaining"); got != "42" {
+			t.Fatalf("RateLimit-Remaining = %q, want 42", got)
 		}
 
 		var payload struct {
