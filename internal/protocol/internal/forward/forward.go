@@ -126,6 +126,28 @@ func FlushCopy(w http.ResponseWriter, r io.Reader) error {
 	}
 }
 
+// passthroughHeaders carries correlation and rate-limit signals from the
+// upstream response to the downstream client without leaking upstream
+// internals (auth, cookies, provider-specific internals stay stripped).
+var passthroughHeaders = []string{
+	"X-Request-ID",
+	"Retry-After",
+	"RateLimit-Limit",
+	"RateLimit-Remaining",
+	"RateLimit-Reset",
+	"X-RateLimit-Limit",
+	"X-RateLimit-Remaining",
+	"X-RateLimit-Reset",
+}
+
+func CopyPassthroughHeaders(dst, src http.Header) {
+	for _, key := range passthroughHeaders {
+		if value := src.Get(key); value != "" {
+			dst.Set(key, value)
+		}
+	}
+}
+
 func CopyTranslatedHeaders(dst, src http.Header) {
 	if contentType := src.Get("Content-Type"); contentType != "" {
 		dst.Set("Content-Type", contentType)
@@ -135,12 +157,15 @@ func CopyTranslatedHeaders(dst, src http.Header) {
 	if cacheControl := src.Get("Cache-Control"); cacheControl != "" {
 		dst.Set("Cache-Control", cacheControl)
 	}
-	CopyRetryAfter(dst, src)
+	CopyPassthroughHeaders(dst, src)
 }
 
 func CopyRetryAfter(dst, src http.Header) {
 	if retryAfter := src.Get("Retry-After"); retryAfter != "" {
 		dst.Set("Retry-After", retryAfter)
+	}
+	if requestID := src.Get("X-Request-ID"); requestID != "" {
+		dst.Set("X-Request-ID", requestID)
 	}
 }
 

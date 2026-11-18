@@ -6,6 +6,7 @@ package proxyforward
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -102,7 +103,21 @@ func (p *Proxy) ServeHTTPTo(w http.ResponseWriter, r *http.Request, target provi
 	}
 	proxy.ErrorHandler = func(_ http.ResponseWriter, request *http.Request, err error) {
 		forwardErr = err
-		p.logger.Warn(p.logPrefix()+"upstream attempt failed", "provider", target.ID, "error", err, "method", request.Method, "path", request.URL.Path)
+		var retryable retryableStatusError
+		reason := "transport_error"
+		if errors.As(err, &retryable) {
+			reason = "retryable_status"
+		}
+		p.logger.Warn(p.logPrefix()+"upstream attempt failed",
+			"provider", target.ID,
+			"upstream_model_fallback", allowFallback,
+			"fallback_reason", reason,
+			"request_id", request.Header.Get("X-Request-ID"),
+			"upstream_status", retryable.statusCode,
+			"error", err,
+			"method", request.Method,
+			"path", request.URL.Path,
+		)
 	}
 
 	req := r.Clone(r.Context())

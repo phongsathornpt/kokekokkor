@@ -30,6 +30,17 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("enable sqlite foreign keys: %w", err)
 	}
+	// WAL keeps gateway-hosted response/conversation writes from blocking
+	// readers during background persistence; NORMAL is safe with WAL and
+	// avoids a fsync on every commit.
+	if _, err := db.ExecContext(ctx, `PRAGMA journal_mode = WAL`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("enable sqlite WAL mode: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, `PRAGMA synchronous = NORMAL`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("set sqlite synchronous mode: %w", err)
+	}
 	if _, err := db.ExecContext(ctx, `PRAGMA busy_timeout = 5000`); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("set sqlite busy timeout: %w", err)

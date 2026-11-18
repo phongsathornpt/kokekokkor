@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 )
 
 type Config struct {
@@ -21,6 +22,9 @@ type Config struct {
 
 type HTTP struct {
 	Addr string
+	// ShutdownTimeout bounds graceful drain of in-flight requests (including
+	// SSE and Realtime streams) before the listener is force-closed.
+	ShutdownTimeout time.Duration
 }
 
 type OpenAICompatible struct {
@@ -49,7 +53,7 @@ type ModelRouteTarget struct {
 
 func Load() (Config, error) {
 	cfg := Config{
-		HTTP:              HTTP{Addr: envOr("KOKEKOKKOR_ADDR", ":8080")},
+		HTTP:              HTTP{Addr: envOr("KOKEKOKKOR_ADDR", ":8080"), ShutdownTimeout: loadDurationEnv("KOKEKOKKOR_SHUTDOWN_TIMEOUT", 15*time.Second)},
 		GatewayAPIKey:     os.Getenv("KOKEKOKKOR_API_KEY"),
 		DatabaseDSN:       os.Getenv("KOKEKOKKOR_DATABASE_DSN"),
 		DefaultProviderID: os.Getenv("KOKEKOKKOR_DEFAULT_PROVIDER_ID"),
@@ -103,6 +107,9 @@ func Load() (Config, error) {
 func (c Config) Validate() error {
 	if c.HTTP.Addr == "" {
 		return fmt.Errorf("http address must not be empty")
+	}
+	if c.HTTP.ShutdownTimeout <= 0 {
+		return fmt.Errorf("http shutdown timeout must be positive")
 	}
 
 	providers := make(map[string]string, len(c.Providers)+2)
@@ -231,6 +238,15 @@ func validateBaseURL(raw string) error {
 		return fmt.Errorf("base URL must include a host")
 	}
 	return nil
+}
+
+func loadDurationEnv(key string, fallback time.Duration) time.Duration {
+	if raw := strings.TrimSpace(os.Getenv(key)); raw != "" {
+		if parsed, err := time.ParseDuration(raw); err == nil && parsed > 0 {
+			return parsed
+		}
+	}
+	return fallback
 }
 
 func envOr(key, fallback string) string {

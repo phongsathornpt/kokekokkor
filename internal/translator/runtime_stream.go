@@ -150,8 +150,19 @@ func streamRequestHeaders(source http.Header) http.Header {
 
 func translatedStreamHeaders(source http.Header) http.Header {
 	header := make(http.Header)
-	if retryAfter := source.Get("Retry-After"); retryAfter != "" {
-		header.Set("Retry-After", retryAfter)
+	for _, key := range []string{
+		"Retry-After",
+		"X-Request-ID",
+		"RateLimit-Limit",
+		"RateLimit-Remaining",
+		"RateLimit-Reset",
+		"X-RateLimit-Limit",
+		"X-RateLimit-Remaining",
+		"X-RateLimit-Reset",
+	} {
+		if value := source.Get(key); value != "" {
+			header.Set(key, value)
+		}
 	}
 	header.Set("Content-Type", "text/event-stream")
 	header.Set("Cache-Control", "no-cache")
