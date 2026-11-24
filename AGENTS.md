@@ -14,32 +14,39 @@ Welcome to the **kokekokkor** codebase. This document serves as the authoritativ
 2. **Canonical Intermediate Representation (IR)**: Cross-protocol traffic enters an explicit canonical domain model (`internal/domain/llm`). Translations must convert wire protocols to canonical IR and back.
 3. **Deliberate Strict Boundaries**: **Never silently drop or approximate unsupported cross-protocol features.** If a feature or parameter cannot be mapped losslessly to the target provider, return an explicit `translation.CompatibilityError` wrapping `translation.ErrUnsupported`.
 4. **Pre-Commit Fallback & Non-Duplication**: Model route plans contain ordered fallback targets. Pre-commit failures (network errors, retryable 5xx, or compatibility errors detected before request execution) may fall through to the next candidate. Once response bytes or headers are committed downstream, or once a non-idempotent upstream call succeeds, fallback is strictly forbidden.
-5. **Zero CGO & Minimal Dependencies**: The project relies exclusively on the Go standard library, with only `modernc.org/sqlite` as an external dependency (pure Go SQLite). Do not introduce heavy dependencies (e.g., external WebSocket frameworks, web frameworks, or ORMs).
+5. **Zero CGO & Minimal Dependencies**: Persistence stays on pure-Go `modernc.org/sqlite` with CGO disabled. `github.com/gofiber/fiber/v3` (v3.7.0) is allowed **only** as a gated edge adapter in `internal/transport/fiberhttp` fronting the stdlib handler via the official adaptor. Do not introduce other web frameworks, WebSocket libraries, or ORMs.
 
 ---
 
 ## 2. Codebase Organization
 
+Strict flat clean architecture, one package per layer:
+
+```text
+router -> handler -> usecase -> repository -> domain/entity + domain/dto
 ```
+
+```text
 kokekokkor/
 ├── cmd/kokekokkor/               # Main executable entrypoint
 ├── internal/
-│   ├── application/              # Application use cases and routing logic
-│   │   ├── catalog/              # Catalog management service & repository contracts
-│   │   ├── credentials/          # Encrypted credential storage service
-│   │   ├── oauth/                # OAuth 2.0 PKCE flow & state machine
-│   │   ├── routing/              # Lock-free atomic routing table & fallback plans
-│   │   ├── translation/          # Compatibility validation & protocol mapping logic
-│   │   └── upstream/             # Upstream HTTP client interfaces & errors
-│   ├── bootstrap/                # Application initialization and dependency wiring
-│   ├── config/                   # Configuration parsing (env vars & JSON payloads)
-│   ├── domain/                   # Pure business domain entities (zero external deps)
+│   ├── router/                   # Flat route tree only (Deps/New); imports handler + pkg/middleware only
+│   ├── handler/                  # Thin per-surface adapters (health/auth/log/openai/admin); no usecase/repository/domain imports
+│   ├── usecase/                  # Application boundaries (catalog/credential/oauth/proxy); entity/dto only, no net/http
+│   ├── repository/               # Persistence contracts (catalog/credential/token/response_state); entity only
+│   ├── domain/                   # Pure business domain (zero transport/app imports)
+│   │   ├── dto/                  # Application DTOs + converters (ExchangeRequest, TokenSet, UpstreamRequest/Response)
+│   │   ├── entity/               # Alias-only re-exports over catalog/provider/credential/oauth/llm/responsestate
 │   │   ├── catalog/              # Provider and model route domain objects
 │   │   ├── credential/           # Credential references & kinds
 │   │   ├── llm/                  # Canonical LLM IR (Request, Response, StreamEvent, Blocks)
 │   │   ├── oauth/                # OAuth tokens and provider profiles
 │   │   ├── provider/             # Target, Protocol, and Auth definitions
 │   │   └── responsestate/        # Response state & conversation transcript models
+│   ├── archtest/                 # Parser-based layering guard (TestFlatCleanArch); run via go test
+│   ├── application/              # Concrete services: catalog, credentials, oauth, routing, translation, upstream
+│   ├── bootstrap/                # App wiring; uses flatrouter alias (routing.Table var is named router)
+│   ├── config/                   # Configuration parsing (env vars & JSON payloads)
 │   ├── persistence/sqlite/       # Pure-Go SQLite persistence layer
 │   ├── protocol/                 # Wire protocol codecs & HTTP handlers
 │   │   ├── anthropic/            # Anthropic Messages wire codecs & handler
@@ -50,12 +57,16 @@ kokekokkor/
 │   ├── security/secretbox/       # AES-GCM 256 credential envelope encryption
 │   ├── translator/               # Cross-protocol translation runtime, streaming & bridge
 │   └── transport/                # Network & transport adapters
-│       ├── adminhttp/            # HTMX admin web dashboard & session handling
-│       ├── httpserver/           # HTTP server, routing mux, auth middleware, logging
+│       ├── adminhttp/            # HTMX v4 + Tailwind v4 admin dashboard, sessions, CSRF, security headers
+│       ├── fiberhttp/            # Gated Fiber v3 edge adapter (KOKEKOKKOR_HTTP_ENGINE=fiber); stdlib mux stays default
+│       ├── httpserver/           # HTTP server, auth middleware, logging
 │       ├── oauthhttp/            # OAuth callback HTTP handlers
 │       ├── realtime/             # OpenAI Realtime -> Gemini Live WebSocket bridge
 │       ├── upstreamhttp/         # Upstream HTTP client with auth token injection
 │       └── websocket/            # Pure-Go RFC 6455 WebSocket client/server
+├── pkg/
+│   ├── middleware/               # Shared HTTP middleware (auth, request ID, logging, writer)
+│   └── utils/                    # Shared transport-neutral helpers (apikey, request)
 ```
 
 ---
@@ -66,6 +77,7 @@ When implementing features or refactoring, strictly maintain the following invar
 
 ### 3.1. Routing & Fallbacks
 - Routing is lock-free for reads: `routing.Table` uses `sync/atomic.Pointer[snapshot]`. Never introduce locking on the `Resolve` read path.
+- The flat route tree lives in `internal/router` (`flatrouter.New(flatrouter.Deps{...})`; the `flatrouter` alias is required because bootstrap holds a `routing.Table` variable named `router`).
 - Upstream attempts must respect the fallback policy:
   - Allowed: Pre-request compatibility rejection, connection refused, timeouts before upstream response, retryable 5xx status codes when `allowFallback == true`.
   - Disallowed: Once the first response byte or header has been written to the client `http.ResponseWriter`, fallback is prohibited. Wrap post-commit errors with `translation.WrapResponse(err)`.
@@ -83,7 +95,13 @@ When implementing features or refactoring, strictly maintain the following invar
 ### 3.4. Concurrency & Pure Go Constraints
 - All WebSocket code uses `internal/transport/websocket` (RFC 6455). Do not import external WebSocket libraries.
 - All SQLite access runs through `modernc.org/sqlite`. Keep CGO disabled.
+- Fiber v3 is edge-only: `internal/transport/fiberhttp` adapts the already-built stdlib handler; no business logic, routing, or state in the adapter.
 - Concurrency must pass `go test -race ./...` without data races.
+
+### 3.5. Flat Clean-Architecture Boundaries
+- Flow is strictly `router -> handler -> usecase -> repository -> domain/entity + domain/dto`; concrete services stay in `internal/application` / `internal/persistence`, wire codecs stay in `internal/protocol` adapters.
+- Application DTOs live only in `internal/domain/dto`; usecases and entities must not declare new DTO structs or `json:`/`form:`/`query:` tags. Pure business objects are re-exported (alias-only) from `internal/domain/entity`.
+- `internal/archtest.TestFlatCleanArch` enforces this with a parser-based import/tag guard. New flat-layer files must keep it green; do not widen its allow-lists to make code fit.
 
 ---
 
@@ -95,13 +113,14 @@ Agents must run verification commands after every modification:
 
 | Task | Command | Description |
 | :--- | :--- | :--- |
-| **Run Tests** | `make test` or `go test ./...` | Runs the e2e suite in `test/e2e` |
+| **Run Tests** | `make test` or `go test ./...` | Runs unit + arch-guard + e2e suite in `test/e2e` |
 | **Race Detection** | `make race` or `go test -race ./...` | Verifies concurrency safety |
 | **Code Formatting** | `gofmt -w .` | Enforces standard Go formatting |
 | **Static Analysis** | `make vet` or `go vet ./...` | Enforces compiler and vet checks |
-| **Module Hygiene** | `go mod tidy -diff && go mod verify` | Ensures no unexpected module drift |
+| **Module Hygiene** | `make modcheck` or `go mod tidy -diff && go mod verify` | Ensures no unexpected module drift |
 | **Fuzz Smoke Pass** | `make fuzz` or CI fuzz command | Runs 10s fuzz seeds on wire decoders |
 | **Build Binary** | `make build` | Builds `bin/kokekokkor` |
+| **Live Reload** | `make dev` or `air -c .air.toml` | Rebuilds into `./tmp/kokekokkor` on non-test Go/template edits |
 
 ### Fuzz Smoke Commands
 - `go test ./internal/protocol/sse -run='^$' -fuzz='^FuzzDecode$' -fuzztime=10s`
@@ -109,10 +128,14 @@ Agents must run verification commands after every modification:
 - `go test ./internal/protocol/anthropic -run='^$' -fuzz='^FuzzDecodeMessagesRequest$' -fuzztime=10s`
 - `go test ./internal/protocol/gemini -run='^$' -fuzz='^FuzzDecodeGenerateContentRequest$' -fuzztime=10s`
 
+### Stack Pins
+- `go 1.27`, `github.com/gofiber/fiber/v3 v3.7.0` (gated adapter only), admin CDN: `@tailwindcss/browser@4.1.18` + `htmx.org@4.0.2` (pinned with SRI hash in `internal/transport/adminhttp/handler.go`).
+
 ---
 
 ## 5. Coding Standards & Conventions
 
-- **Standard Library First**: Utilize standard library packages (`net/http`, `crypto/aes`, `crypto/cipher`, `log/slog`, `sync/atomic`).
+- **Standard Library First**: Utilize standard library packages (`net/http`, `crypto/aes`, `crypto/cipher`, `log/slog`, `sync/atomic`). `net/http` and `github.com/gofiber/` stay out of `internal/usecase` / `internal/repository`.
+- **DTO Ownership**: Application contracts in `internal/domain/dto` (with converters like `ToDomainProvider`); provider wire payloads in `protocol`/`provider` adapters; `internal/domain/entity` is alias-only. Never add transport tags outside `domain/dto` and wire codecs.
 - **Structured Logging**: Use `log/slog` for structured logging. Never use `fmt.Println` or standard `log` for runtime application logs.
 - **Error Wrapping**: Always wrap errors with `%w` where contextual information aids debugging (`fmt.Errorf("do something: %w", err)`). Use sentinel errors (`ErrUnsupported`, `ErrNoRoute`) with `errors.Is`.
