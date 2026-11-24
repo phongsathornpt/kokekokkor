@@ -1,10 +1,13 @@
 APP := kokekokkor
 FUZZ_TIME ?= 10s
 
-.PHONY: run test race fuzz modcheck vet build
+.PHONY: run dev test race fuzz modcheck vet build
 
 run:
 	go run ./cmd/kokekokkor
+
+dev:
+	air -c .air.toml
 
 test:
 	go test ./...
