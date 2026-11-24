@@ -1,0 +1,753 @@
+package handler
+
+// routing.handler.go — Route table, upstream envelope, shared forward helpers.
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+// ---- from forward.go ----
+// Package forward consolidates the request-replay, header, and translated
+// response helpers shared by the OpenAI, Anthropic, and Gemini protocol
+// handlers, so fallback and response-writing behavior cannot drift between
+// them.
+const (
+	MaxReplayBodyBytes            = 64 << 20
+	MaxTranslatedStreamErrorBytes = 1 << 20
+)
+
+var ErrReplayBodyTooLarge = errors.New("request body exceeds replay limit")
+
+// Forwarder dispatches a request to a routed upstream target.
+type Forwarder interface {
+	// ServeHTTPTo returns an error only when no upstream response has been
+	// committed to w. When allowFallback is true, retryable upstream statuses
+	// may also be returned as errors before their headers/body are written.
+	ServeHTTPTo(http.ResponseWriter, *http.Request, provider.Target, bool) error
+}
+
+// ErrorCodes maps translated-response failures onto the error vocabulary of
+// the client-facing protocol. Label names the upstream protocol in
+// retryable-status messages. ForceSSEHeaders makes translated streams always
+// emit text/event-stream and Cache-Control: no-cache instead of copying the
+// upstream Content-Type.
+type ErrorCodes struct {
+	Response        string
+	Request         string
+	Unsupported     string
+	Upstream        string
+	Label           string
+	ForceSSEHeaders bool
+}
+
+// ErrorWriter writes a protocol-specific error response.
+type ErrorWriter func(w http.ResponseWriter, status int, code, message string)
+
+func ReplayBody(r *http.Request) ([]byte, error) {
+	if r.Body == nil || r.Body == http.NoBody {
+		return nil, nil
+	}
+
+	limited := io.LimitReader(r.Body, MaxReplayBodyBytes+1)
+	body, err := io.ReadAll(limited)
+	if err != nil {
+		return nil, fmt.Errorf("read request body: %w", err)
+	}
+	if len(body) > MaxReplayBodyBytes {
+		return nil, ErrReplayBodyTooLarge
+	}
+	return body, nil
+}
+
+func RewriteTopLevelModel(body []byte, model string) ([]byte, error) {
+	// Fast path: splice the top-level "model" string value in place. This
+	// avoids a full Unmarshal-to-map plus Marshal round trip (O(n) decode +
+	// O(n) encode with key sorting and re-escaping) on every fallback
+	// attempt. Falls back to the map rewrite only when the value is not a
+	// plain JSON string or the shape is unexpected.
+	if spliced, ok := spliceTopLevelModelString(body, model); ok {
+		return spliced, nil
+	}
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("decode request JSON for model rewrite: %w", err)
+	}
+	if _, ok := payload["model"]; !ok {
+		return nil, errors.New("request JSON has no top-level model field")
+	}
+
+	encodedModel, err := json.Marshal(model)
+	if err != nil {
+		return nil, fmt.Errorf("encode upstream model: %w", err)
+	}
+	payload["model"] = encodedModel
+
+	rewritten, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("encode rewritten request JSON: %w", err)
+	}
+	return rewritten, nil
+}
+
+// spliceTopLevelModelString replaces the first top-level "model": "<value>"
+// pair with the JSON-encoded model, preserving the rest of the body
+// byte-for-byte. It reports false when the body is not shaped as expected
+// so the caller can use the generic map rewrite.
+func spliceTopLevelModelString(body []byte, model string) ([]byte, bool) {
+	depth := 0
+	inString := false
+	escaped := false
+	for i := 0; i < len(body); i++ {
+		c := body[i]
+		if inString {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if c == '\\' {
+				escaped = true
+				continue
+			}
+			if c == '"' {
+				inString = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			// Possible key at depth 1: try to match `"model"` followed by `:`.
+			if depth == 1 && matchModelKey(body, i) {
+				end := skipWhitespace(body, matchEnd(body, i))
+				if end >= len(body) || body[end] != ':' {
+					return nil, false
+				}
+				start := skipWhitespace(body, end+1)
+				if start >= len(body) || body[start] != '"' {
+					return nil, false
+				}
+				valueEnd := scanJSONStringEnd(body, start)
+				if valueEnd < 0 {
+					return nil, false
+				}
+				encoded, err := json.Marshal(model)
+				if err != nil {
+					return nil, false
+				}
+				out := make([]byte, 0, len(body)-(valueEnd-start)+len(encoded))
+				out = append(out, body[:start]...)
+				out = append(out, encoded...)
+				out = append(out, body[valueEnd:]...)
+				return out, true
+			}
+			inString = true
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+			if depth < 0 {
+				return nil, false
+			}
+		}
+	}
+	return nil, false
+}
+
+func matchModelKey(body []byte, at int) bool {
+	const key = `"model"`
+	if at+len(key) > len(body) {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		if body[at+i] != key[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func matchEnd(body []byte, at int) int { return at + len(`"model"`) }
+
+func skipWhitespace(body []byte, at int) int {
+	for at < len(body) {
+		switch body[at] {
+		case ' ', '\t', '\n', '\r':
+			at++
+		default:
+			return at
+		}
+	}
+	return at
+}
+
+// scanJSONStringEnd returns the index just past the closing quote of the
+// JSON string starting at body[start] (which must be `"`), or -1.
+func scanJSONStringEnd(body []byte, start int) int {
+	escaped := false
+	for i := start + 1; i < len(body); i++ {
+		c := body[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if c == '\\' {
+			escaped = true
+			continue
+		}
+		if c == '"' {
+			return i + 1
+		}
+	}
+	return -1
+}
+
+func CloneWithBody(r *http.Request, body []byte) *http.Request {
+	clone := r.Clone(r.Context())
+	clone.Header = r.Header.Clone()
+	if len(body) == 0 {
+		clone.Body = http.NoBody
+		clone.ContentLength = 0
+	} else {
+		clone.Body = io.NopCloser(bytes.NewReader(body))
+		clone.ContentLength = int64(len(body))
+		clone.GetBody = func() (io.ReadCloser, error) {
+			return io.NopCloser(bytes.NewReader(body)), nil
+		}
+	}
+	clone.Header.Del("Content-Length")
+	return clone
+}
+
+func FlushCopy(w http.ResponseWriter, r io.Reader) error {
+	flusher, _ := w.(http.Flusher)
+	buffer := make([]byte, 32<<10)
+	for {
+		n, readErr := r.Read(buffer)
+		if n > 0 {
+			if _, err := w.Write(buffer[:n]); err != nil {
+				return err
+			}
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				return nil
+			}
+			return readErr
+		}
+	}
+}
+
+// passthroughHeaders carries correlation and rate-limit signals from the
+// upstream response to the downstream client without leaking upstream
+// internals (auth, cookies, provider-specific internals stay stripped).
+var passthroughHeaders = []string{
+	"X-Request-ID",
+	"Retry-After",
+	"RateLimit-Limit",
+	"RateLimit-Remaining",
+	"RateLimit-Reset",
+	"X-RateLimit-Limit",
+	"X-RateLimit-Remaining",
+	"X-RateLimit-Reset",
+}
+
+func httpHeaderToMap(h http.Header) map[string][]string {
+	if h == nil {
+		return nil
+	}
+	return map[string][]string(h)
+}
+
+func mapToHTTPHeader(h map[string][]string) http.Header {
+	if h == nil {
+		return nil
+	}
+	return http.Header(h)
+}
+
+func CopyPassthroughHeaders(dst, src http.Header) {
+	for _, key := range passthroughHeaders {
+		if value := src.Get(key); value != "" {
+			dst.Set(key, value)
+		}
+	}
+}
+
+func CopyTranslatedHeaders(dst, src http.Header) {
+	if contentType := src.Get("Content-Type"); contentType != "" {
+		dst.Set("Content-Type", contentType)
+	} else {
+		dst.Set("Content-Type", "application/json")
+	}
+	if cacheControl := src.Get("Cache-Control"); cacheControl != "" {
+		dst.Set("Cache-Control", cacheControl)
+	}
+	CopyPassthroughHeaders(dst, src)
+}
+
+func CopyRetryAfter(dst, src http.Header) {
+	if retryAfter := src.Get("Retry-After"); retryAfter != "" {
+		dst.Set("Retry-After", retryAfter)
+	}
+	if requestID := src.Get("X-Request-ID"); requestID != "" {
+		dst.Set("X-Request-ID", requestID)
+	}
+}
+
+func TranslatedStreamError(body io.Reader, status int) (string, error) {
+	data, err := io.ReadAll(io.LimitReader(body, MaxTranslatedStreamErrorBytes))
+	if err != nil {
+		return "", fmt.Errorf("read translated upstream error: %w", err)
+	}
+	return ErrorMessage(data, status), nil
+}
+
+// HandleTranslationError classifies a translation failure. llm.ResponseError
+// failures happened after the upstream call succeeded and must never trigger
+// fallback; llm.RequestError and llm.ErrUnsupported failures are pre-commit and may
+// fall back when allowFallback is set.
+func HandleTranslationError(w http.ResponseWriter, err error, allowFallback bool, codes ErrorCodes, writeError ErrorWriter) (bool, error) {
+	if err == nil {
+		return false, nil
+	}
+	var responseErr llm.ResponseError
+	if errors.As(err, &responseErr) {
+		writeError(w, http.StatusBadGateway, codes.Response, err.Error())
+		return true, nil
+	}
+	var requestErr llm.RequestError
+	if errors.As(err, &requestErr) {
+		writeError(w, http.StatusBadRequest, codes.Request, err.Error())
+		return true, nil
+	}
+	if errors.Is(err, llm.ErrUnsupported) {
+		if allowFallback {
+			return false, err
+		}
+		writeError(w, http.StatusBadRequest, codes.Unsupported, err.Error())
+		return true, nil
+	}
+	return false, err
+}
+
+func WriteTranslatedResponse(w http.ResponseWriter, response provider.UpstreamCallResponse, allowFallback bool, codes ErrorCodes, writeError ErrorWriter) (bool, error) {
+	if RetryableStatus(response.StatusCode) && allowFallback {
+		return false, fmt.Errorf("retryable %s upstream status %d", codes.Label, response.StatusCode)
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		CopyRetryAfter(w.Header(), mapToHTTPHeader(response.Header))
+		writeError(w, response.StatusCode, codes.Upstream, ErrorMessage(response.Body, response.StatusCode))
+		return true, nil
+	}
+
+	CopyTranslatedHeaders(w.Header(), mapToHTTPHeader(response.Header))
+	w.WriteHeader(response.StatusCode)
+	_, _ = w.Write(response.Body)
+	return true, nil
+}
+
+func WriteTranslatedStreamResponse(w http.ResponseWriter, response provider.UpstreamStreamResponse, allowFallback bool, codes ErrorCodes, writeError ErrorWriter) (bool, error) {
+	if response.Body == nil {
+		return false, errors.New("translated stream returned no response body")
+	}
+	defer response.Body.Close()
+
+	if RetryableStatus(response.StatusCode) && allowFallback {
+		return false, fmt.Errorf("retryable %s upstream status %d", codes.Label, response.StatusCode)
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		message, readErr := TranslatedStreamError(response.Body, response.StatusCode)
+		if readErr != nil {
+			return false, readErr
+		}
+		CopyRetryAfter(w.Header(), mapToHTTPHeader(response.Header))
+		writeError(w, response.StatusCode, codes.Upstream, message)
+		return true, nil
+	}
+
+	if codes.ForceSSEHeaders {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-cache")
+		CopyRetryAfter(w.Header(), mapToHTTPHeader(response.Header))
+	} else {
+		CopyTranslatedHeaders(w.Header(), mapToHTTPHeader(response.Header))
+	}
+	w.WriteHeader(response.StatusCode)
+	return true, FlushCopy(w, response.Body)
+}
+
+// ---- from proxyforward.go ----
+// Package proxyforward consolidates the reverse-proxy machinery shared by the
+// per-protocol upstream proxies: bounded response headers, per-base-URL proxy
+// caching, bearer-token resolution, and retryable-status detection for route
+// fallback.
+const MaxResponseHeaderBytes = 64 << 10
+
+// BearerTokenResolver resolves OAuth access tokens for upstream providers.
+type BearerTokenResolver interface {
+	BearerToken(context.Context, string) (string, bool, error)
+}
+
+// CredentialApplier injects the resolved bearer token or the target API key
+// into the cloned upstream request.
+type CredentialApplier func(req *http.Request, bearerToken string, target provider.Target)
+
+// Options configures a protocol-agnostic reverse proxy.
+type Options struct {
+	Logger          *slog.Logger
+	Label           string
+	StripHeaders    []string
+	StripQueryKeys  []string
+	DefaultHeaders  map[string]string
+	ApplyCredential CredentialApplier
+}
+
+type Proxy struct {
+	logger       *slog.Logger
+	label        string
+	stripHeaders []string
+	stripQuery   []string
+	defaults     map[string]string
+	apply        CredentialApplier
+	Transport    http.RoundTripper
+	proxies      sync.Map
+	bearerTokens BearerTokenResolver
+}
+
+// NewTransport returns the shared HTTP transport for upstream proxies and
+// translation clients.
+func NewTransport() http.RoundTripper {
+	return &http.Transport{
+		Proxy:                  http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:      true,
+		MaxIdleConns:           256,
+		MaxIdleConnsPerHost:    64,
+		IdleConnTimeout:        90 * time.Second,
+		TLSHandshakeTimeout:    10 * time.Second,
+		ResponseHeaderTimeout:  0,
+		MaxResponseHeaderBytes: MaxResponseHeaderBytes,
+	}
+}
+
+func NewProxy(opts Options, bearerTokens BearerTokenResolver) *Proxy {
+	return &Proxy{
+		logger:       opts.Logger,
+		label:        opts.Label,
+		stripHeaders: opts.StripHeaders,
+		stripQuery:   opts.StripQueryKeys,
+		defaults:     opts.DefaultHeaders,
+		apply:        opts.ApplyCredential,
+		Transport:    NewTransport(),
+		bearerTokens: bearerTokens,
+	}
+}
+
+func (p *Proxy) ServeHTTPTo(w http.ResponseWriter, r *http.Request, target provider.Target, allowFallback bool) error {
+	upstreamURL, err := url.Parse(target.BaseURL)
+	if err != nil {
+		return fmt.Errorf("invalid %s upstream %q: %w", p.label, target.ID, err)
+	}
+	bearerToken, err := p.resolveBearerToken(r.Context(), target.ID)
+	if err != nil {
+		return err
+	}
+
+	base := p.reverseProxy(upstreamURL)
+	proxy := *base
+	var forwardErr error
+	if allowFallback {
+		proxy.ModifyResponse = func(response *http.Response) error {
+			if RetryableStatus(response.StatusCode) {
+				return retryableStatusError{label: p.label, statusCode: response.StatusCode}
+			}
+			return nil
+		}
+	}
+	proxy.ErrorHandler = func(_ http.ResponseWriter, request *http.Request, err error) {
+		forwardErr = err
+		var retryable retryableStatusError
+		reason := "transport_error"
+		if errors.As(err, &retryable) {
+			reason = "retryable_status"
+		}
+		p.logger.Warn(p.logPrefix()+"upstream attempt failed",
+			"provider", target.ID,
+			"upstream_model_fallback", allowFallback,
+			"fallback_reason", reason,
+			"request_id", request.Header.Get("X-Request-ID"),
+			"upstream_status", retryable.statusCode,
+			"error", err,
+			"method", request.Method,
+			"path", request.URL.Path,
+		)
+	}
+
+	req := r.Clone(r.Context())
+	req.Header = r.Header.Clone()
+	for _, header := range p.stripHeaders {
+		req.Header.Del(header)
+	}
+	for key, value := range p.defaults {
+		if value == "" {
+			continue
+		}
+		if req.Header.Get(key) == "" {
+			req.Header.Set(key, value)
+		}
+	}
+	if len(p.stripQuery) > 0 {
+		query := req.URL.Query()
+		stripped := false
+		for _, key := range p.stripQuery {
+			if query.Has(key) {
+				query.Del(key)
+				stripped = true
+			}
+		}
+		if stripped {
+			req.URL.RawQuery = query.Encode()
+		}
+	}
+	p.apply(req, bearerToken, target)
+	proxy.ServeHTTP(w, req)
+	return forwardErr
+}
+
+func (p *Proxy) logPrefix() string {
+	if p.label == "" {
+		return ""
+	}
+	return p.label + " "
+}
+
+func (p *Proxy) resolveBearerToken(ctx context.Context, providerID string) (string, error) {
+	if p.bearerTokens == nil {
+		return "", nil
+	}
+	token, found, err := p.bearerTokens.BearerToken(ctx, providerID)
+	if err != nil {
+		return "", fmt.Errorf("resolve %s OAuth token: %w", p.label, err)
+	}
+	if !found {
+		return "", nil
+	}
+	return token, nil
+}
+
+func (p *Proxy) reverseProxy(target *url.URL) *httputil.ReverseProxy {
+	key := target.String()
+	if cached, ok := p.proxies.Load(key); ok {
+		return cached.(*httputil.ReverseProxy)
+	}
+	proxy := &httputil.ReverseProxy{Rewrite: func(pr *httputil.ProxyRequest) { pr.SetURL(target); pr.SetXForwarded() }, Transport: p.Transport, FlushInterval: -1}
+	actual, _ := p.proxies.LoadOrStore(key, proxy)
+	return actual.(*httputil.ReverseProxy)
+}
+
+type retryableStatusError struct {
+	label      string
+	statusCode int
+}
+
+func (e retryableStatusError) Error() string {
+	if e.label == "" {
+		return fmt.Sprintf("retryable upstream status %d", e.statusCode)
+	}
+	return fmt.Sprintf("retryable %s upstream status %d", e.label, e.statusCode)
+}
+
+type Router interface {
+	Resolve(context.Context, provider.Request) (provider.Plan, error)
+}
+
+type snapshot struct {
+	providers          map[string]provider.Target
+	modelRoutes        map[string][]provider.RouteTarget
+	defaultProviderIDs map[provider.Protocol]string
+}
+
+// ---- from upstream_client.go ----
+const maxResponseBodyBytes = 64 << 20
+
+// RetryableStatus reports whether an upstream status permits route fallback.
+func RetryableStatus(status int) bool {
+	switch status {
+	case http.StatusTooManyRequests,
+		http.StatusInternalServerError,
+		http.StatusBadGateway,
+		http.StatusServiceUnavailable,
+		http.StatusGatewayTimeout,
+		529:
+		return true
+	default:
+		return false
+	}
+}
+
+type Client struct {
+	httpClient              *http.Client
+	defaultAnthropicVersion string
+	bearerTokens            BearerTokenResolver
+}
+
+func NewClientWithBearerTokenResolver(defaultAnthropicVersion string, bearerTokens BearerTokenResolver) *Client {
+	return &Client{httpClient: &http.Client{Transport: NewTransport()}, defaultAnthropicVersion: defaultAnthropicVersion, bearerTokens: bearerTokens}
+}
+
+func (c *Client) Do(ctx context.Context, target provider.Target, request provider.UpstreamCallRequest) (provider.UpstreamCallResponse, error) {
+	stream, err := c.Stream(ctx, target, request)
+	if err != nil {
+		return provider.UpstreamCallResponse{}, err
+	}
+	defer stream.Body.Close()
+	limited := io.LimitReader(stream.Body, maxResponseBodyBytes+1)
+	body, err := io.ReadAll(limited)
+	if err != nil {
+		return provider.UpstreamCallResponse{}, fmt.Errorf("read upstream response: %w", err)
+	}
+	if len(body) > maxResponseBodyBytes {
+		return provider.UpstreamCallResponse{}, fmt.Errorf("upstream response exceeds %d byte translation limit", maxResponseBodyBytes)
+	}
+	return provider.UpstreamCallResponse{StatusCode: stream.StatusCode, Header: stream.Header, Body: body}, nil
+}
+
+func (c *Client) Stream(ctx context.Context, target provider.Target, request provider.UpstreamCallRequest) (provider.UpstreamStreamResponse, error) {
+	base, err := url.Parse(target.BaseURL)
+	if err != nil {
+		return provider.UpstreamStreamResponse{}, fmt.Errorf("parse upstream %q URL: %w", target.ID, err)
+	}
+	endpoint := joinURL(base, request.Path, request.RawQuery)
+	req, err := http.NewRequestWithContext(ctx, request.Method, endpoint.String(), bytes.NewReader(request.Body))
+	if err != nil {
+		return provider.UpstreamStreamResponse{}, fmt.Errorf("create upstream request: %w", err)
+	}
+	copySafeHeaders(req.Header, mapToHTTPHeader(request.Header))
+	if req.Header.Get("Content-Type") == "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	bearerToken, err := c.resolveBearerToken(ctx, target.ID)
+	if err != nil {
+		return provider.UpstreamStreamResponse{}, err
+	}
+	applyCredentials(req.Header, target, bearerToken, c.defaultAnthropicVersion)
+	response, err := c.httpClient.Do(req)
+	if err != nil {
+		return provider.UpstreamStreamResponse{}, fmt.Errorf("execute upstream request: %w", err)
+	}
+	return provider.UpstreamStreamResponse{StatusCode: response.StatusCode, Header: httpHeaderToMap(response.Header.Clone()), Body: response.Body}, nil
+}
+
+func (c *Client) resolveBearerToken(ctx context.Context, providerID string) (string, error) {
+	if c.bearerTokens == nil {
+		return "", nil
+	}
+	token, found, err := c.bearerTokens.BearerToken(ctx, providerID)
+	if err != nil {
+		return "", fmt.Errorf("resolve upstream OAuth token: %w", err)
+	}
+	if !found {
+		return "", nil
+	}
+	return token, nil
+}
+
+func joinURL(base *url.URL, requestPath, rawQuery string) *url.URL {
+	result := *base
+	if requestPath != "" {
+		basePath := strings.TrimSuffix(result.Path, "/")
+		childPath := strings.TrimPrefix(requestPath, "/")
+		if basePath == "" {
+			result.Path = "/" + childPath
+		} else if childPath == "" {
+			result.Path = basePath
+		} else {
+			result.Path = basePath + "/" + childPath
+		}
+	}
+	result.RawQuery = rawQuery
+	return &result
+}
+
+func copySafeHeaders(dst, src http.Header) {
+	for _, key := range []string{"Accept", "Content-Type", "User-Agent", "X-Request-ID"} {
+		for _, value := range src.Values(key) {
+			dst.Add(key, value)
+		}
+	}
+}
+
+func applyCredentials(header http.Header, target provider.Target, bearerToken, defaultAnthropicVersion string) {
+	if bearerToken != "" {
+		header.Set("Authorization", "Bearer "+bearerToken)
+		if target.EffectiveProtocol() == provider.ProtocolAnthropic && header.Get("Anthropic-Version") == "" && defaultAnthropicVersion != "" {
+			header.Set("Anthropic-Version", defaultAnthropicVersion)
+		}
+		return
+	}
+	switch target.EffectiveProtocol() {
+	case provider.ProtocolAnthropic:
+		if target.APIKey != "" {
+			header.Set("X-Api-Key", target.APIKey)
+		}
+		if header.Get("Anthropic-Version") == "" && defaultAnthropicVersion != "" {
+			header.Set("Anthropic-Version", defaultAnthropicVersion)
+		}
+	case provider.ProtocolGemini:
+		if target.APIKey != "" {
+			header.Set("X-Goog-Api-Key", target.APIKey)
+		}
+	case provider.ProtocolOpenAI:
+		if target.APIKey != "" {
+			header.Set("Authorization", "Bearer "+target.APIKey)
+		}
+	}
+}
+
+// ---- from upstream_error.go ----
+const maxPublicErrorMessageBytes = 4 << 10
+
+func ErrorMessage(body []byte, status int) string {
+	var envelope struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(body, &envelope) == nil {
+		if message := publicErrorMessage(envelope.Error.Message); message != "" {
+			return message
+		}
+		if message := publicErrorMessage(envelope.Message); message != "" {
+			return message
+		}
+	}
+	return fmt.Sprintf("upstream returned HTTP %d", status)
+}
+
+func publicErrorMessage(message string) string {
+	message = strings.TrimSpace(message)
+	if message == "" || len(message) <= maxPublicErrorMessageBytes {
+		return message
+	}
+	cut := maxPublicErrorMessageBytes
+	for cut > 0 && !utf8.RuneStart(message[cut]) {
+		cut--
+	}
+	return strings.TrimSpace(message[:cut]) + "…"
+}
