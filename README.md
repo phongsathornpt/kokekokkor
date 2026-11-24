@@ -166,6 +166,13 @@ make build
 ```
 `make dev` starts Air live reload (`air -c .air.toml`): edit any non-test Go file and the gateway rebuilds into `./tmp/kokekokkor` and restarts with `SIGINT`, honoring graceful shutdown. Test files are excluded from rebuilds; run `make test` separately. Since `config.Load()` reads process env only, export variables first (e.g. `set -a; source .env; set +a; make dev`). With no `KOKEKOKKOR_DATABASE_DSN` the catalog is in-memory and admin edits reset on each rebuild; point it at a file (e.g. `dev.db`, gitignored via `dev*.db`) to keep catalog edits across reloads.
 
+The checked-in `.env` binds `127.0.0.1` and leaves OAuth off. Both are deliberate:
+the built-in fallback admin password (`admin`) is refused when the listen
+address is reachable from other hosts, and enabling OAuth also requires a real
+client (`KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID` or `KOKEKOKKOR_OAUTH_PROFILES_JSON`)
+plus credential encryption keys. Set `KOKEKOKKOR_ADMIN_PASSWORD` (or
+`KOKEKOKKOR_API_KEY`) before binding any other address.
+
 `make fuzz` runs each protocol request decoder fuzz target for 10 seconds by default; override with `FUZZ_TIME=30s make fuzz` for a longer local pass. CI enforces `gofmt`, `go vet ./...`, `go test -race ./...`, a short mutation-based fuzz smoke pass, and `go build ./...` on pull requests.
 
 ## Architecture
@@ -190,11 +197,11 @@ owns persistence contracts (`Catalog`, `Credential`, `Token`,
 (`ExchangeRequest`, `TokenSet`, `UpstreamRequest/Response`);
 `internal/domain/entity` is alias-only over the pure domain packages.
 `internal/archtest.TestFlatCleanArch` enforces the layering with a
-parser-based import/tag guard plus `TestHandlerFileGroups` filename-prefix guard.
+parser-based import/tag guard; keep its allow-lists narrow rather than widening them to fit new code.
 
 ```text
 client
-  -> Fiber v3 edge adapter (optional) / stdlib HTTP / WebSocket transport
+  -> stdlib net/http (listener timeouts + route tree) / WebSocket transport
   -> router route tree (gateway auth, request correlation, access logging)
   -> protocol handler
   -> immutable routing plan
@@ -219,8 +226,8 @@ intentionally conservative: exact semantics are preserved where a real
 mapping exists, and everything else is rejected rather than approximated
 invisibly.
 
-The default engine is the stdlib mux. `internal/handler/fiber.go`
-fronts the already-built handler with the official Fiber adaptor and is
-gated behind `KOKEKOKKOR_HTTP_ENGINE=fiber`. The admin dashboard pins
+The HTTP edge is the Go standard library `net/http` only: `internal/router`
+mounts the flat route tree, and `internal/handler.NewServer` sets the
+listener timeouts. The admin dashboard pins
 `@tailwindcss/browser@4.1.18` and `htmx.org@4.0.2` via CDN with an SRI
 hash; `make dev` (`air -c .air.toml`) rebuilds into `./tmp/kokekokkor`.
