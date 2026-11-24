@@ -4,6 +4,13 @@
 //	router (route tree) -> handler (protocol/admin/oauth) ->
 //	usecase (application services) -> repository (persistence contracts).
 //
+// Handler rule: validate -> usecase -> respond only. Each handler validates
+// the incoming request (wire decode, auth scope, bounded limits,
+// compatibility check), sends a domain/dto payload to a usecase, then writes
+// the usecase result as the HTTP response. Handlers never touch repository,
+// database/sql, modernc.org/sqlite, or secretbox; persistence and sealing
+// stay in usecase/repository (enforced by archtest).
+//
 // Concrete usecase services live in internal/usecase; persistence in internal/repository;
 // this package only exposes already-built http.Handlers behind auth and
 // middleware scopes.
@@ -28,4 +35,9 @@
 //
 // translate.handler.go must stay net/http-free; runtime/endpoint files own
 // all HTTP/response-commit behavior and pre-commit fallback decisions.
+//
+// Gateway delegation: handlers resolve the route plan and iterate fallbacks;
+// each cross-protocol buffered attempt delegates translate -> upstream ->
+// translate-back to usecase.GatewayService.ExecuteAttempt via
+// GatewayServiceExecutor (see routing.handler.go adapters).
 package handler

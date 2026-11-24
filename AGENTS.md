@@ -31,7 +31,7 @@ kokekokkor/
 ├── cmd/kokekokkor/               # Main executable entrypoint
 ├── internal/
 │   ├── router/                   # Flat route tree only (Deps/New); imports handler + pkg/middleware only
-│   ├── handler/                  # Single package, 9 dotted files (openai/anthropic/gemini/health/translate/runtime/routing/admin/wire; see handler/doc.go)
+│   ├── handler/                  # Thin HTTP edge, 9 dotted files (validate -> usecase -> respond only, no repository/SQL/secretbox; see handler/doc.go)
 │   ├── usecase/                  # Application services (catalog/credential/oauth/proxy contracts + services); entity/dto + domain only, no net/http, no handler
 │   ├── repository/               # Persistence contracts + SQLite store (catalog/credential/token/response_state); entity only
 │   ├── domain/                   # Pure business domain (zero transport/app imports)
@@ -83,6 +83,8 @@ When implementing features or refactoring, strictly maintain the following invar
 
 ### 3.5. Flat Clean-Architecture Boundaries
 - Flow is strictly `router -> handler -> usecase -> repository -> domain/entity + domain/dto`; concrete services stay in `internal/usecase` / `internal/repository`; wire codecs + runtime stay in `internal/handler`.
+- Handler is thin by rule: validate the incoming request (wire decode, auth scope, bounded limits, compatibility check), send a `domain/dto` payload to `usecase`, then write the usecase result as the HTTP response only. Handler must not touch `repository`, `database/sql`, `modernc.org/sqlite`, or `secretbox` (archtest fails the build on violation); all persistence and sealing stay in `usecase`/`repository`.
+- Gateway delegation: protocol handlers own route resolution, native fast-path proxy, SSE/stream framing, and pre-commit fallback iteration; cross-protocol buffered attempts delegate the single translate -> upstream -> translate-back step to `usecase.GatewayService.ExecuteAttempt` via `handler.GatewayServiceExecutor` (translator/upstream/state adapters in `routing.handler.go`).
 - Application DTOs live only in `internal/domain/dto`; usecases and entities must not declare new DTO structs or `json:`/`form:`/`query:` tags. Pure business objects are re-exported (alias-only) from `internal/domain/entity`.
 - `internal/archtest.TestFlatCleanArch` enforces this with a parser-based import/tag guard. New flat-layer files must keep it green; do not widen its allow-lists to make code fit.
 

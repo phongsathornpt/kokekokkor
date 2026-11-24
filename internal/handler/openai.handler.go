@@ -9,27 +9,44 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"io"
 	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 )
 
-// ---- from openai.handler.go(entrypoint, from prev dotted) ----
 // openai.handler.go groups the OpenAI entrypoint by endpoint name:
 // ServeHTTP dispatch, POST /v1/chat/completions, POST /v1/responses,
 // /v1/responses/* + /v1/conversations* stored state, per-upstream dispatch,
 // plus OpenAI-compatible native proxy.
-// ---- from openai_handler.go ----
 type OpenAIHandler struct {
 	router             provider.Router
 	forwarder          Forwarder
 	translator         OpenAITranslator
 	realtimeTranslator RealtimeCrossProtocolTranslator
+	gateway            GatewayExecutor
+}
+
+// GatewayExecutor is the thin transport-neutral gateway boundary the handler
+// validates against (validate -> usecase -> respond). Implemented by
+// usecase.GatewayService via handler adapters; optional for legacy tests.
+// The handler owns route resolution + fallback iteration; the usecase owns
+// the single-attempt translate -> upstream -> translate-back step.
+type GatewayExecutor interface {
+	ExecuteAttempt(context.Context, dto.GatewayAttempt) (dto.GatewayResult, error)
+}
+
+// WithGateway attaches a gateway executor (validate -> usecase -> respond).
+// When absent, handlers keep the legacy direct-translator path.
+func (h *OpenAIHandler) WithGateway(gateway GatewayExecutor) *OpenAIHandler {
+	h.gateway = gateway
+	return h
 }
 
 func NewOpenAIHandler(router provider.Router, forwarder Forwarder, translators ...OpenAITranslator) *OpenAIHandler {
@@ -181,7 +198,6 @@ type OpenAITranslator interface {
 	ConversationManager
 }
 
-// ---- from openaicompat_proxy.go ----
 type OpenAICompatProxy struct {
 	Proxy
 }
@@ -205,7 +221,6 @@ func openaicompatApplyCredential(req *http.Request, bearerToken string, target p
 	}
 }
 
-// ---- from openai_dispatch_anthropic.go ----
 // openaiOpenAITranslationCodes classifies translation failures for OpenAI clients;
 // the same codes apply to every upstream protocol.
 var openaiOpenAITranslationCodes = ErrorCodes{
@@ -273,7 +288,13 @@ func openaiHandleCrossProtocolError(w http.ResponseWriter, err error, allowFallb
 	return HandleTranslationError(w, err, allowFallback, openaiOpenAITranslationCodes, writeOpenAIError)
 }
 
-// ---- from openai_dispatch_gemini.go ----
+// serveGatewayBuffered validates the buffered cross-protocol attempt, sends a
+// transport-neutral call to the gateway usecase, then writes the usecase
+// result as the HTTP response (validate -> usecase -> respond).
+func (h *OpenAIHandler) serveGatewayBuffered(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool, codes ErrorCodes) (bool, error) {
+	return serveGatewayBuffered(w, r, body, attempt, allowFallback, codes, provider.ProtocolOpenAI, h.gateway, openaiHandleCrossProtocolError, writeOpenAIError)
+}
+
 type geminiChatCrossProtocolTranslator interface {
 	OpenAIChatToGemini(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamCallResponse, error)
 }
@@ -317,7 +338,6 @@ func (h *OpenAIHandler) unsupportedGeminiOperation(w http.ResponseWriter, r *htt
 	return true, nil
 }
 
-// ---- from openai_chat_completions.go ----
 // Endpoint handler for POST /v1/chat/completions: cross-protocol attempts
 // to Anthropic and Gemini upstreams, buffered and streaming.
 func (h *OpenAIHandler) serveAnthropicChatAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
@@ -332,6 +352,9 @@ func (h *OpenAIHandler) serveAnthropicChatAttempt(w http.ResponseWriter, r *http
 	return h.serveAnthropicBufferedAttempt(w, r, body, attempt, allowFallback)
 }
 func (h *OpenAIHandler) serveAnthropicBufferedAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
+	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolOpenAI {
+		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, openaiAnthropicResponseCodes)
+	}
 	response, err := h.translator.OpenAIChatToAnthropic(r.Context(), attempt.Target, attempt.Model, r.Header, body)
 	if done, retryErr := openaiHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
@@ -363,6 +386,9 @@ func (h *OpenAIHandler) serveGeminiChatAttempt(w http.ResponseWriter, r *http.Re
 		return WriteTranslatedStreamResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
 	}
 
+	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolOpenAI {
+		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, openaiGeminiResponseCodes)
+	}
 	translator, ok := h.translator.(geminiChatCrossProtocolTranslator)
 	if !ok {
 		return false, errors.New("Gemini Chat cross-protocol translator is not configured")
@@ -374,7 +400,6 @@ func (h *OpenAIHandler) serveGeminiChatAttempt(w http.ResponseWriter, r *http.Re
 	return WriteTranslatedResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
 }
 
-// ---- from openai_responses.go ----
 // Endpoint handler for POST /v1/responses: cross-protocol attempts to
 // Anthropic and Gemini upstreams, buffered and streaming.
 func (h *OpenAIHandler) serveAnthropicResponsesAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
@@ -387,6 +412,9 @@ func (h *OpenAIHandler) serveAnthropicResponsesAttempt(w http.ResponseWriter, r 
 		return h.serveAnthropicResponsesStreamAttempt(w, r, body, attempt, allowFallback)
 	}
 
+	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolOpenAI {
+		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, openaiAnthropicResponseCodes)
+	}
 	response, err := h.translator.OpenAIResponsesToAnthropic(r.Context(), attempt.Target, attempt.Model, r.Header, body)
 	if done, retryErr := openaiHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
@@ -418,6 +446,9 @@ func (h *OpenAIHandler) serveGeminiResponsesAttempt(w http.ResponseWriter, r *ht
 		return WriteTranslatedStreamResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
 	}
 
+	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolOpenAI {
+		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, openaiGeminiResponseCodes)
+	}
 	translator, ok := h.translator.(geminiResponsesCrossProtocolTranslator)
 	if !ok {
 		return false, errors.New("Gemini Responses cross-protocol translator is not configured")
@@ -429,7 +460,6 @@ func (h *OpenAIHandler) serveGeminiResponsesAttempt(w http.ResponseWriter, r *ht
 	return WriteTranslatedResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
 }
 
-// ---- from openai_stored_state.go ----
 // Endpoint handlers for gateway-hosted OpenAI state: stored responses
 // (/v1/responses/*) and conversations (/v1/conversations*). Same-protocol
 // upstream passthrough never reaches these helpers.
@@ -480,7 +510,6 @@ func (h *OpenAIHandler) serveConversation(w http.ResponseWriter, r *http.Request
 	return true
 }
 
-// ---- from openai_chat_content_decode.go ----
 func decodeChatContent(raw json.RawMessage) ([]llm.ContentBlock, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil, nil
@@ -522,7 +551,6 @@ func decodeContentString(raw json.RawMessage) (string, error) {
 	return text, nil
 }
 
-// ---- from openai_chat_content_encode.go ----
 func encodeChatContent(blocks []llm.ContentBlock) (json.RawMessage, error) {
 	if len(blocks) == 0 {
 		return nil, nil
@@ -555,7 +583,6 @@ func encodeChatContent(blocks []llm.ContentBlock) (json.RawMessage, error) {
 	return json.Marshal(parts)
 }
 
-// ---- from openai_chat_decode.go ----
 func DecodeChatRequest(data []byte) (llm.Request, error) {
 	var wire chatRequest
 	if err := json.Unmarshal(data, &wire); err != nil {
@@ -595,7 +622,6 @@ func DecodeChatRequest(data []byte) (llm.Request, error) {
 	return request, nil
 }
 
-// ---- from openai_chat_decode_options.go ----
 func chatMetadata(data []byte) (map[string]json.RawMessage, error) {
 	metadata, err := TopLevelMetadata(data,
 		"model", "messages", "tools", "tool_choice", "parallel_tool_calls", "max_completion_tokens",
@@ -647,7 +673,6 @@ func decodeChatTools(request *llm.Request, tools []chatTool) {
 	}
 }
 
-// ---- from openai_chat_encode.go ----
 func EncodeChatRequest(request llm.Request) ([]byte, error) {
 	if err := request.Validate(); err != nil {
 		return nil, fmt.Errorf("validate canonical request: %w", err)
@@ -702,7 +727,6 @@ func EncodeChatRequest(request llm.Request) ([]byte, error) {
 	return MergeMetadata(known, request.Metadata)
 }
 
-// ---- from openai_chat_helpers.go ----
 func flattenText(blocks []llm.ContentBlock) (string, error) {
 	parts := make([]string, 0, len(blocks))
 	for _, block := range blocks {
@@ -715,7 +739,6 @@ func flattenText(blocks []llm.ContentBlock) (string, error) {
 	return strings.Join(parts, "\n"), nil
 }
 
-// ---- from openai_chat_media.go ----
 func decodeImageURL(value string) llm.MediaSource {
 	if strings.HasPrefix(value, "data:") {
 		if mediaType, data, ok := parseDataURL(value); ok {
@@ -751,7 +774,6 @@ func parseDataURL(value string) (string, string, bool) {
 	return mediaType, data, true
 }
 
-// ---- from openai_chat_message.go ----
 func decodeChatMessages(request *llm.Request, messages []chatMessage) error {
 	for _, message := range messages {
 		decoded, err := decodeChatMessage(message)
@@ -847,7 +869,6 @@ func decodeChatRole(role string) (llm.Role, error) {
 	return DecodeRole(role, "chat", chatRoles)
 }
 
-// ---- from openai_chat_options.go ----
 func decodeChatToolChoice(raw json.RawMessage) (*llm.ToolChoice, error) {
 	var mode string
 	if err := json.Unmarshal(raw, &mode); err == nil {
@@ -911,7 +932,6 @@ func encodeChatStop(stop []string) (json.RawMessage, error) {
 	return json.Marshal(stop)
 }
 
-// ---- from openai_chat_response.go ----
 type chatCompletionResponse struct {
 	ID      string                 `json:"id"`
 	Object  string                 `json:"object"`
@@ -1059,7 +1079,6 @@ func completionUsage(usage llm.Usage) *chatCompletionUsage {
 	return wire
 }
 
-// ---- from openai_chat_response_format.go ----
 func decodeChatResponseFormat(raw json.RawMessage) (*llm.ResponseFormat, error) {
 	var format struct {
 		Type       string `json:"type"`
@@ -1103,7 +1122,6 @@ func encodeChatResponseFormat(format *llm.ResponseFormat) (json.RawMessage, erro
 	})
 }
 
-// ---- from openai_chat_stream.go ----
 type chatStreamChunk struct {
 	ID      string               `json:"id"`
 	Object  string               `json:"object,omitempty"`
@@ -1412,7 +1430,6 @@ func (e *ChatStreamEncoder) writeUsage(usage llm.Usage) error {
 	return WriteJSON(e.w, "", chunk)
 }
 
-// ---- from openai_chat_wire.go ----
 type chatRequest struct {
 	Model               string          `json:"model"`
 	Messages            []chatMessage   `json:"messages"`
@@ -1466,12 +1483,10 @@ type chatTool struct {
 	Function chatToolFunction `json:"function"`
 }
 
-// ---- from openai_conversation_codec.go ----
 func DecodeConversationItems(raw json.RawMessage) ([]llm.Message, error) {
 	return decodeResponsesInput(raw)
 }
 
-// ---- from openai_model.go ----
 // requestModel resolves query-carried models first, as used by the
 // Realtime WebSocket endpoint, then inspects the top-level JSON
 // model field while reconstructing the exact bytes consumed by
@@ -1481,7 +1496,6 @@ func openaiRequestModel(r *http.Request) string {
 	return PeekModel(r, "model")
 }
 
-// ---- from openai_realtime.go ----
 type RealtimeCrossProtocolTranslator interface {
 	ServeOpenAIRealtimeToGemini(http.ResponseWriter, *http.Request, provider.Target, string, string) error
 }
@@ -1550,7 +1564,6 @@ func cloneWithQueryModel(r *http.Request, model string) *http.Request {
 	return clone
 }
 
-// ---- from openai_realtime_event.go ----
 const openAIRealtimePCM16MediaType = "audio/pcm;rate=24000"
 
 type realtimeEventEnvelope struct {
@@ -1811,7 +1824,6 @@ func realtimeEventType(wireType string) llm.RealtimeEventType {
 	}
 }
 
-// ---- from openai_realtime_server.go ----
 // RealtimeServerEncoder encodes the portable text/function/audio canonical
 // stream into OpenAI Realtime WebSocket server events.
 type RealtimeServerEncoder struct {
@@ -2061,7 +2073,6 @@ func (e *RealtimeServerEncoder) reset() {
 	e.output = nil
 }
 
-// ---- from openai_realtime_session_event.go ----
 func EncodeRealtimeSessionCreated(model string) ([]byte, error) {
 	return json.Marshal(map[string]any{
 		"type":     "session.created",
@@ -2109,19 +2120,7 @@ func EncodeRealtimeError(code, message string) ([]byte, error) {
 	return data, nil
 }
 
-// ---- from openai_responses_background.go ----
-type BackgroundResponseState struct {
-	ID                 string
-	Model              string
-	Status             string
-	PreviousResponseID string
-	ConversationID     string
-	Store              bool
-	CreatedAt          int64
-	ErrorMessage       string
-}
-
-func EncodeBackgroundResponseState(state BackgroundResponseState) ([]byte, error) {
+func EncodeBackgroundResponseState(state dto.BackgroundResponseState) ([]byte, error) {
 	if state.CreatedAt == 0 {
 		state.CreatedAt = time.Now().Unix()
 	}
@@ -2162,7 +2161,6 @@ func nullableString(value string) any {
 	return value
 }
 
-// ---- from openai_responses_decode.go ----
 func DecodeResponsesRequest(data []byte) (llm.Request, error) {
 	var wire responsesRequest
 	if err := json.Unmarshal(data, &wire); err != nil {
@@ -2591,7 +2589,6 @@ func decodeResponsesState(wire responsesRequest) (*llm.ResponseState, error) {
 	return state, nil
 }
 
-// ---- from openai_responses_encode.go ----
 func EncodeResponsesResponse(response llm.Response) ([]byte, error) {
 	status := "completed"
 	var incomplete any
@@ -2760,7 +2757,6 @@ func encodeResponsesOutput(response llm.Response) ([]responseOutputItem, string,
 	return items, strings.Join(allText, ""), nil
 }
 
-// ---- from openai_responses_format.go ----
 func decodeResponsesTextConfig(raw json.RawMessage) (*llm.ResponseFormat, json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
@@ -2807,7 +2803,6 @@ func decodeResponsesTextConfig(raw json.RawMessage) (*llm.ResponseFormat, json.R
 	return responseFormat, extras, nil
 }
 
-// ---- from openai_responses_stream.go ----
 type responsesStreamBlock struct {
 	kind        string
 	outputIndex int
@@ -3238,7 +3233,6 @@ func NormalizeResponsesID(upstreamID string) string {
 	return "resp_" + upstreamID
 }
 
-// ---- from openai_responses_stream_error.go ----
 func (e *ResponsesStreamEncoder) failResponse(event llm.StreamEvent) error {
 	if !e.started || e.stopped {
 		return fmt.Errorf("stream error outside active Responses stream")
@@ -3262,7 +3256,6 @@ func (e *ResponsesStreamEncoder) failResponse(event llm.StreamEvent) error {
 	})
 }
 
-// ---- from openai_responses_stream_wire.go ----
 type responsesStreamSnapshot struct {
 	ID                 string                `json:"id"`
 	Object             string                `json:"object"`
@@ -3296,7 +3289,6 @@ type responsesStreamSnapshot struct {
 	Metadata           map[string]string     `json:"metadata"`
 }
 
-// ---- from openai_responses_summary_stream.go ----
 func (e *ResponsesStreamEncoder) startReasoningContent(event llm.StreamEvent, block llm.ReasoningBlock) error {
 	if block.Signature != "" || block.RedactedData != "" {
 		return fmt.Errorf("reasoning block contains provider-only state")
@@ -3385,7 +3377,6 @@ func (e *ResponsesStreamEncoder) writeReasoningSummaryDelta(state *responsesStre
 	return e.write("response.reasoning_summary_text.delta", fields)
 }
 
-// ---- from openai_responses_wire.go ----
 type responsesRequest struct {
 	Model              string                   `json:"model"`
 	Instructions       json.RawMessage          `json:"instructions,omitempty"`

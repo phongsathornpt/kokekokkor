@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
 	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
 )
 
@@ -18,16 +19,10 @@ type StateRepository interface {
 }
 
 type Exchanger interface {
-	Exchange(context.Context, domainoauth.Provider, ExchangeRequest) (domainoauth.TokenSet, error)
+	Exchange(context.Context, domainoauth.Provider, dto.ExchangeRequest) (domainoauth.TokenSet, error)
 }
 
 type TokenRepository interface {
 	Put(context.Context, string, domainoauth.TokenSet) error
 	Get(context.Context, string) (domainoauth.TokenSet, error)
-}
-
-type ExchangeRequest struct {
-	Code         string
-	CodeVerifier string
-	RedirectURI  string
 }

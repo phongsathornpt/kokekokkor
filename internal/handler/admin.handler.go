@@ -10,12 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/adaptor"
-	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
-	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
-	"github.com/phongsathornpt/kokekokkor/pkg/middleware"
 	"html/template"
 	"io"
 	"log/slog"
@@ -27,9 +21,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/adaptor"
+	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
+	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/pkg/middleware"
 )
 
-// ---- from admin.go ----
 // AdminHandler is the already-wired HTMX admin dashboard surface.
 type AdminHandler struct {
 	Handler http.Handler
@@ -40,7 +41,6 @@ type OAuthHandler struct {
 	Handler http.Handler
 }
 
-// ---- from admin_handler.go ----
 var ErrTokenNotFound = errors.New("OAuth token not found")
 
 type TokenStore interface {
@@ -487,7 +487,6 @@ const adminTemplate = `<!doctype html>
 <h2 class="mb-3 mt-8 scroll-mt-4 text-xl font-semibold" id="routes">Model routes</h2>{{range .Routes}}<div class="route my-2 rounded-r-lg border-l-2 border-neutral-600 bg-neutral-900/50 p-3"><strong>{{.Model}}</strong><ul class="my-2 list-disc pl-5">{{range .Targets}}<li>{{.}}</li>{{end}}</ul>{{if $.Editable}}<form class="inline flex flex-wrap items-center gap-2" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="model" value="{{.Model}}"><input class="grow min-w-[180px] flex-1" name="targets" value="{{.TargetSpec}}" aria-label="route targets"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit" class="rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500">Apply</button></form><form class="mt-2" hx-post="/admin/routes/delete" hx-confirm="Delete route {{.Model}}?" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="model" value="{{.Model}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger rounded-lg border border-red-900 bg-red-950 px-3 py-1.5 text-red-300 hover:bg-red-900">Delete</button></form>{{end}}</div>{{else}}<div class="muted text-neutral-400">No model-specific routes configured.</div>{{end}}
 {{if .Editable}}<h3 class="mb-2 mt-6 text-lg font-semibold">Add route</h3><form class="inline flex flex-wrap items-center gap-2" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input name="model" placeholder="model" required><input class="grow min-w-[180px] flex-1" name="targets" placeholder="provider[:upstream-model], ..." required><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit" class="rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500">Add route</button></form>{{else}}<p class="muted text-neutral-400">Catalog editing requires SQLite persistence.</p>{{end}}</main></div></body></html>`
 
-// ---- from admin_session.go ----
 const adminSessionCookie = "kokekokkor_admin_session"
 const maxAdminFormBodyBytes = 1 << 20
 const maxAdminSessions = 64
@@ -745,7 +744,6 @@ func requestIsHTTPS(r *http.Request) bool {
 
 var loginTemplate = template.Must(template.New("admin-login").Parse(`<!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kokekokkor admin login</title><script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.18"></script><style>:root{color-scheme:dark}body{font-family:ui-sans-serif,system-ui,sans-serif}.error{color:#fca5a5}</style></head><body class="bg-neutral-950 text-neutral-100 antialiased"><div class="mx-auto max-w-md px-6 py-[12vh]"><h1 class="text-2xl font-bold">kokekokkor</h1><p class="mb-4 mt-1 text-neutral-400">Gateway administration</p><form method="post" action="/admin/login" class="grid gap-3.5 rounded-xl border border-neutral-800 bg-neutral-900 p-5"><label class="grid gap-2 text-sm">Password <input type="password" name="password" autocomplete="current-password" required autofocus class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-neutral-100"></label>{{if .Message}}<div class="error rounded-lg border border-red-900 bg-red-950 px-3 py-2 text-sm" role="alert">{{.Message}}</div>{{end}}<button type="submit" class="rounded-lg bg-sky-600 px-3 py-2.5 font-medium text-white hover:bg-sky-500">Sign in</button></form></div></body></html>`))
 
-// ---- from auth.go ----
 // Authenticator scopes already-wired protocol handlers behind gateway auth.
 type Authenticator interface {
 	WrapBearer(http.Handler) http.Handler
@@ -770,7 +768,6 @@ func (a StdAuthenticator) WrapGemini(next http.Handler) http.Handler {
 	return middleware.GeminiKeyAuth(a.Key, next)
 }
 
-// ---- from fiber.go ----
 // Package fiberhttp is the gated Fiber v3 edge adapter. The stdlib mux in
 // internal/handler remains the default engine; Fiber only fronts it via the
 // official adaptor until the Hijacker/Flusher path (pure-Go websocket + SSE
@@ -790,13 +787,11 @@ func (e *Engine) App() *fiber.App { return e.app }
 
 func (e *Engine) Handler() http.Handler { return e.handler }
 
-// ---- from log.go ----
 // Logger exposes structured logging to the flat handler layer.
 type Logger interface {
 	Slog() *slog.Logger
 }
 
-// ---- from oauth_exchanger.go ----
 const (
 	defaultTokenRequestTimeout = 15 * time.Second
 	maxOAuthErrorBodyBytes     = 16 << 10
@@ -808,13 +803,6 @@ type Exchanger struct {
 	now    func() time.Time
 }
 
-// ExchangeRequest is the wire-level authorization-code exchange payload.
-type ExchangeRequest struct {
-	Code         string
-	CodeVerifier string
-	RedirectURI  string
-}
-
 func NewExchanger(client *http.Client) *Exchanger {
 	if client == nil {
 		client = &http.Client{Timeout: defaultTokenRequestTimeout}
@@ -822,7 +810,7 @@ func NewExchanger(client *http.Client) *Exchanger {
 	return &Exchanger{client: client, now: time.Now}
 }
 
-func (e *Exchanger) Exchange(ctx context.Context, provider domainoauth.Provider, request ExchangeRequest) (domainoauth.TokenSet, error) {
+func (e *Exchanger) Exchange(ctx context.Context, provider domainoauth.Provider, request dto.ExchangeRequest) (domainoauth.TokenSet, error) {
 	return e.exchangeForm(ctx, provider.TokenURL, url.Values{
 		"grant_type":    {"authorization_code"},
 		"client_id":     {provider.ClientID},
@@ -932,7 +920,6 @@ func parseExpiresIn(raw json.RawMessage) (int64, bool) {
 	return integer, err == nil
 }
 
-// ---- from oauth_handler.go ----
 type OAuthService interface {
 	Begin(context.Context, domainoauth.Provider, string) (domainoauth.Authorization, error)
 	Complete(context.Context, domainoauth.Provider, string, string, string) (domainoauth.TokenSet, error)
@@ -1032,22 +1019,12 @@ func loopback(host string) bool {
 	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
-// ---- from oauth_profile.go ----
 const (
 	GoogleAuthorizationURL = "https://accounts.google.com/o/oauth2/v2/auth"
 	GoogleTokenURL         = "https://oauth2.googleapis.com/token"
 )
 
-type ProfileOptions struct {
-	ProviderID          string
-	ClientID            string
-	Scopes              []string
-	AuthorizationURL    string
-	TokenURL            string
-	AuthorizationParams map[string]string
-}
-
-func GenericProfile(options ProfileOptions) (domainoauth.Provider, error) {
+func GenericProfile(options dto.ProfileOptions) (domainoauth.Provider, error) {
 	provider := domainoauth.Provider{
 		ID:                  strings.TrimSpace(options.ProviderID),
 		ClientID:            strings.TrimSpace(options.ClientID),
@@ -1062,8 +1039,8 @@ func GenericProfile(options ProfileOptions) (domainoauth.Provider, error) {
 	return provider, nil
 }
 
-func GeminiProfile(options ProfileOptions) (domainoauth.Provider, error) {
-	defaults := ProfileOptions{
+func GeminiProfile(options dto.ProfileOptions) (domainoauth.Provider, error) {
+	defaults := dto.ProfileOptions{
 		ProviderID:       "gemini",
 		ClientID:         options.ClientID,
 		AuthorizationURL: GoogleAuthorizationURL,
@@ -1107,7 +1084,6 @@ func cloneMap(values map[string]string) map[string]string {
 	return result
 }
 
-// ---- from server.go ----
 const maxRequestHeaderBytes = 64 << 10
 
 type Server struct {
@@ -1235,7 +1211,6 @@ func writeServerHealth(w http.ResponseWriter, status int, state string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": state})
 }
 
-// ---- from server_middleware.go ----
 func bearerAuth(expected string, next http.Handler) http.Handler {
 	return middleware.BearerAuth(expected, next)
 }

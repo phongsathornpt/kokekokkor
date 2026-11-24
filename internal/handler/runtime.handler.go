@@ -10,9 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/responsestate"
 	"io"
 	"log/slog"
 	"net/http"
@@ -20,9 +17,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/responsestate"
 )
 
-// ---- from runtime.go ----
 type Runtime struct {
 	client        provider.UpstreamClient
 	responseState responsestate.Store
@@ -162,7 +163,6 @@ func translatedHeaders(source http.Header) http.Header {
 	return header
 }
 
-// ---- from runtime_anthropic_gemini.go ----
 func (r *Runtime) AnthropicMessagesToGemini(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamCallResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolGemini {
 		return provider.UpstreamCallResponse{}, fmt.Errorf("translation target %q is not Gemini", target.ID)
@@ -243,7 +243,6 @@ func (r *Runtime) GeminiGenerateContentToAnthropic(ctx context.Context, target p
 	return response, nil
 }
 
-// ---- from runtime_anthropic_gemini_stream.go ----
 func (r *Runtime) AnthropicMessagesToGeminiStream(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamStreamResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolGemini {
 		return provider.UpstreamStreamResponse{}, fmt.Errorf("translation target %q is not Gemini", target.ID)
@@ -337,10 +336,9 @@ func (r *Runtime) GeminiStreamGenerateContentToAnthropic(ctx context.Context, ta
 	return response, nil
 }
 
-// ---- from runtime_background.go ----
 type backgroundJob struct {
 	cancel context.CancelFunc
-	state  BackgroundResponseState
+	state  dto.BackgroundResponseState
 }
 
 type backgroundResponsesWork func(context.Context) (provider.UpstreamCallResponse, llm.Response, error)
@@ -357,7 +355,7 @@ func (r *Runtime) startBackgroundResponses(model string, plan responseStatePlan,
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
-	state := BackgroundResponseState{
+	state := dto.BackgroundResponseState{
 		ID:                 id,
 		Model:              model,
 		Status:             "queued",
@@ -434,7 +432,7 @@ func (r *Runtime) runBackgroundResponses(ctx context.Context, id string, plan re
 	response.Background = true
 	response.Store = true
 	if err := r.persistResponsesState(context.Background(), plan, response); err != nil {
-		payload, encodeErr := EncodeBackgroundResponseState(BackgroundResponseState{
+		payload, encodeErr := EncodeBackgroundResponseState(dto.BackgroundResponseState{
 			ID:                 id,
 			Model:              job.state.Model,
 			Status:             "failed",
@@ -529,7 +527,6 @@ func newGatewayResponseID() (string, error) {
 	return "resp_gateway_" + hex.EncodeToString(raw[:]), nil
 }
 
-// ---- from runtime_conversation.go ----
 type conversationRequest struct {
 	Metadata map[string]string `json:"metadata"`
 	Items    json.RawMessage   `json:"items"`
@@ -702,7 +699,6 @@ func newConversationID() (string, error) {
 	return "conv_" + base64.RawURLEncoding.EncodeToString(raw[:]), nil
 }
 
-// ---- from runtime_events.go ----
 const (
 	maxBufferedResponsesEvents = 8192
 	maxBufferedResponsesBytes  = 8 << 20
@@ -733,7 +729,6 @@ func (b *responsesEventBuffer) Events() []llm.StreamEvent {
 	return b.events
 }
 
-// ---- from runtime_gemini.go ----
 func (r *Runtime) OpenAIChatToGemini(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamCallResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolGemini {
 		return provider.UpstreamCallResponse{}, fmt.Errorf("translation target %q is not Gemini", target.ID)
@@ -830,7 +825,6 @@ func (r *Runtime) GeminiGenerateContentToOpenAI(ctx context.Context, target prov
 	return response, nil
 }
 
-// ---- from runtime_gemini_responses.go ----
 func (r *Runtime) OpenAIResponsesToGemini(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamCallResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolGemini {
 		return provider.UpstreamCallResponse{}, fmt.Errorf("translation target %q is not Gemini", target.ID)
@@ -904,7 +898,6 @@ func (r *Runtime) OpenAIResponsesToGemini(ctx context.Context, target provider.T
 	return response, nil
 }
 
-// ---- from runtime_gemini_stream.go ----
 func (r *Runtime) OpenAIChatToGeminiStream(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamStreamResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolGemini {
 		return provider.UpstreamStreamResponse{}, fmt.Errorf("translation target %q is not Gemini", target.ID)
@@ -1099,7 +1092,6 @@ func bufferedResponsesRefusal(events []llm.StreamEvent) bool {
 	return false
 }
 
-// ---- from runtime_realtime.go ----
 var (
 	ErrRealtimeSetupRequired = errors.New("realtime bridge requires session setup before content")
 	ErrRealtimeSetupPending  = errors.New("realtime bridge is waiting for Gemini Live setupComplete")
@@ -1239,7 +1231,6 @@ func (b *RealtimeSessionBridge) SetupComplete() bool {
 	return b.setupComplete
 }
 
-// ---- from runtime_response.go ----
 func (r *Runtime) HandleStoredResponse(ctx context.Context, method, path string) (int, []byte, bool, error) {
 	trimmed := strings.TrimPrefix(path, "/v1/responses/")
 	if trimmed == path || trimmed == "" {
@@ -1328,7 +1319,6 @@ func responseNotFound(id string) (int, []byte, bool, error) {
 	return http.StatusNotFound, payload, true, err
 }
 
-// ---- from runtime_responses.go ----
 func (r *Runtime) OpenAIResponsesToAnthropic(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamCallResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolAnthropic {
 		return provider.UpstreamCallResponse{}, fmt.Errorf("translation target %q is not Anthropic", target.ID)
@@ -1398,7 +1388,6 @@ func (r *Runtime) OpenAIResponsesToAnthropic(ctx context.Context, target provide
 	return response, nil
 }
 
-// ---- from runtime_responses_stream.go ----
 func (r *Runtime) OpenAIResponsesToAnthropicStream(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamStreamResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolAnthropic {
 		return provider.UpstreamStreamResponse{}, fmt.Errorf("translation target %q is not Anthropic", target.ID)
@@ -1489,7 +1478,6 @@ func (r *Runtime) OpenAIResponsesToAnthropicStream(ctx context.Context, target p
 	return response, nil
 }
 
-// ---- from runtime_state.go ----
 type memoryResponseStateStore struct {
 	mu            sync.RWMutex
 	responses     map[string]responsestate.Record
@@ -1736,7 +1724,6 @@ func cloneConversationMetadata(metadata map[string]string) map[string]string {
 	return result
 }
 
-// ---- from runtime_state_stream.go ----
 type responseStateStreamTool struct {
 	id        string
 	name      string
@@ -1871,7 +1858,6 @@ func (a *responseStateStreamAccumulator) Persist(ctx context.Context, runtime *R
 	})
 }
 
-// ---- from runtime_stream.go ----
 func (r *Runtime) OpenAIChatToAnthropicStream(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamStreamResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolAnthropic {
 		return provider.UpstreamStreamResponse{}, fmt.Errorf("translation target %q is not Anthropic", target.ID)

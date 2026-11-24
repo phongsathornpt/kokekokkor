@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"io"
 	"log/slog"
 	"net/http"
@@ -18,9 +16,13 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
-// ---- from forward.go ----
 // Package forward consolidates the request-replay, header, and translated
 // response helpers shared by the OpenAI, Anthropic, and Gemini protocol
 // handlers, so fallback and response-writing behavior cannot drift between
@@ -392,7 +394,6 @@ func WriteTranslatedStreamResponse(w http.ResponseWriter, response provider.Upst
 	return true, FlushCopy(w, response.Body)
 }
 
-// ---- from proxyforward.go ----
 // Package proxyforward consolidates the reverse-proxy machinery shared by the
 // per-protocol upstream proxies: bounded response headers, per-base-URL proxy
 // caching, bearer-token resolution, and retryable-status detection for route
@@ -582,7 +583,6 @@ type snapshot struct {
 	defaultProviderIDs map[provider.Protocol]string
 }
 
-// ---- from upstream_client.go ----
 const maxResponseBodyBytes = 64 << 20
 
 // RetryableStatus reports whether an upstream status permits route fallback.
@@ -719,7 +719,6 @@ func applyCredentials(header http.Header, target provider.Target, bearerToken, d
 	}
 }
 
-// ---- from upstream_error.go ----
 const maxPublicErrorMessageBytes = 4 << 10
 
 func ErrorMessage(body []byte, status int) string {
@@ -750,4 +749,521 @@ func publicErrorMessage(message string) string {
 		cut--
 	}
 	return strings.TrimSpace(message[:cut]) + "…"
+}
+
+// TableRouter/ClientUpstream adapt handler transport (Table, Client) to the
+// transport-neutral usecase.GatewayRouter/GatewayUpstream contracts.
+// TableRouter adapts the lock-free provider.Table to the transport-neutral
+// usecase.GatewayRouter contract: handler validates HTTP, usecase resolves
+// the plan on DTOs.
+type TableRouter struct{ table *provider.Table }
+
+// NewTableRouter wraps a provider routing table for gateway usecase use.
+func NewTableRouter(table *provider.Table) TableRouter { return TableRouter{table: table} }
+
+func (r TableRouter) Resolve(ctx context.Context, lookup dto.RouteLookup) (dto.RoutePlan, error) {
+	if r.table == nil {
+		return dto.RoutePlan{}, provider.ErrNoRoute
+	}
+	plan, err := r.table.Resolve(ctx, provider.Request{
+		Protocol:  provider.Protocol(lookup.Protocol),
+		Operation: lookup.Operation,
+		Model:     lookup.Model,
+	})
+	if err != nil {
+		return dto.RoutePlan{}, err
+	}
+	out := dto.RoutePlan{RequestedModel: plan.RequestedModel}
+	for _, attempt := range plan.Attempts {
+		out.Attempts = append(out.Attempts, dto.RouteAttempt{
+			TargetID: attempt.Target.ID,
+			Protocol: string(attempt.Target.EffectiveProtocol()),
+			BaseURL:  attempt.Target.BaseURL,
+			APIKey:   attempt.Target.APIKey,
+			Model:    attempt.Model,
+		})
+	}
+	return out, nil
+}
+
+// ClientUpstream adapts the handler HTTP Client to the transport-neutral
+// usecase.GatewayUpstream contract (header map conversion at the boundary;
+// domain stays net/http-free).
+type ClientUpstream struct{ client *Client }
+
+// NewClientUpstream wraps the translation HTTP client for gateway use.
+func NewClientUpstream(client *Client) ClientUpstream { return ClientUpstream{client: client} }
+
+func (u ClientUpstream) Do(ctx context.Context, target provider.Target, request dto.UpstreamRequest) (dto.UpstreamResponse, error) {
+	if u.client == nil {
+		return dto.UpstreamResponse{}, context.Canceled
+	}
+	response, err := u.client.Do(ctx, target, provider.UpstreamCallRequest{
+		Method:   request.Method,
+		Path:     request.Path,
+		RawQuery: request.RawQuery,
+		Header:   request.Header,
+		Body:     request.Body,
+	})
+	if err != nil {
+		return dto.UpstreamResponse{}, err
+	}
+	return dto.UpstreamResponse{StatusCode: response.StatusCode, Header: response.Header, Body: response.Body}, nil
+}
+
+var (
+	_ usecase.GatewayRouter   = TableRouter{}
+	_ usecase.GatewayUpstream = ClientUpstream{}
+)
+
+// RuntimeTranslator adapts the handler Runtime (canonical-IR codecs +
+// translate functions) to the transport-neutral usecase.GatewayTranslator
+// contract. The handler still owns HTTP framing; the usecase owns the
+// pre-commit fallback decision over DTOs.
+type RuntimeTranslator struct{ runtime *Runtime }
+
+// NewRuntimeTranslator wraps the translation runtime for gateway use.
+func NewRuntimeTranslator(runtime *Runtime) RuntimeTranslator {
+	return RuntimeTranslator{runtime: runtime}
+}
+
+func (t RuntimeTranslator) Supports(source, target provider.Protocol, operation string) bool {
+	switch source {
+	case provider.ProtocolOpenAI:
+		switch target {
+		case provider.ProtocolAnthropic:
+			return operation == "/v1/chat/completions" || operation == "/v1/responses"
+		case provider.ProtocolGemini:
+			return operation == "/v1/chat/completions" || operation == "/v1/responses"
+		}
+	case provider.ProtocolAnthropic:
+		switch target {
+		case provider.ProtocolOpenAI:
+			return operation == "/v1/messages" || operation == "/v1/messages/count_tokens"
+		case provider.ProtocolGemini:
+			return operation == "/v1/messages" || operation == "/v1/messages/count_tokens"
+		}
+	case provider.ProtocolGemini:
+		switch target {
+		case provider.ProtocolOpenAI, provider.ProtocolAnthropic:
+			return true
+		}
+	}
+	return false
+}
+
+func (t RuntimeTranslator) TranslateRequest(ctx context.Context, source, target provider.Protocol, operation, model string, body []byte) (dto.UpstreamRequest, error) {
+	_ = ctx
+	switch source {
+	case provider.ProtocolOpenAI:
+		switch target {
+		case provider.ProtocolAnthropic:
+			switch operation {
+			case "/v1/chat/completions":
+				return openAIChatToAnthropicRequest(model, body)
+			case "/v1/responses":
+				return openAIResponsesToAnthropicRequest(model, body)
+			}
+		case provider.ProtocolGemini:
+			switch operation {
+			case "/v1/chat/completions":
+				return openAIChatToGeminiRequest(model, body)
+			case "/v1/responses":
+				return openAIResponsesToGeminiRequest(model, body)
+			}
+		}
+	case provider.ProtocolAnthropic:
+		switch target {
+		case provider.ProtocolOpenAI:
+			switch operation {
+			case "/v1/messages", "/v1/messages/count_tokens":
+				return anthropicMessagesToOpenAIRequest(model, body)
+			}
+		case provider.ProtocolGemini:
+			switch operation {
+			case "/v1/messages", "/v1/messages/count_tokens":
+				return anthropicMessagesToGeminiRequest(model, body)
+			}
+		}
+	case provider.ProtocolGemini:
+		switch target {
+		case provider.ProtocolOpenAI:
+			return geminiGenerateContentToOpenAIRequest(model, operation, body)
+		case provider.ProtocolAnthropic:
+			return geminiGenerateContentToAnthropicRequest(model, operation, body)
+		}
+	}
+	return dto.UpstreamRequest{}, llm.CompatibilityError{Feature: "operation", Reason: "no translation " + string(source) + " -> " + string(target) + " for " + operation}
+}
+
+func (t RuntimeTranslator) TranslateResponse(ctx context.Context, source, target provider.Protocol, operation string, body []byte) ([]byte, error) {
+	_ = ctx
+	switch source {
+	case provider.ProtocolOpenAI:
+		switch target {
+		case provider.ProtocolAnthropic:
+			return anthropicToOpenAIResponse(operation, body)
+		case provider.ProtocolGemini:
+			return geminiToOpenAIResponse(operation, body)
+		}
+	case provider.ProtocolAnthropic:
+		switch target {
+		case provider.ProtocolOpenAI:
+			return openAIToAnthropicResponse(operation, body)
+		case provider.ProtocolGemini:
+			return geminiToAnthropicResponse(operation, body)
+		}
+	case provider.ProtocolGemini:
+		switch target {
+		case provider.ProtocolOpenAI:
+			return openAIToGeminiResponse(operation, body)
+		case provider.ProtocolAnthropic:
+			return anthropicToGeminiResponse(operation, body)
+		}
+	}
+	return nil, llm.CompatibilityError{Feature: "operation", Reason: "no translation " + string(source) + " -> " + string(target) + " for " + operation}
+}
+
+// openAIOperationStreamFlags detects streaming intent without full validation;
+// handlers own the authoritative stream/validation errors on failure.
+func openAIOperationStreamFlags(operation string, body []byte) (bool, error) {
+	switch operation {
+	case "/v1/chat/completions":
+		return ChatRequestStreams(body)
+	case "/v1/responses":
+		return ResponsesRequestStreams(body)
+	default:
+		return false, llm.CompatibilityError{Feature: "operation", Reason: "no OpenAI translation for " + operation}
+	}
+}
+
+func unsupportedOp(source, target provider.Protocol, operation string) error {
+	return llm.CompatibilityError{Feature: "operation", Reason: "no translation " + string(source) + " -> " + string(target) + " for " + operation}
+}
+
+func openAIChatToAnthropicRequest(model string, body []byte) (dto.UpstreamRequest, error) {
+	request, err := DecodeChatRequest(body)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	request.Model = model
+	request, err = OpenAIToAnthropicRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, err
+	}
+	encoded, err := EncodeMessagesRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	return dto.UpstreamRequest{Method: "POST", Path: "/v1/messages", Body: encoded}, nil
+}
+
+func openAIResponsesToAnthropicRequest(model string, body []byte) (dto.UpstreamRequest, error) {
+	request, err := DecodeResponsesRequest(body)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	request.Model = model
+	request, err = ResponsesToAnthropicRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, err
+	}
+	encoded, err := EncodeMessagesRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	return dto.UpstreamRequest{Method: "POST", Path: "/v1/messages", Body: encoded}, nil
+}
+
+func openAIChatToGeminiRequest(model string, body []byte) (dto.UpstreamRequest, error) {
+	request, err := DecodeChatRequest(body)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	request.Model = model
+	request, err = OpenAIToGeminiRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, err
+	}
+	encoded, err := EncodeGenerateContentRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	path, err := GenerateContentPath(model)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	return dto.UpstreamRequest{Method: "POST", Path: path, Body: encoded}, nil
+}
+
+func openAIResponsesToGeminiRequest(model string, body []byte) (dto.UpstreamRequest, error) {
+	request, err := DecodeResponsesRequest(body)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	request.Model = model
+	request, err = ResponsesToGeminiRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, err
+	}
+	encoded, err := EncodeGenerateContentRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	path, err := GenerateContentPath(model)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	return dto.UpstreamRequest{Method: "POST", Path: path, Body: encoded}, nil
+}
+
+func anthropicMessagesToOpenAIRequest(model string, body []byte) (dto.UpstreamRequest, error) {
+	request, err := DecodeMessagesRequest(body)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	request.Model = model
+	request, err = AnthropicToOpenAIRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, err
+	}
+	encoded, err := EncodeChatRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	return dto.UpstreamRequest{Method: "POST", Path: "/v1/chat/completions", Body: encoded}, nil
+}
+
+func anthropicMessagesToGeminiRequest(model string, body []byte) (dto.UpstreamRequest, error) {
+	request, err := DecodeMessagesRequest(body)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	request.Model = model
+	request, err = AnthropicToGeminiRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, err
+	}
+	encoded, err := EncodeGenerateContentRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	path, err := GenerateContentPath(model)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	return dto.UpstreamRequest{Method: "POST", Path: path, Body: encoded}, nil
+}
+
+func geminiGenerateContentToOpenAIRequest(model, operation string, body []byte) (dto.UpstreamRequest, error) {
+	request, err := DecodeGenerateContentRequest(body)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	request.Model = model
+	request, err = GeminiToOpenAIRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, err
+	}
+	switch {
+	case operation == "/v1/chat/completions" || isGeminiChatOperation(operation):
+		request, err = GeminiToOpenAIRequest(request)
+		if err != nil {
+			return dto.UpstreamRequest{}, err
+		}
+		encoded, err := EncodeChatRequest(request)
+		if err != nil {
+			return dto.UpstreamRequest{}, llm.WrapRequest(err)
+		}
+		return dto.UpstreamRequest{Method: "POST", Path: "/v1/chat/completions", Body: encoded}, nil
+	default:
+		// Responses-targeted Gemini translation flows through the Responses
+		// runtime (state resolution + GeminiToResponsesResponse); the adapter
+		// only supports the chat path without state. Reject explicitly.
+		return dto.UpstreamRequest{}, unsupportedOp(provider.ProtocolGemini, provider.ProtocolOpenAI, operation)
+	}
+}
+
+func geminiGenerateContentToAnthropicRequest(model, operation string, body []byte) (dto.UpstreamRequest, error) {
+	_ = operation
+	request, err := DecodeGenerateContentRequest(body)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	request.Model = model
+	request, err = GeminiToAnthropicRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, err
+	}
+	encoded, err := EncodeMessagesRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
+	}
+	return dto.UpstreamRequest{Method: "POST", Path: "/v1/messages", Body: encoded}, nil
+}
+
+func isGeminiChatOperation(operation string) bool {
+	return operation == "generateContent" || operation == "streamGenerateContent"
+}
+
+func anthropicToOpenAIResponse(operation string, body []byte) ([]byte, error) {
+	switch operation {
+	case "/v1/chat/completions":
+		canonical, err := DecodeMessagesResponse(body)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		canonical, err = AnthropicToOpenAIResponse(canonical)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		return EncodeChatResponse(canonical)
+	case "/v1/responses":
+		canonical, err := DecodeMessagesResponse(body)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		canonical, err = AnthropicToResponsesResponse(canonical)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		return EncodeResponsesResponse(canonical)
+	default:
+		return nil, unsupportedOp(provider.ProtocolOpenAI, provider.ProtocolAnthropic, operation)
+	}
+}
+
+func geminiToOpenAIResponse(operation string, body []byte) ([]byte, error) {
+	switch operation {
+	case "/v1/chat/completions":
+		canonical, err := DecodeGenerateContentResponse(body)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		canonical, err = GeminiToOpenAIResponse(canonical)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		return EncodeChatResponse(canonical)
+	case "/v1/responses":
+		canonical, err := DecodeGenerateContentResponse(body)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		canonical, err = GeminiToResponsesResponse(canonical)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		return EncodeResponsesResponse(canonical)
+	default:
+		return nil, unsupportedOp(provider.ProtocolOpenAI, provider.ProtocolGemini, operation)
+	}
+}
+
+func openAIToAnthropicResponse(operation string, body []byte) ([]byte, error) {
+	switch operation {
+	case "/v1/messages", "/v1/messages/count_tokens":
+		canonical, err := DecodeMessagesResponse(body)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		canonical, err = AnthropicToOpenAIResponse(canonical)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		return EncodeChatResponse(canonical)
+	default:
+		return nil, unsupportedOp(provider.ProtocolAnthropic, provider.ProtocolOpenAI, operation)
+	}
+}
+
+func geminiToAnthropicResponse(operation string, body []byte) ([]byte, error) {
+	switch operation {
+	case "/v1/messages", "/v1/messages/count_tokens":
+		canonical, err := DecodeGenerateContentResponse(body)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		canonical, err = GeminiToAnthropicResponse(canonical)
+		if err != nil {
+			return nil, llm.WrapResponse(err)
+		}
+		return EncodeMessagesResponse(canonical)
+	default:
+		return nil, unsupportedOp(provider.ProtocolAnthropic, provider.ProtocolGemini, operation)
+	}
+}
+
+func openAIToGeminiResponse(operation string, body []byte) ([]byte, error) {
+	canonical, err := DecodeChatResponse(body)
+	if err != nil {
+		return nil, llm.WrapResponse(err)
+	}
+	canonical, err = OpenAIToGeminiResponse(canonical)
+	if err != nil {
+		return nil, llm.WrapResponse(err)
+	}
+	_ = operation
+	return EncodeGenerateContentResponse(canonical)
+}
+
+func anthropicToGeminiResponse(operation string, body []byte) ([]byte, error) {
+	canonical, err := DecodeMessagesResponse(body)
+	if err != nil {
+		return nil, llm.WrapResponse(err)
+	}
+	canonical, err = AnthropicToGeminiResponse(canonical)
+	if err != nil {
+		return nil, llm.WrapResponse(err)
+	}
+	_ = operation
+	return EncodeGenerateContentResponse(canonical)
+}
+
+// serveGatewayBuffered is the single shared validate -> usecase -> respond
+// path for buffered cross-protocol attempts. Protocol handlers delegate here
+// with their own protocol/error-writer/codes so fallback and response writing
+// cannot drift between OpenAI/Anthropic/Gemini surfaces.
+func serveGatewayBuffered(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool, codes ErrorCodes, protocol provider.Protocol, gateway GatewayExecutor, onError func(http.ResponseWriter, error, bool) (bool, error), writeError ErrorWriter) (bool, error) {
+	result, err := gateway.ExecuteAttempt(r.Context(), dto.GatewayAttempt{
+		Protocol:  protocol,
+		Operation: r.URL.Path,
+		TargetID:  attempt.Target.ID,
+		Target:    attempt.Target.EffectiveProtocol(),
+		BaseURL:   attempt.Target.BaseURL,
+		APIKey:    attempt.Target.APIKey,
+		Model:     attempt.Model,
+		Header:    httpHeaderToMap(r.Header),
+		Body:      body,
+	})
+	if err != nil {
+		return onError(w, err, allowFallback)
+	}
+	return WriteTranslatedResponse(w, provider.UpstreamCallResponse{
+		StatusCode: result.StatusCode,
+		Header:     result.Header,
+		Body:       result.Body,
+	}, allowFallback, codes, writeError)
+}
+
+var _ usecase.GatewayTranslator = RuntimeTranslator{}
+
+// GatewayServiceExecutor adapts dto.GatewayAttempt/Result to the handler
+// GatewayExecutor surface (validate -> usecase -> respond).
+type GatewayServiceExecutor struct{ service *usecase.GatewayService }
+
+// NewGatewayServiceExecutor wraps the gateway service for protocol handlers.
+func NewGatewayServiceExecutor(service *usecase.GatewayService) GatewayServiceExecutor {
+	return GatewayServiceExecutor{service: service}
+}
+
+func (e GatewayServiceExecutor) ExecuteAttempt(ctx context.Context, attempt dto.GatewayAttempt) (dto.GatewayResult, error) {
+	if e.service == nil {
+		return dto.GatewayResult{}, context.Canceled
+	}
+	response, err := e.service.ExecuteAttempt(ctx, attempt)
+	if err != nil {
+		return dto.GatewayResult{}, err
+	}
+	return dto.GatewayResult{StatusCode: response.StatusCode, Header: response.Header, Body: response.Body}, nil
 }

@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 	"io"
 	"mime"
 	"net"
@@ -22,9 +21,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 )
 
-// ---- from sse.go ----
 const maxLineBytes = 4 << 20
 const maxEventDataBytes = 8 << 20
 
@@ -114,7 +114,6 @@ func WriteJSON(w io.Writer, name string, payload any) error {
 	return Write(w, llm.Event{Name: name, Data: data})
 }
 
-// ---- from wireutil.go ----
 // Package wireutil consolidates the JSON wire-format helpers shared
 // by the OpenAI, Anthropic, and Gemini protocol codecs: request
 // model peeking, metadata passthrough, and value-table mappings
@@ -426,7 +425,6 @@ func EncodeStopReason(reason llm.StopReason, label string, table map[llm.StopRea
 	return "", fmt.Errorf("unsupported canonical stop reason %q %s", reason, label)
 }
 
-// ---- from ws_conn.go ----
 const DefaultMaxMessageBytes int64 = 1 << 20
 
 const (
@@ -699,7 +697,6 @@ func (c *Conn) applyWriteDeadline(ctx context.Context) error {
 	return c.conn.SetWriteDeadline(time.Time{})
 }
 
-// ---- from ws_handshake.go ----
 const websocketGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 func Accept(w http.ResponseWriter, r *http.Request) (*Conn, error) {

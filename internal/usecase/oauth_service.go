@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
 	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
 )
 
@@ -110,7 +111,7 @@ func (s *OAuthService) Complete(ctx context.Context, provider domainoauth.Provid
 	if pending.RedirectURI != redirectURI {
 		return domainoauth.TokenSet{}, fmt.Errorf("OAuth redirect URI does not match the authorization request")
 	}
-	tokens, err := s.exchanger.Exchange(ctx, provider, ExchangeRequest{
+	tokens, err := s.exchanger.Exchange(ctx, provider, dto.ExchangeRequest{
 		Code:         code,
 		CodeVerifier: pending.CodeVerifier,
 		RedirectURI:  pending.RedirectURI,

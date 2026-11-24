@@ -54,17 +54,25 @@ func TestFlatCleanArch(t *testing.T) {
 
 	mustNotImport := map[string][]string{
 		"internal/router":        {"internal/usecase", "internal/repository", "internal/domain/"},
-		"internal/handler":       {"internal/usecase", "internal/repository"},
+		"internal/handler":       {"internal/repository"},
 		"internal/usecase":       {"internal/handler", "internal/router", "net/http", "github.com/gofiber/"},
 		"internal/repository":    {"internal/handler", "internal/router", "internal/usecase", "net/http"},
 		"internal/domain/entity": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},
 		"internal/domain/dto":    {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},
+	}
+	handlerNoPersistence := map[string]bool{
+		"database/sql":       true,
+		"modernc.org/sqlite": true,
+		"github.com/phongsathornpt/kokekokkor/internal/security/secretbox": true,
 	}
 	for dir, forbidden := range mustNotImport {
 		for _, imp := range imports[dir] {
 			if !strings.HasPrefix(imp, "github.com/phongsathornpt/kokekokkor/") {
 				if dir == "internal/usecase" && imp == "net/http" {
 					t.Errorf("usecase layer imports net/http; keep HTTP in handler/router/transport")
+				}
+				if dir == "internal/handler" && handlerNoPersistence[imp] {
+					t.Errorf("handler layer imports %s; handler is validate -> usecase -> respond only, persistence stays in repository", imp)
 				}
 				continue
 			}
@@ -112,29 +120,4 @@ func hasTransportTag(node ast.Node) bool {
 		return true
 	})
 	return found
-}
-
-var handlerGroupPrefixes = []string{
-	"openai.handler.go", "anthropic.handler.go", "gemini.handler.go", "health.handler.go",
-	"translate.handler.go", "runtime.handler.go", "routing.handler.go", "admin.handler.go",
-	"wire.handler.go",
-	"doc",
-}
-
-func filesByPrefix(t *testing.T, root, prefix string) []string {
-	t.Helper()
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		t.Fatalf("read %s: %v", root, err)
-	}
-	var out []string
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
-			continue
-		}
-		if strings.HasPrefix(entry.Name(), prefix) {
-			out = append(out, filepath.Join(root, entry.Name()))
-		}
-	}
-	return out
 }

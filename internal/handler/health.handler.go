@@ -7,7 +7,6 @@ import (
 	"net/url"
 )
 
-// ---- from health.go ----
 func RedirectToAdminOAuthStart() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/oauth/"+url.PathEscape(r.PathValue("provider"))+"/start", http.StatusSeeOther)

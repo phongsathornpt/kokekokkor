@@ -6,23 +6,29 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"io"
 	"log/slog"
 	"net/http"
+
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 )
 
-// ---- from anthropic.handler.go(entrypoint) ----
 // anthropic.handler.go groups the Anthropic entrypoint by endpoint name:
 // ServeHTTP dispatch (anthropic_handler.go), POST /v1/messages -> OpenAI upstream
 // and -> Gemini upstream, plus Anthropic native proxy.
-// ---- from anthropic_handler.go ----
 type AnthropicHandler struct {
 	target     *provider.Target
 	router     provider.Router
 	forwarder  Forwarder
 	translator AnthropicTranslator
+	gateway    GatewayExecutor
+}
+
+// WithGateway attaches a gateway executor (validate -> usecase -> respond).
+func (h *AnthropicHandler) WithGateway(gateway GatewayExecutor) *AnthropicHandler {
+	h.gateway = gateway
+	return h
 }
 
 func NewAnthropicRoutedHandler(router provider.Router, target *provider.Target, forwarder Forwarder, translator AnthropicTranslator) *AnthropicHandler {
@@ -136,7 +142,6 @@ type AnthropicTranslator interface {
 	anthropicGeminiStreamCrossProtocolTranslator
 }
 
-// ---- from anthropic_proxy.go ----
 type AnthropicProxy struct {
 	Proxy
 }
@@ -161,7 +166,6 @@ func anthropicApplyCredential(req *http.Request, bearerToken string, target prov
 	}
 }
 
-// ---- from anthropic_messages_openai.go ----
 // anthropicOpenAITranslationCodes classifies translation failures for Anthropic
 // clients; the same codes apply to every upstream protocol.
 var anthropicOpenAITranslationCodes = ErrorCodes{
@@ -213,6 +217,9 @@ func (h *AnthropicHandler) serveOpenAIAttempt(w http.ResponseWriter, r *http.Req
 }
 
 func (h *AnthropicHandler) serveOpenAIBufferedAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
+	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolAnthropic {
+		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, anthropicOpenAIResponseCodes)
+	}
 	response, err := h.translator.AnthropicMessagesToOpenAI(r.Context(), attempt.Target, attempt.Model, r.Header, body)
 	if done, retryErr := anthropicHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
@@ -232,7 +239,13 @@ func anthropicHandleCrossProtocolError(w http.ResponseWriter, err error, allowFa
 	return HandleTranslationError(w, err, allowFallback, anthropicOpenAITranslationCodes, writeAnthropicError)
 }
 
-// ---- from anthropic_messages_gemini.go ----
+// serveGatewayBuffered validates the buffered cross-protocol attempt, sends a
+// transport-neutral call to the gateway usecase, then writes the usecase
+// result as the HTTP response (validate -> usecase -> respond).
+func (h *AnthropicHandler) serveGatewayBuffered(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool, codes ErrorCodes) (bool, error) {
+	return serveGatewayBuffered(w, r, body, attempt, allowFallback, codes, provider.ProtocolAnthropic, h.gateway, anthropicHandleCrossProtocolError, writeAnthropicError)
+}
+
 type anthropicGeminiCrossProtocolTranslator interface {
 	AnthropicMessagesToGemini(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamCallResponse, error)
 }
@@ -266,6 +279,9 @@ func (h *AnthropicHandler) serveGeminiAttempt(w http.ResponseWriter, r *http.Req
 		}
 		return WriteTranslatedStreamResponse(w, response, allowFallback, anthropicGeminiResponseCodes, writeAnthropicError)
 	}
+	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolAnthropic {
+		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, anthropicGeminiResponseCodes)
+	}
 	translator, ok := h.translator.(anthropicGeminiCrossProtocolTranslator)
 	if !ok {
 		return false, errors.New("Gemini cross-protocol translator is not configured")
@@ -277,7 +293,6 @@ func (h *AnthropicHandler) serveGeminiAttempt(w http.ResponseWriter, r *http.Req
 	return WriteTranslatedResponse(w, response, allowFallback, anthropicGeminiResponseCodes, writeAnthropicError)
 }
 
-// ---- from anthropic_messages_stream.go ----
 func MessagesRequestStreams(data []byte) (bool, error) {
 	stream, err := StreamFlag(data)
 	if err != nil {
@@ -707,7 +722,6 @@ func (e *MessagesStreamEncoder) write(name string, value any) error {
 	return WriteJSON(e.w, name, value)
 }
 
-// ---- from anthropic_messages_response.go ----
 type messagesResponse struct {
 	ID           string          `json:"id"`
 	Type         string          `json:"type"`
@@ -827,7 +841,6 @@ func encodeAnthropicStopReason(reason llm.StopReason) (string, error) {
 	return EncodeStopReason(reason, "for Anthropic response", anthropicStopReasonValues)
 }
 
-// ---- from anthropic_messages_codec.go ----
 var anthropicRoles = map[string]llm.Role{
 	"user":      llm.RoleUser,
 	"assistant": llm.RoleAssistant,
@@ -1358,7 +1371,6 @@ func encodeAnthropicOutputConfig(reasoning *llm.ReasoningConfig, format *llm.Res
 	return json.Marshal(value)
 }
 
-// ---- from anthropic_model.go ----
 func anthropicRequestModel(r *http.Request) string {
 	return PeekModel(r, "")
 }

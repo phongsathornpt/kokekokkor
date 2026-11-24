@@ -8,8 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"io"
 	"log/slog"
 	"net/http"
@@ -19,18 +17,26 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 )
 
-// ---- from gemini.handler.go(entrypoint) ----
 // gemini.handler.go groups the Gemini entrypoint by endpoint name:
 // ServeHTTP dispatch (gemini_handler.go), :generateContent/:streamGenerateContent
 // -> OpenAI upstream and -> Anthropic upstream, plus Gemini native proxy.
-// ---- from gemini_handler.go ----
 type GeminiHandler struct {
 	target     *provider.Target
 	router     provider.Router
 	forwarder  Forwarder
 	translator GeminiTranslator
+	gateway    GatewayExecutor
+}
+
+// WithGateway attaches a gateway executor (validate -> usecase -> respond).
+func (h *GeminiHandler) WithGateway(gateway GatewayExecutor) *GeminiHandler {
+	h.gateway = gateway
+	return h
 }
 
 func NewGeminiRoutedHandler(router provider.Router, target *provider.Target, forwarder Forwarder, translators ...GeminiTranslator) *GeminiHandler {
@@ -188,7 +194,6 @@ type GeminiTranslator interface {
 	geminiAnthropicStreamCrossProtocolTranslator
 }
 
-// ---- from gemini_proxy.go ----
 type GeminiProxy struct {
 	Proxy
 }
@@ -213,7 +218,6 @@ func geminiApplyCredential(req *http.Request, bearerToken string, target provide
 	}
 }
 
-// ---- from gemini_generate_content_openai.go ----
 // geminiOpenAITranslationCodes classifies translation failures for Gemini
 // clients; the same codes apply to every upstream protocol.
 var geminiOpenAITranslationCodes = ErrorCodes{
@@ -264,6 +268,9 @@ func (h *GeminiHandler) serveOpenAIAttempt(w http.ResponseWriter, r *http.Reques
 		return h.unsupportedOpenAIOperation(w, r, allowFallback)
 	}
 
+	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolGemini {
+		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, geminiOpenAIResponseCodes)
+	}
 	response, err := h.translator.GeminiGenerateContentToOpenAI(r.Context(), attempt.Target, attempt.Model, r.Header, body)
 	if done, retryErr := handleTranslationError(w, err, allowFallback); done || retryErr != nil {
 		return done, retryErr
@@ -287,7 +294,13 @@ func handleTranslationError(w http.ResponseWriter, err error, allowFallback bool
 	return HandleTranslationError(w, err, allowFallback, geminiOpenAITranslationCodes, writeGeminiError)
 }
 
-// ---- from gemini_generate_content_anthropic.go ----
+// serveGatewayBuffered validates the buffered cross-protocol attempt, sends a
+// transport-neutral call to the gateway usecase, then writes the usecase
+// result as the HTTP response (validate -> usecase -> respond).
+func (h *GeminiHandler) serveGatewayBuffered(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool, codes ErrorCodes) (bool, error) {
+	return serveGatewayBuffered(w, r, body, attempt, allowFallback, codes, provider.ProtocolGemini, h.gateway, handleTranslationError, writeGeminiError)
+}
+
 type geminiAnthropicCrossProtocolTranslator interface {
 	GeminiGenerateContentToAnthropic(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamCallResponse, error)
 }
@@ -314,6 +327,9 @@ func (h *GeminiHandler) serveAnthropicAttempt(w http.ResponseWriter, r *http.Req
 	if !strings.HasSuffix(r.URL.Path, ":generateContent") {
 		return h.unsupportedAnthropicOperation(w, r, allowFallback)
 	}
+	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolGemini {
+		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, geminiAnthropicResponseCodes)
+	}
 	translator, ok := h.translator.(geminiAnthropicCrossProtocolTranslator)
 	if !ok {
 		return false, errors.New("Anthropic cross-protocol translator is not configured")
@@ -334,7 +350,6 @@ func (h *GeminiHandler) unsupportedAnthropicOperation(w http.ResponseWriter, r *
 	return true, nil
 }
 
-// ---- from gemini_live_server.go ----
 type LiveAudioChunk struct {
 	MediaType string
 	Data      string
@@ -534,7 +549,6 @@ func cloneRawMessage(value json.RawMessage) json.RawMessage {
 	return append(json.RawMessage(nil), value...)
 }
 
-// ---- from gemini_parts.go ----
 func decodeGeminiParts(parts []geminiPart, messageIndex int, callNames map[string]string) ([]llm.ContentBlock, map[string]json.RawMessage, error) {
 	blocks := make([]llm.ContentBlock, 0, len(parts))
 	var metadata map[string]json.RawMessage
@@ -729,7 +743,6 @@ func compactJSON(raw json.RawMessage) (string, error) {
 	return string(encoded), nil
 }
 
-// ---- from gemini_wire.go ----
 type generateContentRequest struct {
 	Contents          []geminiContent         `json:"contents"`
 	Tools             []geminiTool            `json:"tools,omitempty"`
@@ -829,7 +842,6 @@ type geminiUsageMetadata struct {
 	TotalTokenCount         int64 `json:"totalTokenCount,omitempty"`
 }
 
-// ---- from gemini_live_client.go ----
 var (
 	errLiveSetupRequired = errors.New("Gemini Live setup must be sent before content")
 	errLiveSetupAlready  = errors.New("Gemini Live setup is immutable after the first message")
@@ -1093,7 +1105,6 @@ func (e *LiveClientEncoder) encodeTurnComplete() ([]byte, error) {
 	return payload, nil
 }
 
-// ---- from gemini_live_stream.go ----
 const geminiLiveOutputAudioMediaType = "audio/pcm;rate=24000"
 
 // LiveStreamDecoder converts the portable text/function/audio subset of Gemini
@@ -1255,7 +1266,6 @@ func (d *LiveStreamDecoder) decodeToolCalls(data json.RawMessage) ([]llm.StreamE
 	return events, nil
 }
 
-// ---- from gemini_response_codec.go ----
 func DecodeGenerateContentResponse(data []byte) (llm.Response, error) {
 	var wire generateContentResponse
 	if err := json.Unmarshal(data, &wire); err != nil {
@@ -1529,7 +1539,6 @@ func runeIndexForByteOffsetSlow(text string, offset int) (int, error) {
 	return len([]rune(text[:offset])), nil
 }
 
-// ---- from gemini_response_format.go ----
 func decodeGeminiResponseFormat(raw json.RawMessage) (*llm.ResponseFormat, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
@@ -1574,7 +1583,6 @@ func encodeGeminiResponseFormat(format *llm.ResponseFormat) (json.RawMessage, er
 	})
 }
 
-// ---- from gemini_stream.go ----
 func StreamGenerateContentPath(model string) (string, error) {
 	model = strings.TrimSpace(strings.TrimPrefix(model, "models/"))
 	if model == "" {
@@ -1914,7 +1922,6 @@ func (e *GenerateContentStreamEncoder) writeChunk(parts []geminiPart, finish str
 
 func stringPointer(value string) *string { return &value }
 
-// ---- from gemini_request_codec.go ----
 func GenerateContentPath(model string) (string, error) {
 	model = strings.TrimSpace(strings.TrimPrefix(model, "models/"))
 	if model == "" {
@@ -2206,7 +2213,6 @@ func encodeGeminiToolChoice(choice llm.ToolChoice) (geminiFunctionCallingConfig,
 	}
 }
 
-// ---- from realtime_gemini.go ----
 const geminiLivePath = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
 
 type GeminiBridge struct {

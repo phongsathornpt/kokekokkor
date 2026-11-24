@@ -5,9 +5,6 @@
 package dto
 
 import (
-	"github.com/phongsathornpt/kokekokkor/internal/domain/credential"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
-	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 )
 
@@ -17,25 +14,6 @@ type ExchangeRequest struct {
 	Code         string
 	CodeVerifier string
 	RedirectURI  string
-}
-
-// OAuthProvider is the serializable application view of an OAuth provider.
-type OAuthProvider struct {
-	ID                  string            `json:"id"`
-	AuthorizationURL    string            `json:"authorization_url"`
-	TokenURL            string            `json:"token_url"`
-	ClientID            string            `json:"client_id"`
-	Scopes              []string          `json:"scopes,omitempty"`
-	AuthorizationParams map[string]string `json:"authorization_params,omitempty"`
-}
-
-// TokenSet is the serializable application view of OAuth tokens.
-type TokenSet struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token,omitempty"`
-	TokenType    string `json:"token_type,omitempty"`
-	Scope        string `json:"scope,omitempty"`
-	ExpiresAt    int64  `json:"expires_at"`
 }
 
 // UpstreamRequest is the application DTO for translated upstream calls.
@@ -55,41 +33,83 @@ type UpstreamResponse struct {
 	Body       []byte              `json:"body,omitempty"`
 }
 
-// CredentialRef identifies one sealed credential envelope.
-type CredentialRef struct {
-	ProviderID string `json:"provider_id"`
-	Kind       string `json:"kind"`
+// RouteLookup is the transport-neutral routing key: client protocol +
+// operation + model. Handlers map HTTP (method/path/body model) into this
+// DTO before calling the gateway usecase.
+type RouteLookup struct {
+	Protocol  string `json:"protocol"`
+	Operation string `json:"operation,omitempty"`
+	Model     string `json:"model,omitempty"`
 }
 
-// CredentialKinds exposes the allowed credential kinds without importing
-// the credential package from usecase/handler code.
-const (
-	CredentialKindAPIKey = string(credential.KindAPIKey)
-)
-
-// ToDomain converts DTO contracts to domain values without JSON tags in
-// usecase/repository layers.
-func ToDomainProvider(in OAuthProvider) domainoauth.Provider {
-	return domainoauth.Provider{
-		ID:                  in.ID,
-		AuthorizationURL:    in.AuthorizationURL,
-		TokenURL:            in.TokenURL,
-		ClientID:            in.ClientID,
-		Scopes:              append([]string(nil), in.Scopes...),
-		AuthorizationParams: in.AuthorizationParams,
-	}
+// RouteAttempt is one ordered upstream candidate in a resolved plan.
+// APIKey is sensitive: carriers must never log it; it exists only so the
+// transport can authenticate the pinned attempt.
+type RouteAttempt struct {
+	TargetID string `json:"target_id"`
+	Protocol string `json:"protocol"`
+	BaseURL  string `json:"base_url"`
+	APIKey   string `json:"-"`
+	Model    string `json:"model,omitempty"`
 }
 
-func ToDomainExchange(in ExchangeRequest) (string, string, string) {
-	return in.Code, in.CodeVerifier, in.RedirectURI
+// RoutePlan is the ordered fallback chain for one gateway request.
+type RoutePlan struct {
+	RequestedModel string         `json:"requested_model,omitempty"`
+	Attempts       []RouteAttempt `json:"attempts"`
 }
 
-// ProviderProtocols exposes canonical protocol names for DTO callers.
-func ProviderProtocols() []string {
-	return []string{string(provider.ProtocolOpenAI), string(provider.ProtocolAnthropic), string(provider.ProtocolGemini)}
+// GatewayRequest is the transport-neutral application input for one gateway
+// call: the handler validates wire/HTTP concerns (auth scope, bounded body,
+// route lookup) then hands a DTO to the usecase. No net/http types here.
+type GatewayRequest struct {
+	Protocol  provider.Protocol
+	Operation string
+	Model     string
+	Header    map[string][]string
+	Body      []byte
 }
 
-// LLM aliases keep handler/usecase signatures on DTO without importing llm.
-type LLMMessage = llm.Message
-type LLMRequest = llm.Request
-type LLMResponse = llm.Response
+// GatewayAttempt is one pinned cross-protocol attempt: the handler owns route
+// resolution + fallback iteration (pre-commit only), the usecase owns the
+// translate -> upstream -> translate-back step for this single attempt.
+type GatewayAttempt struct {
+	Protocol  provider.Protocol
+	Operation string
+	TargetID  string
+	Target    provider.Protocol
+	BaseURL   string
+	APIKey    string
+	Model     string
+	Header    map[string][]string
+	Body      []byte
+}
+
+// GatewayResult is the handler-side gateway output.
+type GatewayResult struct {
+	StatusCode int
+	Header     map[string][]string
+	Body       []byte
+}
+
+// BackgroundResponseState is the stored background Responses API payload.
+type BackgroundResponseState struct {
+	ID                 string
+	Model              string
+	Status             string
+	PreviousResponseID string
+	ConversationID     string
+	Store              bool
+	CreatedAt          int64
+	ErrorMessage       string
+}
+
+// ProfileOptions configures an OAuth provider profile.
+type ProfileOptions struct {
+	ProviderID          string
+	ClientID            string
+	Scopes              []string
+	AuthorizationURL    string
+	TokenURL            string
+	AuthorizationParams map[string]string
+}
