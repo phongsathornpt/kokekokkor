@@ -170,10 +170,29 @@ make build
 
 ## Architecture
 
+Strict flat clean architecture (one package per layer):
+
+```text
+router -> handler -> usecase -> repository -> domain/entity + domain/dto
+```
+
+`internal/router` owns only the HTTP route tree (`Deps`/`New`, stdlib
+`net/http` mux behind `pkg/middleware` auth/correlation/logging).
+`internal/handler` exposes thin per-surface adapters (health/auth/log +
+OpenAI/Anthropic/Gemini/admin/OAuth). `internal/usecase` declares the
+application boundaries (`Catalog`, `Credentials`, `OAuth`, `Proxy`) on
+`entity`/`dto` types only. `internal/repository` declares persistence
+contracts (`Catalog`, `Credential`, `Token`, `ResponseState`) on `entity`
+types. `internal/domain/dto` owns application DTOs and converters
+(`ExchangeRequest`, `TokenSet`, `UpstreamRequest/Response`);
+`internal/domain/entity` is alias-only over the pure domain packages.
+`internal/archtest.TestFlatCleanArch` enforces the layering with a
+parser-based import/tag guard.
+
 ```text
 client
-  -> HTTP / WebSocket transport / protocol auth
-  -> request correlation / access logging
+  -> Fiber v3 edge adapter (optional) / stdlib HTTP / WebSocket transport
+  -> router route tree (gateway auth, request correlation, access logging)
   -> protocol handler
   -> immutable routing plan
        same protocol
@@ -192,4 +211,13 @@ client
   -> client
 ```
 
-Native passthrough is the fidelity path. Cross-protocol translation is intentionally conservative: exact semantics are preserved where a real mapping exists, and everything else is rejected rather than approximated invisibly.
+Native passthrough is the fidelity path. Cross-protocol translation is
+intentionally conservative: exact semantics are preserved where a real
+mapping exists, and everything else is rejected rather than approximated
+invisibly.
+
+The default engine is the stdlib mux. `internal/transport/fiberhttp`
+fronts the already-built handler with the official Fiber adaptor and is
+gated behind `KOKEKOKKOR_HTTP_ENGINE=fiber`. The admin dashboard pins
+`@tailwindcss/browser@4.1.18` and `htmx.org@4.0.2` via CDN with an SRI
+hash; `make dev` (`air -c .air.toml`) rebuilds into `./tmp/kokekokkor`.
