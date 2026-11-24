@@ -421,7 +421,7 @@ func TestE2E_AdminURLs(t *testing.T) {
 		}
 		body, _ := io.ReadAll(resp.Body)
 		bodyStr := string(body)
-		if !strings.Contains(bodyStr, `<form method="post" action="/admin/login">`) {
+		if !strings.Contains(bodyStr, `<form method="post" action="/admin/login"`) {
 			t.Fatalf("body does not contain login form: %s", bodyStr)
 		}
 		if !strings.Contains(bodyStr, `type="password"`) {
