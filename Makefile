@@ -15,11 +15,16 @@ test:
 race:
 	go test -race ./...
 
+# Wire decoders live in internal/handler; Go runs one fuzz target per package
+# per invocation, so each target gets its own go test call.
+FUZZ_PKG := ./internal/handler
+
 fuzz:
-	go test ./internal/protocol/sse -run='^$$' -fuzz='^FuzzDecode$$' -fuzztime=$(FUZZ_TIME)
-	go test ./internal/protocol/openai -run='^$$' -fuzz='^FuzzDecodeChatRequest$$' -fuzztime=$(FUZZ_TIME)
-	go test ./internal/protocol/anthropic -run='^$$' -fuzz='^FuzzDecodeMessagesRequest$$' -fuzztime=$(FUZZ_TIME)
-	go test ./internal/protocol/gemini -run='^$$' -fuzz='^FuzzDecodeGenerateContentRequest$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecode$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeChatRequest$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeMessagesRequest$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeGenerateContentRequest$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeResponsesRequest$$' -fuzztime=$(FUZZ_TIME)
 
 modcheck:
 	go mod tidy -diff
