@@ -5,12 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 	"sort"
 	"strings"
+
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 )
 
-// ---- from translate_anthropic_gemini.go ----
 func AnthropicToGeminiRequest(request llm.Request) (llm.Request, error) {
 	metadata := cloneMetadata(request.Metadata)
 	if err := consumeStreaming(metadata); err != nil {
@@ -148,7 +148,6 @@ func checkAnthropicBlockForGemini(block llm.ContentBlock) error {
 	return nil
 }
 
-// ---- from translate_anthropic_gemini_stream.go ----
 func AnthropicToGeminiStreamRequest(request llm.Request) (llm.Request, error) {
 	metadata := cloneMetadata(request.Metadata)
 	if err := requireStreaming(metadata); err != nil {
@@ -413,7 +412,6 @@ func unsupported(feature, reason string) error {
 	return llm.CompatibilityError{Feature: feature, Reason: reason}
 }
 
-// ---- from translate_gemini.go ----
 func OpenAIToGeminiRequest(request llm.Request) (llm.Request, error) {
 	metadata := cloneMetadata(request.Metadata)
 	if err := consumeStreaming(metadata); err != nil {
@@ -603,7 +601,6 @@ func checkOpenAIBlockForGemini(block llm.ContentBlock) error {
 	return nil
 }
 
-// ---- from translate_gemini_stream.go ----
 func OpenAIToGeminiStreamRequest(request llm.Request) (llm.Request, llm.OpenAIStreamOptions, error) {
 	metadata := cloneMetadata(request.Metadata)
 	if err := requireStreaming(metadata); err != nil {
@@ -758,7 +755,6 @@ func validateGeminiStreamEvent(event llm.StreamEvent, allowContentBlock, allowRe
 	return nil
 }
 
-// ---- from translate_realtime.go ----
 // OpenAIRealtimeToGeminiTextEvent validates the portable text/function/audio
 // subset of OpenAI Realtime controls that can participate in Gemini Live.
 func OpenAIRealtimeToGeminiTextEvent(event llm.RealtimeEvent) error {
@@ -880,7 +876,6 @@ func validateGeminiRealtimeToolResult(result *llm.ToolResultBlock) error {
 	return nil
 }
 
-// ---- from translate_reasoning.go ----
 func openAIReasoningToAnthropic(reasoning *llm.ReasoningConfig) (*llm.ReasoningConfig, error) {
 	if reasoning == nil {
 		return nil, nil
@@ -1021,7 +1016,6 @@ func cloneReasoning(source *llm.ReasoningConfig) *llm.ReasoningConfig {
 	return &result
 }
 
-// ---- from translate_responses_compat.go ----
 func ResponsesToAnthropicRequest(request llm.Request) (llm.Request, error) {
 	for _, tool := range request.Tools {
 		if tool.Kind == llm.ToolKindWebSearch {
@@ -1081,7 +1075,6 @@ func AnthropicToResponsesResponse(response llm.Response) (llm.Response, error) {
 	return response, nil
 }
 
-// ---- from translate_responses_gemini.go ----
 func ResponsesToGeminiRequest(request llm.Request) (llm.Request, error) {
 	metadata := cloneMetadata(request.Metadata)
 	if err := consumeResponsesStatelessFlags(metadata); err != nil {
@@ -1185,7 +1178,6 @@ func GeminiToResponsesResponse(response llm.Response) (llm.Response, error) {
 	return response, nil
 }
 
-// ---- from translate_responses_stream.go ----
 func ResponsesToAnthropicStreamRequest(request llm.Request) (llm.Request, llm.ResponsesStreamOptions, error) {
 	metadata := cloneMetadata(request.Metadata)
 	if err := requireStreaming(metadata); err != nil {
@@ -1278,7 +1270,6 @@ func consumeResponsesStreamOptions(metadata map[string]json.RawMessage) (llm.Res
 	return options, nil
 }
 
-// ---- from translate_stream_compat.go ----
 func OpenAIToAnthropicStreamRequest(request llm.Request) (llm.Request, llm.OpenAIStreamOptions, error) {
 	metadata := cloneMetadata(request.Metadata)
 	if err := requireStreaming(metadata); err != nil {
@@ -1362,7 +1353,6 @@ func consumeOpenAIStreamOptions(metadata map[string]json.RawMessage) (llm.OpenAI
 	return options, nil
 }
 
-// ---- from translate_stream_event.go ----
 func OpenAIToAnthropicStreamEvent(event llm.StreamEvent) error {
 	if len(event.Metadata) != 0 {
 		return unsupported("stream event metadata", fmt.Sprintf("event %q contains provider-specific metadata", event.Type))

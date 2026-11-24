@@ -8,6 +8,7 @@ import (
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
 	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
 	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	"github.com/phongsathornpt/kokekokkor/internal/repository"
@@ -68,7 +69,7 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 	}
 
 	if oauthConfig.GeminiClientID != "" {
-		profile, err := handler.GeminiProfile(handler.ProfileOptions{
+		profile, err := handler.GeminiProfile(dto.ProfileOptions{
 			ProviderID: cfg.Gemini.ID,
 			ClientID:   oauthConfig.GeminiClientID,
 		})
@@ -80,7 +81,7 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 		}
 	}
 	for _, configuredProfile := range oauthConfig.Profiles {
-		options := handler.ProfileOptions{
+		options := dto.ProfileOptions{
 			ProviderID:          configuredProfile.ProviderID,
 			ClientID:            configuredProfile.ClientID,
 			Scopes:              configuredProfile.Scopes,
@@ -119,8 +120,8 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 // Exchanger contract (identical shapes, separate layer types).
 type oauthExchangerAdapter struct{ inner *handler.Exchanger }
 
-func (a oauthExchangerAdapter) Exchange(ctx context.Context, provider domainoauth.Provider, request usecase.ExchangeRequest) (domainoauth.TokenSet, error) {
-	return a.inner.Exchange(ctx, provider, handler.ExchangeRequest{Code: request.Code, CodeVerifier: request.CodeVerifier, RedirectURI: request.RedirectURI})
+func (a oauthExchangerAdapter) Exchange(ctx context.Context, provider domainoauth.Provider, request dto.ExchangeRequest) (domainoauth.TokenSet, error) {
+	return a.inner.Exchange(ctx, provider, request)
 }
 
 func (a oauthExchangerAdapter) Refresh(ctx context.Context, provider domainoauth.Provider, current domainoauth.TokenSet) (domainoauth.TokenSet, error) {

@@ -12,6 +12,7 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	flatrouter "github.com/phongsathornpt/kokekokkor/internal/router"
+	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
 type closer interface{ Close() error }
@@ -91,13 +92,21 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 
 	openAIUpstream := handler.NewOpenAICompatProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
 	realtimeBridge := handler.NewGeminiBridge(oauth.bearerTokens)
-	openAI := handler.NewOpenAIHandlerWithRealtime(router, openAIUpstream, realtimeBridge, crossProtocol)
+	gatewayService := usecase.NewGatewayService(
+		handler.NewTableRouter(router),
+		handler.NewRuntimeTranslator(crossProtocol),
+		handler.NewClientUpstream(bufferedUpstream),
+	)
+	openAI := handler.NewOpenAIHandlerWithRealtime(router, openAIUpstream, realtimeBridge, crossProtocol).
+		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
 
 	anthropicUpstream := handler.NewAnthropicProxyWithBearerTokenResolver(logger, cfg.Anthropic.Version, oauth.bearerTokens)
-	anthropicAPI := handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol)
+	anthropicAPI := handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol).
+		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
 
 	geminiUpstream := handler.NewGeminiProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
-	geminiAPI := handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol)
+	geminiAPI := handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol).
+		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
 
 	mux := flatrouter.New(flatrouter.Deps{
 		GatewayAPIKey: cfg.GatewayAPIKey,
