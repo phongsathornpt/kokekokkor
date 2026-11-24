@@ -33,43 +33,6 @@ type UpstreamResponse struct {
 	Body       []byte              `json:"body,omitempty"`
 }
 
-// RouteLookup is the transport-neutral routing key: client protocol +
-// operation + model. Handlers map HTTP (method/path/body model) into this
-// DTO before calling the gateway usecase.
-type RouteLookup struct {
-	Protocol  string `json:"protocol"`
-	Operation string `json:"operation,omitempty"`
-	Model     string `json:"model,omitempty"`
-}
-
-// RouteAttempt is one ordered upstream candidate in a resolved plan.
-// APIKey is sensitive: carriers must never log it; it exists only so the
-// transport can authenticate the pinned attempt.
-type RouteAttempt struct {
-	TargetID string `json:"target_id"`
-	Protocol string `json:"protocol"`
-	BaseURL  string `json:"base_url"`
-	APIKey   string `json:"-"`
-	Model    string `json:"model,omitempty"`
-}
-
-// RoutePlan is the ordered fallback chain for one gateway request.
-type RoutePlan struct {
-	RequestedModel string         `json:"requested_model,omitempty"`
-	Attempts       []RouteAttempt `json:"attempts"`
-}
-
-// GatewayRequest is the transport-neutral application input for one gateway
-// call: the handler validates wire/HTTP concerns (auth scope, bounded body,
-// route lookup) then hands a DTO to the usecase. No net/http types here.
-type GatewayRequest struct {
-	Protocol  provider.Protocol
-	Operation string
-	Model     string
-	Header    map[string][]string
-	Body      []byte
-}
-
 // GatewayAttempt is one pinned cross-protocol attempt: the handler owns route
 // resolution + fallback iteration (pre-commit only), the usecase owns the
 // translate -> upstream -> translate-back step for this single attempt.

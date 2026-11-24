@@ -573,32 +573,12 @@ func (e retryableStatusError) Error() string {
 	return fmt.Sprintf("retryable %s upstream status %d", e.label, e.statusCode)
 }
 
-type Router interface {
-	Resolve(context.Context, provider.Request) (provider.Plan, error)
-}
-
-type snapshot struct {
-	providers          map[string]provider.Target
-	modelRoutes        map[string][]provider.RouteTarget
-	defaultProviderIDs map[provider.Protocol]string
-}
-
 const maxResponseBodyBytes = 64 << 20
 
 // RetryableStatus reports whether an upstream status permits route fallback.
-func RetryableStatus(status int) bool {
-	switch status {
-	case http.StatusTooManyRequests,
-		http.StatusInternalServerError,
-		http.StatusBadGateway,
-		http.StatusServiceUnavailable,
-		http.StatusGatewayTimeout,
-		529:
-		return true
-	default:
-		return false
-	}
-}
+// It delegates to the single provider-level policy so handler and usecase can
+// never drift apart.
+func RetryableStatus(status int) bool { return provider.RetryableStatus(status) }
 
 type Client struct {
 	httpClient              *http.Client
@@ -751,41 +731,6 @@ func publicErrorMessage(message string) string {
 	return strings.TrimSpace(message[:cut]) + "…"
 }
 
-// TableRouter/ClientUpstream adapt handler transport (Table, Client) to the
-// transport-neutral usecase.GatewayRouter/GatewayUpstream contracts.
-// TableRouter adapts the lock-free provider.Table to the transport-neutral
-// usecase.GatewayRouter contract: handler validates HTTP, usecase resolves
-// the plan on DTOs.
-type TableRouter struct{ table *provider.Table }
-
-// NewTableRouter wraps a provider routing table for gateway usecase use.
-func NewTableRouter(table *provider.Table) TableRouter { return TableRouter{table: table} }
-
-func (r TableRouter) Resolve(ctx context.Context, lookup dto.RouteLookup) (dto.RoutePlan, error) {
-	if r.table == nil {
-		return dto.RoutePlan{}, provider.ErrNoRoute
-	}
-	plan, err := r.table.Resolve(ctx, provider.Request{
-		Protocol:  provider.Protocol(lookup.Protocol),
-		Operation: lookup.Operation,
-		Model:     lookup.Model,
-	})
-	if err != nil {
-		return dto.RoutePlan{}, err
-	}
-	out := dto.RoutePlan{RequestedModel: plan.RequestedModel}
-	for _, attempt := range plan.Attempts {
-		out.Attempts = append(out.Attempts, dto.RouteAttempt{
-			TargetID: attempt.Target.ID,
-			Protocol: string(attempt.Target.EffectiveProtocol()),
-			BaseURL:  attempt.Target.BaseURL,
-			APIKey:   attempt.Target.APIKey,
-			Model:    attempt.Model,
-		})
-	}
-	return out, nil
-}
-
 // ClientUpstream adapts the handler HTTP Client to the transport-neutral
 // usecase.GatewayUpstream contract (header map conversion at the boundary;
 // domain stays net/http-free).
@@ -811,10 +756,7 @@ func (u ClientUpstream) Do(ctx context.Context, target provider.Target, request 
 	return dto.UpstreamResponse{StatusCode: response.StatusCode, Header: response.Header, Body: response.Body}, nil
 }
 
-var (
-	_ usecase.GatewayRouter   = TableRouter{}
-	_ usecase.GatewayUpstream = ClientUpstream{}
-)
+var _ usecase.GatewayUpstream = ClientUpstream{}
 
 // RuntimeTranslator adapts the handler Runtime (canonical-IR codecs +
 // translate functions) to the transport-neutral usecase.GatewayTranslator
