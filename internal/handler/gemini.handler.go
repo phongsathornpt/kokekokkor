@@ -83,25 +83,27 @@ func (h *GeminiHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeGeminiError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
 		return
 	}
+	h.serveUpstreamAttempts(w, r, plan, model, body)
+}
+
+// serveUpstreamAttempts iterates the route plan and forwards each attempt.
+// Native Gemini targets keep the transparent fast path; cross-protocol
+// attempts delegate to per-upstream handlers. Returning means the response
+// was committed exactly once; falling through means try the next attempt.
+func (h *GeminiHandler) serveUpstreamAttempts(w http.ResponseWriter, r *http.Request, plan provider.Plan, model string, body []byte) {
 	var lastErr error
 	for i, attempt := range plan.Attempts {
 		allowFallback := i < len(plan.Attempts)-1
 		switch attempt.Target.EffectiveProtocol() {
 		case provider.ProtocolGemini:
-			attemptRequest := CloneWithBody(r, body)
-			if attempt.Model != model {
-				path, rewriteErr := rewriteModelPath(r.URL.Path, attempt.Model)
-				if rewriteErr != nil {
-					writeGeminiError(w, http.StatusBadRequest, "INVALID_ARGUMENT", rewriteErr.Error())
-					return
-				}
-				attemptRequest.URL.Path, attemptRequest.URL.RawPath = path, ""
+			done, attemptErr := h.serveNativeAttempt(w, r, attempt, body, model, allowFallback)
+			if done {
+				return
 			}
-			if err := h.forwarder.ServeHTTPTo(w, attemptRequest, attempt.Target, allowFallback); err != nil {
-				lastErr = err
+			if attemptErr != nil {
+				lastErr = attemptErr
 				continue
 			}
-			return
 		case provider.ProtocolOpenAI:
 			done, attemptErr := h.serveOpenAIAttempt(w, r, body, attempt, allowFallback)
 			if done {
@@ -128,6 +130,26 @@ func (h *GeminiHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		lastErr = errors.New("all upstream attempts failed")
 	}
 	writeGeminiError(w, http.StatusBadGateway, "UNAVAILABLE", lastErr.Error())
+}
+
+// serveNativeAttempt forwards to a same-protocol Gemini upstream, rewriting
+// only the models/{model} path segment. It reports done=true when the
+// response was committed (including invalid-argument errors). A non-nil error
+// is always a pre-commit failure: ServeHTTPTo returns nil once committed.
+func (h *GeminiHandler) serveNativeAttempt(w http.ResponseWriter, r *http.Request, attempt provider.Attempt, body []byte, model string, allowFallback bool) (bool, error) {
+	attemptRequest := CloneWithBody(r, body)
+	if attempt.Model != model {
+		path, err := rewriteModelPath(r.URL.Path, attempt.Model)
+		if err != nil {
+			writeGeminiError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+			return true, nil
+		}
+		attemptRequest.URL.Path, attemptRequest.URL.RawPath = path, ""
+	}
+	if err := h.forwarder.ServeHTTPTo(w, attemptRequest, attempt.Target, allowFallback); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (h *GeminiHandler) serveLegacy(w http.ResponseWriter, r *http.Request) {

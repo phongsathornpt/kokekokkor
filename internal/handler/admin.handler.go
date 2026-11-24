@@ -126,10 +126,6 @@ type routeView struct {
 }
 
 func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, credentials CredentialEditor, tokens TokenStore, oauthProviderIDs []string) (http.Handler, error) {
-	return newManageableHandler(snapshot, catalog, credentials, tokens, oauthProviderIDs)
-}
-
-func newManageableHandler(snapshot domaincatalog.Snapshot, catalog CatalogEditor, credentials CredentialEditor, tokens TokenStore, oauthProviderIDs []string) (*manageableAdminHandler, error) {
 	if err := snapshot.Validate(); err != nil {
 		return nil, err
 	}

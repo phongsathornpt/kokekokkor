@@ -88,6 +88,12 @@ When implementing features or refactoring, strictly maintain the following invar
 - Application DTOs live only in `internal/domain/dto`; usecases and entities must not declare new DTO structs or `json:`/`form:`/`query:` tags. Pure business objects are re-exported (alias-only) from `internal/domain/entity`.
 - `internal/archtest.TestFlatCleanArch` enforces this with a parser-based import/tag guard. New flat-layer files must keep it green; do not widen its allow-lists to make code fit.
 
+### 3.6. Handler Constructor & Dispatch Style
+
+- **One constructor per handler:** each handler type exposes exactly one exported `New` constructor. Optional dependencies fold into its parameter list (variadic or explicit params, e.g. `NewOpenAIHandler(router, forwarder, realtime, translators...)`, `New(logger, client, store...)`). Twin constructors (`New`/`NewWith...`, `New`/`NewWithOptions`, exported/unexported pairs like `NewManageable`/`newManageableHandler`) are forbidden. `WithGateway` stays as the only chained option.
+- **Dispatch shape:** protocol handlers follow `ServeHTTP` -> `serveUpstreamAttempts` -> `serveNativeAttempt` plus per-upstream `serveXxxAttempt` helpers split into `Stream`/`Buffered` pairs. `serveNativeAttempt` reports `(done, err)`: `done=true` means the response was committed; `err` is always a pre-commit failure (`Forwarder.ServeHTTPTo` returns nil once headers commit).
+- **Scope:** applies to `internal/handler` protocol surfaces (OpenAI, Anthropic, Gemini), `Runtime`, and admin handlers. Encoder/proxy/adapter helpers (`New*Encoder`, `New*Proxy*`, `NewTransport`, `NewConn`) are not handler constructors and are out of scope.
+
 ---
 
 ## 4. Development & Verification Workflow

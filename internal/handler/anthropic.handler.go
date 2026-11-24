@@ -73,24 +73,27 @@ func (h *AnthropicHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeAnthropicError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
 	}
+	h.serveUpstreamAttempts(w, r, plan, model, body)
+}
+
+// serveUpstreamAttempts iterates the route plan and forwards each attempt.
+// Native Anthropic targets keep the transparent fast path; cross-protocol
+// attempts delegate to per-upstream handlers. Returning means the response
+// was committed exactly once; falling through means try the next attempt.
+func (h *AnthropicHandler) serveUpstreamAttempts(w http.ResponseWriter, r *http.Request, plan provider.Plan, model string, body []byte) {
 	var lastErr error
 	for i, attempt := range plan.Attempts {
 		allowFallback := i < len(plan.Attempts)-1
 		switch attempt.Target.EffectiveProtocol() {
 		case provider.ProtocolAnthropic:
-			attemptBody := body
-			if attempt.Model != model {
-				attemptBody, err = RewriteTopLevelModel(body, attempt.Model)
-				if err != nil {
-					writeAnthropicError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
-					return
-				}
+			done, attemptErr := h.serveNativeAttempt(w, r, attempt, body, model, allowFallback)
+			if done {
+				return
 			}
-			if err := h.forwarder.ServeHTTPTo(w, CloneWithBody(r, attemptBody), attempt.Target, allowFallback); err != nil {
-				lastErr = err
+			if attemptErr != nil {
+				lastErr = attemptErr
 				continue
 			}
-			return
 		case provider.ProtocolOpenAI:
 			done, attemptErr := h.serveOpenAIAttempt(w, r, body, attempt, allowFallback)
 			if done {
@@ -117,6 +120,26 @@ func (h *AnthropicHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		lastErr = errors.New("all upstream attempts failed")
 	}
 	writeAnthropicError(w, http.StatusBadGateway, "api_error", lastErr.Error())
+}
+
+// serveNativeAttempt forwards to a same-protocol Anthropic upstream,
+// rewriting only the top-level model alias. It reports done=true when the
+// response was committed (including invalid-request errors). A non-nil error
+// is always a pre-commit failure: ServeHTTPTo returns nil once committed.
+func (h *AnthropicHandler) serveNativeAttempt(w http.ResponseWriter, r *http.Request, attempt provider.Attempt, body []byte, model string, allowFallback bool) (bool, error) {
+	attemptBody := body
+	if attempt.Model != model {
+		rewritten, err := RewriteTopLevelModel(body, attempt.Model)
+		if err != nil {
+			writeAnthropicError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
+			return true, nil
+		}
+		attemptBody = rewritten
+	}
+	if err := h.forwarder.ServeHTTPTo(w, CloneWithBody(r, attemptBody), attempt.Target, allowFallback); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (h *AnthropicHandler) serveLegacy(w http.ResponseWriter, r *http.Request) {
