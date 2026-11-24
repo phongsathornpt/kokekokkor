@@ -371,17 +371,39 @@ func decodeResponsesToolChoice(raw json.RawMessage) (*llm.ToolChoice, error) {
 }
 
 func responseToolExtras(object map[string]json.RawMessage, known ...string) []string {
+	if len(object) == 0 {
+		return nil
+	}
+	// Fast path for the only hot call site (known == ["type"]): skip the
+	// per-tool map allocation and compare directly.
+	if len(known) == 1 {
+		single := known[0]
+		extras := make([]string, 0, len(object))
+		for key := range object {
+			if key != single {
+				extras = append(extras, key)
+			}
+		}
+		sort.Strings(extras)
+		if len(extras) == 0 {
+			return nil
+		}
+		return extras
+	}
 	allowed := make(map[string]struct{}, len(known))
 	for _, key := range known {
 		allowed[key] = struct{}{}
 	}
-	extras := make([]string, 0)
+	extras := make([]string, 0, len(object))
 	for key := range object {
 		if _, ok := allowed[key]; !ok {
 			extras = append(extras, key)
 		}
 	}
 	sort.Strings(extras)
+	if len(extras) == 0 {
+		return nil
+	}
 	return extras
 }
 

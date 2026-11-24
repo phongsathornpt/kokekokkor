@@ -247,12 +247,24 @@ func (c *Conn) writeFrame(fin bool, opcode byte, payload []byte) error {
 		if _, err := c.writer.Write(mask[:]); err != nil {
 			return err
 		}
-		maskedPayload := append([]byte(nil), payload...)
-		for i := range maskedPayload {
-			maskedPayload[i] ^= mask[i%4]
-		}
-		if _, err := c.writer.Write(maskedPayload); err != nil {
-			return err
+		// Mask chunk-wise into a small stack buffer instead of
+		// duplicating the whole payload up front. bufio.Writer may
+		// retain the written slice until Flush, so the caller's
+		// payload must never be mutated in place.
+		var chunk [32 << 10]byte
+		for start := 0; start < len(payload); {
+			end := start + len(chunk)
+			if end > len(payload) {
+				end = len(payload)
+			}
+			window := chunk[:end-start]
+			for i, b := range payload[start:end] {
+				window[i] = b ^ mask[(start+i)%4]
+			}
+			if _, err := c.writer.Write(window); err != nil {
+				return err
+			}
+			start = end
 		}
 	} else if _, err := c.writer.Write(payload); err != nil {
 		return err

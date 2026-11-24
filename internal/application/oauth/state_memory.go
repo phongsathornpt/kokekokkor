@@ -15,7 +15,13 @@ type MemoryStateRepository struct {
 	items    map[string]domainoauth.PendingAuthorization
 	now      func() time.Time
 	maxItems int
+	// putsSinceSweep amortizes the O(n) expiry scan: most Puts only check
+	// the overwritten key, with a full sweep at most every sweepInterval
+	// Puts or when the map is at capacity.
+	putsSinceSweep int
 }
+
+const oauthSweepInterval = 64
 
 func NewMemoryStateRepository() *MemoryStateRepository {
 	return &MemoryStateRepository{
@@ -29,7 +35,20 @@ func (r *MemoryStateRepository) Put(_ context.Context, pending domainoauth.Pendi
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now().UTC()
-	r.pruneExpiredLocked(now)
+	// Fast path: replacing an existing key cannot grow the map, so only the
+	// previous entry under the same key needs an expiry check.
+	if existing, exists := r.items[pending.State]; exists {
+		if !existing.ExpiresAt.IsZero() && !now.Before(existing.ExpiresAt) {
+			delete(r.items, pending.State)
+		}
+		r.items[pending.State] = pending
+		return nil
+	}
+	r.putsSinceSweep++
+	if r.putsSinceSweep >= oauthSweepInterval || (r.maxItems > 0 && len(r.items) >= r.maxItems) {
+		r.pruneExpiredLocked(now)
+		r.putsSinceSweep = 0
+	}
 	if _, exists := r.items[pending.State]; !exists && r.maxItems > 0 && len(r.items) >= r.maxItems {
 		r.evictOldestLocked()
 	}

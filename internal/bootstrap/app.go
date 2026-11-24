@@ -37,7 +37,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	snapshot, catalogStore, err := resolveCatalog(context.Background(), cfg)
+	snapshot, catalogStore, err := resolveCatalog(context.Background(), cfg, logger)
 	if err != nil {
 		return nil, err
 	}

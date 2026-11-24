@@ -83,8 +83,9 @@ func validateRole(role Role) error {
 func validateContent(block ContentBlock) error {
 	switch value := block.(type) {
 	case TextBlock:
+		runeLen := len([]rune(value.Text))
 		for _, citation := range value.Citations {
-			if citation.StartIndex < 0 || citation.EndIndex < citation.StartIndex || citation.EndIndex > len([]rune(value.Text)) || citation.URL == "" {
+			if citation.StartIndex < 0 || citation.EndIndex < citation.StartIndex || citation.EndIndex > runeLen || citation.URL == "" {
 				return ErrInvalidContent
 			}
 		}
