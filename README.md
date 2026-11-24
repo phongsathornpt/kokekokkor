@@ -157,12 +157,14 @@ Provider IDs must be unique across protocols. `/health/live` reflects process li
 ## Development
 
 ```bash
+make dev
 make test
 make race
 make fuzz
 make vet
 make build
 ```
+`make dev` starts Air live reload (`air -c .air.toml`): edit any non-test Go file and the gateway rebuilds into `./tmp/kokekokkor` and restarts with `SIGINT`, honoring graceful shutdown. Test files are excluded from rebuilds; run `make test` separately. Since `config.Load()` reads process env only, export variables first (e.g. `set -a; source .env; set +a; make dev`). With no `KOKEKOKKOR_DATABASE_DSN` the catalog is in-memory and admin edits reset on each rebuild; point it at a file (e.g. `dev.db`, gitignored via `dev*.db`) to keep catalog edits across reloads.
 
 `make fuzz` runs each protocol request decoder fuzz target for 10 seconds by default; override with `FUZZ_TIME=30s make fuzz` for a longer local pass. CI enforces `gofmt`, `go vet ./...`, `go test -race ./...`, a short mutation-based fuzz smoke pass, and `go build ./...` on pull requests.
 

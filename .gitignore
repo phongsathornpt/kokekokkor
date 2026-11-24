@@ -7,3 +7,6 @@ dist/
 coverage.out
 *.test
 .commandcode/taste/
+tmp/
+build-errors.log
+dev*.db
