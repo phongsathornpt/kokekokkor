@@ -36,3 +36,16 @@ type Plan struct {
 	RequestedModel string
 	Attempts       []Attempt
 }
+
+// RetryableStatus reports whether an upstream HTTP status permits pre-commit
+// route fallback. This is the single policy shared by the handler transport
+// and the gateway use case: 429 and the transient gateway/server errors,
+// including the non-standard 529 (provider overloaded) status.
+func RetryableStatus(status int) bool {
+	switch status {
+	case 429, 500, 502, 503, 504, 529:
+		return true
+	default:
+		return false
+	}
+}
