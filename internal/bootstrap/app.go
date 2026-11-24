@@ -90,7 +90,6 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	openAIUpstream := handler.NewOpenAICompatProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
 	realtimeBridge := handler.NewGeminiBridge(oauth.bearerTokens)
 	gatewayService := usecase.NewGatewayService(
-		handler.NewTableRouter(router),
 		handler.NewRuntimeTranslator(crossProtocol),
 		handler.NewClientUpstream(bufferedUpstream),
 	)
