@@ -9,6 +9,7 @@ package wireutil
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -89,7 +90,22 @@ func topLevelModel(decoder *json.Decoder) (string, error) {
 	return "", nil
 }
 
+// maxPeekJSONDepth bounds PeekModel's skip recursion. Payloads are already
+// size-limited by MaxReplayBodyBytes, but depth is orthogonal: deeply nested
+// `[` x 1M would otherwise recurse per level. Depth 64 covers real request
+// shapes; deeper bodies fall back to empty model (verbatim replay).
+var errPeekJSONTooDeep = errors.New("request JSON exceeds peek depth limit")
+
+const maxPeekJSONDepth = 64
+
 func skipJSONValue(decoder *json.Decoder) error {
+	return skipJSONValueDepth(decoder, 0)
+}
+
+func skipJSONValueDepth(decoder *json.Decoder, depth int) error {
+	if depth > maxPeekJSONDepth {
+		return errPeekJSONTooDeep
+	}
 	token, err := decoder.Token()
 	if err != nil {
 		return err
@@ -106,7 +122,7 @@ func skipJSONValue(decoder *json.Decoder) error {
 			if _, err := decoder.Token(); err != nil {
 				return err
 			}
-			if err := skipJSONValue(decoder); err != nil {
+			if err := skipJSONValueDepth(decoder, depth+1); err != nil {
 				return err
 			}
 		}
@@ -114,7 +130,7 @@ func skipJSONValue(decoder *json.Decoder) error {
 		return err
 	case '[':
 		for decoder.More() {
-			if err := skipJSONValue(decoder); err != nil {
+			if err := skipJSONValueDepth(decoder, depth+1); err != nil {
 				return err
 			}
 		}
@@ -176,33 +192,30 @@ func MergeMetadata(known []byte, metadata map[string]json.RawMessage) ([]byte, e
 // TopLevelMetadata returns the keys of the JSON object in data that are
 // not listed as known. It returns a nil map when no unknown keys remain.
 func TopLevelMetadata(data []byte, known ...string) (map[string]json.RawMessage, error) {
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(data, &object); err != nil {
+	object, err := unmarshalObject(data)
+	if err != nil {
 		return nil, err
 	}
-	for _, key := range known {
-		delete(object, key)
-	}
-	if len(object) == 0 {
-		return nil, nil
-	}
-	return object, nil
+	return stripKnown(object, known...), nil
 }
 
 // NestedExtras returns the keys of data[field] that are not listed as
 // known, or nil when the field is absent or not a JSON object.
 func NestedExtras(data []byte, field string, known ...string) json.RawMessage {
-	var object map[string]json.RawMessage
-	if json.Unmarshal(data, &object) != nil {
+	object, err := unmarshalObject(data)
+	if err != nil {
 		return nil
 	}
 	raw, ok := object[field]
 	if !ok {
 		return nil
 	}
-	var nested map[string]json.RawMessage
-	if json.Unmarshal(raw, &nested) != nil {
+	nested, err := unmarshalObject(raw)
+	if err != nil {
 		return raw
+	}
+	if len(nested) == 0 {
+		return nil
 	}
 	for _, key := range known {
 		delete(nested, key)
@@ -212,6 +225,91 @@ func NestedExtras(data []byte, field string, known ...string) json.RawMessage {
 	}
 	encoded, _ := json.Marshal(nested)
 	return encoded
+}
+
+// MetadataFromObject splits one already-decoded top-level object into the
+// unknown top-level keys plus the unknown nested keys of fields. Callers
+// that need both top-level and nested extras should decode once and use
+// this instead of calling TopLevelMetadata/NestedExtras separately, which
+// would re-parse the same body on every call.
+func MetadataFromObject(object map[string]json.RawMessage, known []string, nested map[string][]string) (map[string]json.RawMessage, error) {
+	if object == nil {
+		return nil, nil
+	}
+	metadata := make(map[string]json.RawMessage)
+	knownSet := make(map[string]struct{}, len(known))
+	for _, key := range known {
+		knownSet[key] = struct{}{}
+	}
+	for key, value := range object {
+		if _, skip := knownSet[key]; skip {
+			continue
+		}
+		if _, isNested := nested[key]; isNested {
+			continue
+		}
+		metadata[key] = CloneRaw(value)
+	}
+	for field, keep := range nested {
+		raw, ok := object[field]
+		if !ok {
+			continue
+		}
+		nestedObject, err := unmarshalObject(raw)
+		if err != nil {
+			if len(raw) != 0 {
+				metadata[field] = CloneRaw(raw)
+			}
+			continue
+		}
+		for _, key := range keep {
+			delete(nestedObject, key)
+		}
+		if len(nestedObject) == 0 {
+			continue
+		}
+		encoded, err := json.Marshal(nestedObject)
+		if err != nil {
+			return nil, err
+		}
+		metadata[fieldKey(field)] = encoded
+	}
+	return stripKnown(metadata), nil
+}
+
+// fieldKey maps a nested wire field to its metadata namespaced key.
+func fieldKey(field string) string {
+	switch field {
+	case "generationConfig":
+		return "gemini.generationConfig"
+	case "toolConfig":
+		return "gemini.toolConfig"
+	case "usageMetadata":
+		return "gemini.usageMetadata"
+	default:
+		return field
+	}
+}
+
+func unmarshalObject(data []byte) (map[string]json.RawMessage, error) {
+	if len(data) == 0 {
+		return nil, nil
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return nil, err
+	}
+	return object, nil
+}
+
+func stripKnown(object map[string]json.RawMessage, known ...string) map[string]json.RawMessage {
+	for _, key := range known {
+		delete(object, key)
+	}
+	if len(object) == 0 {
+		return nil
+	}
+	return object
 }
 
 // PutMetadata stores value under key in metadata, cloning the value. It

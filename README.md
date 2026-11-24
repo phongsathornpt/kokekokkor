@@ -104,7 +104,7 @@ OpenAI Realtime keeps native OpenAI-compatible WebSocket traffic transparent. Wh
 
 ## Persistence, admin, and credentials
 
-Set `KOKEKOKKOR_DATABASE_DSN` to enable SQLite-backed runtime catalog persistence. Encrypted provider credentials require both:
+Set `KOKEKOKKOR_DATABASE_DSN` to enable SQLite-backed runtime catalog persistence. On first boot an empty database is seeded once from the environment catalog; on later boots the persisted catalog is authoritative and environment catalog variables are ignored. When both exist and disagree, the gateway logs which providers, defaults, and routes differ and keeps serving the persisted snapshot. Clearing or restoring an environment value does not overwrite runtime edits made through the admin API. Encrypted provider credentials require both:
 
 ```text
 KOKEKOKKOR_CREDENTIAL_KEYS_JSON

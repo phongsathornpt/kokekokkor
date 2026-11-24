@@ -24,15 +24,18 @@ func DecodeGenerateContentRequest(data []byte) (llm.Request, error) {
 		return llm.Request{}, fmt.Errorf("decode Gemini generateContent request: %w", err)
 	}
 
-	metadata, err := wireutil.TopLevelMetadata(data, "contents", "tools", "toolConfig", "systemInstruction", "generationConfig")
-	if err != nil {
+	var topObject map[string]json.RawMessage
+	if err := json.Unmarshal(data, &topObject); err != nil {
 		return llm.Request{}, err
 	}
-	if raw := wireutil.NestedExtras(data, "generationConfig", "maxOutputTokens", "temperature", "topP", "stopSequences", "thinkingConfig", "responseFormat"); len(raw) != 0 {
-		metadata = wireutil.PutMetadata(metadata, "gemini.generationConfig", raw)
-	}
-	if raw := wireutil.NestedExtras(data, "toolConfig", "functionCallingConfig"); len(raw) != 0 {
-		metadata = wireutil.PutMetadata(metadata, "gemini.toolConfig", raw)
+	metadata, err := wireutil.MetadataFromObject(topObject,
+		[]string{"contents", "tools", "toolConfig", "systemInstruction", "generationConfig"},
+		map[string][]string{
+			"generationConfig": {"maxOutputTokens", "temperature", "topP", "stopSequences", "thinkingConfig", "responseFormat"},
+			"toolConfig":       {"functionCallingConfig"},
+		})
+	if err != nil {
+		return llm.Request{}, err
 	}
 
 	request := llm.Request{Metadata: metadata}

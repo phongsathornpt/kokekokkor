@@ -125,6 +125,7 @@ func (r *Runtime) resolveResponsesState(ctx context.Context, request llm.Request
 	history := make([]llm.Message, 0, len(prior)+len(current)+1)
 	history = append(history, prior...)
 	history = append(history, current...)
+	history = boundStateHistory(history)
 	return request, responseStatePlan{state: state, history: history, conversation: conversation}, nil
 }
 
@@ -138,6 +139,7 @@ func (r *Runtime) persistResponsesState(ctx context.Context, plan responseStateP
 	if len(message.Content) != 0 {
 		history = append(history, message)
 	}
+	history = boundStateHistory(history)
 	if plan.conversation != nil {
 		conversation := *plan.conversation
 		conversation.Messages = history
@@ -168,6 +170,22 @@ func (r *Runtime) persistResponsesState(ctx context.Context, plan responseStateP
 		Status:      status,
 		ExpiresAt:   time.Now().Add(retention),
 	})
+}
+
+// maxStateHistoryMessages bounds retained response/conversation history so
+// long-running threads cost O(1) amortized per turn instead of re-copying an
+// ever-growing transcript (O(T^2) total). The head message (system/developer
+// instructions) is preserved; the tail keeps the most recent turns.
+const maxStateHistoryMessages = 200
+
+func boundStateHistory(history []llm.Message) []llm.Message {
+	if len(history) <= maxStateHistoryMessages {
+		return history
+	}
+	keep := make([]llm.Message, 0, maxStateHistoryMessages)
+	keep = append(keep, history[0])
+	keep = append(keep, history[len(history)-(maxStateHistoryMessages-1):]...)
+	return keep
 }
 
 func responseStateAssistantMessage(content []llm.ContentBlock) (llm.Message, bool) {

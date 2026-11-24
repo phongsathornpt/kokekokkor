@@ -33,7 +33,11 @@ type SessionAuth struct {
 	mu         sync.Mutex
 	mutationMu sync.Mutex
 	sessions   map[string]adminSession
+	// loginsSinceSweep amortizes the O(n) expiry scan across logins.
+	loginsSinceSweep int
 }
+
+const adminSessionSweepInterval = 16
 
 func NewSessionAuth(password string, ttl time.Duration, next http.Handler) *SessionAuth {
 	return &SessionAuth{
@@ -133,7 +137,11 @@ func (a *SessionAuth) login(w http.ResponseWriter, r *http.Request) {
 	now := a.now().UTC()
 	expires := now.Add(a.ttl)
 	a.mu.Lock()
-	a.pruneLocked(now)
+	a.loginsSinceSweep++
+	if a.loginsSinceSweep >= adminSessionSweepInterval || len(a.sessions) >= maxAdminSessions {
+		a.pruneLocked(now)
+		a.loginsSinceSweep = 0
+	}
 	if len(a.sessions) >= maxAdminSessions {
 		a.evictOldestLocked()
 	}

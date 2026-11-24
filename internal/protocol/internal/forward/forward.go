@@ -66,6 +66,14 @@ func ReplayBody(r *http.Request) ([]byte, error) {
 }
 
 func RewriteTopLevelModel(body []byte, model string) ([]byte, error) {
+	// Fast path: splice the top-level "model" string value in place. This
+	// avoids a full Unmarshal-to-map plus Marshal round trip (O(n) decode +
+	// O(n) encode with key sorting and re-escaping) on every fallback
+	// attempt. Falls back to the map rewrite only when the value is not a
+	// plain JSON string or the shape is unexpected.
+	if spliced, ok := spliceTopLevelModelString(body, model); ok {
+		return spliced, nil
+	}
 	var payload map[string]json.RawMessage
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return nil, fmt.Errorf("decode request JSON for model rewrite: %w", err)
@@ -85,6 +93,117 @@ func RewriteTopLevelModel(body []byte, model string) ([]byte, error) {
 		return nil, fmt.Errorf("encode rewritten request JSON: %w", err)
 	}
 	return rewritten, nil
+}
+
+// spliceTopLevelModelString replaces the first top-level "model": "<value>"
+// pair with the JSON-encoded model, preserving the rest of the body
+// byte-for-byte. It reports false when the body is not shaped as expected
+// so the caller can use the generic map rewrite.
+func spliceTopLevelModelString(body []byte, model string) ([]byte, bool) {
+	depth := 0
+	inString := false
+	escaped := false
+	for i := 0; i < len(body); i++ {
+		c := body[i]
+		if inString {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if c == '\\' {
+				escaped = true
+				continue
+			}
+			if c == '"' {
+				inString = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			// Possible key at depth 1: try to match `"model"` followed by `:`.
+			if depth == 1 && matchModelKey(body, i) {
+				end := skipWhitespace(body, matchEnd(body, i))
+				if end >= len(body) || body[end] != ':' {
+					return nil, false
+				}
+				start := skipWhitespace(body, end+1)
+				if start >= len(body) || body[start] != '"' {
+					return nil, false
+				}
+				valueEnd := scanJSONStringEnd(body, start)
+				if valueEnd < 0 {
+					return nil, false
+				}
+				encoded, err := json.Marshal(model)
+				if err != nil {
+					return nil, false
+				}
+				out := make([]byte, 0, len(body)-(valueEnd-start)+len(encoded))
+				out = append(out, body[:start]...)
+				out = append(out, encoded...)
+				out = append(out, body[valueEnd:]...)
+				return out, true
+			}
+			inString = true
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+			if depth < 0 {
+				return nil, false
+			}
+		}
+	}
+	return nil, false
+}
+
+func matchModelKey(body []byte, at int) bool {
+	const key = `"model"`
+	if at+len(key) > len(body) {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		if body[at+i] != key[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func matchEnd(body []byte, at int) int { return at + len(`"model"`) }
+
+func skipWhitespace(body []byte, at int) int {
+	for at < len(body) {
+		switch body[at] {
+		case ' ', '\t', '\n', '\r':
+			at++
+		default:
+			return at
+		}
+	}
+	return at
+}
+
+// scanJSONStringEnd returns the index just past the closing quote of the
+// JSON string starting at body[start] (which must be `"`), or -1.
+func scanJSONStringEnd(body []byte, start int) int {
+	escaped := false
+	for i := start + 1; i < len(body); i++ {
+		c := body[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if c == '\\' {
+			escaped = true
+			continue
+		}
+		if c == '"' {
+			return i + 1
+		}
+	}
+	return -1
 }
 
 func CloneWithBody(r *http.Request, body []byte) *http.Request {

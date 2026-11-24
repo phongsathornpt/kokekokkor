@@ -3,6 +3,7 @@ package gemini
 import (
 	"encoding/json"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 	"github.com/phongsathornpt/kokekokkor/internal/protocol/internal/wireutil"
@@ -13,12 +14,17 @@ func DecodeGenerateContentResponse(data []byte) (llm.Response, error) {
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return llm.Response{}, fmt.Errorf("decode Gemini generateContent response: %w", err)
 	}
-	metadata, err := wireutil.TopLevelMetadata(data, "candidates", "usageMetadata", "modelVersion", "responseId")
-	if err != nil {
+	var topObject map[string]json.RawMessage
+	if err := json.Unmarshal(data, &topObject); err != nil {
 		return llm.Response{}, err
 	}
-	if raw := wireutil.NestedExtras(data, "usageMetadata", "promptTokenCount", "candidatesTokenCount", "cachedContentTokenCount", "thoughtsTokenCount", "totalTokenCount"); len(raw) != 0 {
-		metadata = wireutil.PutMetadata(metadata, "gemini.usageMetadata", raw)
+	metadata, err := wireutil.MetadataFromObject(topObject,
+		[]string{"candidates", "usageMetadata", "modelVersion", "responseId"},
+		map[string][]string{
+			"usageMetadata": {"promptTokenCount", "candidatesTokenCount", "cachedContentTokenCount", "thoughtsTokenCount", "totalTokenCount"},
+		})
+	if err != nil {
+		return llm.Response{}, err
 	}
 	if len(wire.Candidates) != 1 {
 		return llm.Response{}, fmt.Errorf("Gemini response has %d candidates; cross-protocol translation requires exactly one", len(wire.Candidates))
@@ -183,6 +189,7 @@ func applyGeminiGrounding(content []llm.ContentBlock, raw json.RawMessage) ([]ll
 	}
 
 	out := append([]llm.ContentBlock(nil), content...)
+	runeTables := make(map[int][]int, len(out))
 	for _, support := range grounding.Supports {
 		if support.Segment.PartIndex < 0 || support.Segment.PartIndex >= len(out) {
 			return nil, false, fmt.Errorf("Gemini grounding segment partIndex %d is out of range", support.Segment.PartIndex)
@@ -191,11 +198,16 @@ func applyGeminiGrounding(content []llm.ContentBlock, raw json.RawMessage) ([]ll
 		if !ok {
 			return nil, false, fmt.Errorf("Gemini grounding segment references non-text part %d", support.Segment.PartIndex)
 		}
-		start, err := runeIndexForByteOffset(text.Text, support.Segment.StartIndex)
+		table, ok := runeTables[support.Segment.PartIndex]
+		if !ok {
+			table = buildRunePrefixTable(text.Text)
+			runeTables[support.Segment.PartIndex] = table
+		}
+		start, err := runeIndexFromPrefixTable(text.Text, table, support.Segment.StartIndex)
 		if err != nil {
 			return nil, false, err
 		}
-		end, err := runeIndexForByteOffset(text.Text, support.Segment.EndIndex)
+		end, err := runeIndexFromPrefixTable(text.Text, table, support.Segment.EndIndex)
 		if err != nil {
 			return nil, false, err
 		}
@@ -222,6 +234,45 @@ func applyGeminiGrounding(content []llm.ContentBlock, raw json.RawMessage) ([]ll
 }
 
 func runeIndexForByteOffset(text string, offset int) (int, error) {
+	return runeIndexFromPrefixTable(text, buildRunePrefixTable(text), offset)
+}
+
+// buildRunePrefixTable returns prefix[i], the rune count of text[:i], for
+// every byte index i. One table per text part makes repeated grounding offset
+// lookups O(1) instead of re-scanning the prefix on every segment.
+func buildRunePrefixTable(text string) []int {
+	prefix := make([]int, len(text)+1)
+	count := 0
+	for i := 0; i < len(text); {
+		prefix[i] = count
+		_, width := utf8.DecodeRuneInString(text[i:])
+		if width < 1 {
+			width = 1
+		}
+		count++
+		for j := 1; j < width && i+j <= len(text); j++ {
+			prefix[i+j] = count - 1
+		}
+		i += width
+	}
+	prefix[len(text)] = count
+	return prefix
+}
+
+func runeIndexFromPrefixTable(text string, prefix []int, offset int) (int, error) {
+	if offset < 0 || offset > len(text) {
+		return 0, fmt.Errorf("Gemini grounding byte offset %d is out of range", offset)
+	}
+	if len(prefix) != len(text)+1 {
+		return runeIndexForByteOffsetSlow(text, offset)
+	}
+	if offset != len(text) && offset > 0 && (text[offset]&0xc0) == 0x80 {
+		return 0, fmt.Errorf("Gemini grounding byte offset %d splits a UTF-8 code point", offset)
+	}
+	return prefix[offset], nil
+}
+
+func runeIndexForByteOffsetSlow(text string, offset int) (int, error) {
 	if offset < 0 || offset > len(text) {
 		return 0, fmt.Errorf("Gemini grounding byte offset %d is out of range", offset)
 	}
