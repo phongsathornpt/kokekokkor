@@ -54,7 +54,7 @@ func TestFlatCleanArch(t *testing.T) {
 
 	mustNotImport := map[string][]string{
 		"internal/router":        {"internal/usecase", "internal/repository", "internal/domain/"},
-		"internal/handler":       {"internal/usecase", "internal/repository", "internal/domain/"},
+		"internal/handler":       {"internal/usecase", "internal/repository"},
 		"internal/usecase":       {"internal/handler", "internal/router", "net/http", "github.com/gofiber/"},
 		"internal/repository":    {"internal/handler", "internal/router", "internal/usecase", "net/http"},
 		"internal/domain/entity": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},

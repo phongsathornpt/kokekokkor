@@ -16,7 +16,7 @@ import (
 
 	"github.com/phongsathornpt/kokekokkor/internal/bootstrap"
 	"github.com/phongsathornpt/kokekokkor/internal/config"
-	sqlitestore "github.com/phongsathornpt/kokekokkor/internal/persistence/sqlite"
+	sqlitestore "github.com/phongsathornpt/kokekokkor/internal/repository"
 )
 
 // Scope A: a populated SQLite database is authoritative across restarts.

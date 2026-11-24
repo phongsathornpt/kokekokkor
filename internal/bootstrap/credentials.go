@@ -5,22 +5,22 @@ import (
 	"errors"
 	"fmt"
 
-	appcredentials "github.com/phongsathornpt/kokekokkor/internal/application/credentials"
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/credential"
-	sqlitestore "github.com/phongsathornpt/kokekokkor/internal/persistence/sqlite"
+	"github.com/phongsathornpt/kokekokkor/internal/repository"
 	"github.com/phongsathornpt/kokekokkor/internal/security/secretbox"
+	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
-func resolveCredentials(ctx context.Context, cfg config.Config, snapshot domaincatalog.Snapshot, store *sqlitestore.Store) (*appcredentials.Service, error) {
+func resolveCredentials(ctx context.Context, cfg config.Config, snapshot domaincatalog.Snapshot, store *repository.Store) (*usecase.CredentialService, error) {
 	environment := environmentCredentials(cfg)
 	encryption, enabled, err := config.LoadCredentialEncryption()
 	if err != nil {
 		return nil, err
 	}
 	if !enabled {
-		return appcredentials.NewService(nil, environment), nil
+		return usecase.NewCredentialService(nil, environment), nil
 	}
 	if store == nil {
 		return nil, fmt.Errorf("credential encryption requires KOKEKOKKOR_DATABASE_DSN")
@@ -29,7 +29,7 @@ func resolveCredentials(ctx context.Context, cfg config.Config, snapshot domainc
 	if err != nil {
 		return nil, err
 	}
-	repository, err := store.Credentials(ctx, keyring)
+	credentialRepo, err := store.Credentials(ctx, keyring)
 	if err != nil {
 		return nil, err
 	}
@@ -37,16 +37,16 @@ func resolveCredentials(ctx context.Context, cfg config.Config, snapshot domainc
 	resolved := make(map[string]string, len(snapshot.Providers))
 	for _, provider := range snapshot.Providers {
 		ref := credential.Ref{ProviderID: provider.ID, Kind: credential.KindAPIKey}
-		value, err := repository.Get(ctx, ref)
+		value, err := credentialRepo.Get(ctx, ref)
 		switch {
 		case err == nil:
 			resolved[provider.ID] = string(value)
-		case errors.Is(err, appcredentials.ErrNotFound):
+		case errors.Is(err, repository.ErrCredentialNotFound):
 			seed := environment[provider.ID]
 			if seed == "" {
 				continue
 			}
-			if err := repository.Put(ctx, ref, []byte(seed)); err != nil {
+			if err := credentialRepo.Put(ctx, ref, []byte(seed)); err != nil {
 				return nil, err
 			}
 			resolved[provider.ID] = seed
@@ -54,7 +54,7 @@ func resolveCredentials(ctx context.Context, cfg config.Config, snapshot domainc
 			return nil, err
 		}
 	}
-	return appcredentials.NewService(repository, resolved), nil
+	return usecase.NewCredentialService(credentialRepo, resolved), nil
 }
 
 func environmentCredentials(cfg config.Config) map[string]string {

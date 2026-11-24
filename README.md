@@ -178,12 +178,15 @@ router -> handler -> usecase -> repository -> domain/entity + domain/dto
 
 `internal/router` owns only the HTTP route tree (`Deps`/`New`, stdlib
 `net/http` mux behind `pkg/middleware` auth/correlation/logging).
-`internal/handler` exposes thin per-surface adapters (health/auth/log +
-OpenAI/Anthropic/Gemini/admin/OAuth). `internal/usecase` declares the
-application boundaries (`Catalog`, `Credentials`, `OAuth`, `Proxy`) on
-`entity`/`dto` types only. `internal/repository` declares persistence
-contracts (`Catalog`, `Credential`, `Token`, `ResponseState`) on `entity`
-types. `internal/domain/dto` owns application DTOs and converters
+`internal/handler` owns the wire edge: protocol codecs/handlers
+(OpenAI/Anthropic/Gemini/SSE), admin/OAuth/server/auth surfaces, transport
+(proxyforward/upstream/realtime/ws), pure cross-protocol translation
+(`translate_*`), the translation runtime (`runtime_*`), routing table, and
+upstream envelope. `internal/usecase` owns application services
+(`CatalogService`, `CredentialService`, `OAuthService`, token resolver,
+OAuth memory store) on `entity`/`dto` types only. `internal/repository`
+owns persistence contracts (`Catalog`, `Credential`, `Token`,
+`ResponseState`) plus the SQLite store on `entity` types. `internal/domain/dto` owns application DTOs and converters
 (`ExchangeRequest`, `TokenSet`, `UpstreamRequest/Response`);
 `internal/domain/entity` is alias-only over the pure domain packages.
 `internal/archtest.TestFlatCleanArch` enforces the layering with a
@@ -216,7 +219,7 @@ intentionally conservative: exact semantics are preserved where a real
 mapping exists, and everything else is rejected rather than approximated
 invisibly.
 
-The default engine is the stdlib mux. `internal/transport/fiberhttp`
+The default engine is the stdlib mux. `internal/handler/fiber.go`
 fronts the already-built handler with the official Fiber adaptor and is
 gated behind `KOKEKOKKOR_HTTP_ENGINE=fiber`. The admin dashboard pins
 `@tailwindcss/browser@4.1.18` and `htmx.org@4.0.2` via CDN with an SRI
