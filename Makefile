@@ -1,7 +1,7 @@
 APP := kokekokkor
 FUZZ_TIME ?= 10s
 
-.PHONY: run dev test race fuzz modcheck vet build
+.PHONY: run dev test race fuzz modcheck vet build api-lint api-docs
 
 run:
 	go run ./cmd/kokekokkor
@@ -32,6 +32,15 @@ modcheck:
 
 vet:
 	go vet ./...
+
+# docs/openapi.yaml is the source of truth for the gateway's own surface plus
+# the facade contracts. Lint runs through npx so there is no new Go or Node
+# dependency in the module graph.
+api-lint:
+	npx --yes @redocly/cli@latest lint docs/openapi.yaml --config docs/redocly.yaml
+
+api-docs:
+	npx --yes @redocly/cli@latest build-docs docs/openapi.yaml -o docs/api.html
 
 build:
 	mkdir -p bin

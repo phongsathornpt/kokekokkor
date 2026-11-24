@@ -9,3 +9,4 @@ coverage.out
 tmp/
 build-errors.log
 dev*.db
+docs/api.html
