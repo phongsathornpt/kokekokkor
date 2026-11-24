@@ -6,12 +6,14 @@ import (
 	"github.com/phongsathornpt/kokekokkor/pkg/middleware"
 )
 
+// Authenticator scopes already-wired protocol handlers behind gateway auth.
 type Authenticator interface {
 	WrapBearer(http.Handler) http.Handler
 	WrapAnthropic(http.Handler) http.Handler
 	WrapGemini(http.Handler) http.Handler
 }
 
+// StdAuthenticator is the gateway-key authenticator used by the flat router.
 type StdAuthenticator struct {
 	Key string
 }

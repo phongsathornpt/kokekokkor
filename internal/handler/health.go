@@ -12,7 +12,7 @@ func writeHealth(w http.ResponseWriter, status int, state string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": state})
 }
 
-func redirectToAdminOAuthStart() http.Handler {
+func RedirectToAdminOAuthStart() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/oauth/"+url.PathEscape(r.PathValue("provider"))+"/start", http.StatusSeeOther)
 	})
