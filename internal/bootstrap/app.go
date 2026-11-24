@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
@@ -20,8 +21,11 @@ type closer interface{ Close() error }
 type App struct {
 	server          *http.Server
 	logger          *slog.Logger
-	catalogStore    closer
 	shutdownTimeout time.Duration
+	// closeMu guards catalogStore: RunListener's deferred Close races a caller
+	// that closes the app itself (tests do this).
+	closeMu      sync.Mutex
+	catalogStore closer
 }
 
 const defaultShutdownTimeout = 15 * time.Second
@@ -165,12 +169,17 @@ func (a *App) RunListener(ctx context.Context, listener net.Listener) (err error
 }
 
 func (a *App) Close() error {
-	if a == nil || a.catalogStore == nil {
+	if a == nil {
 		return nil
 	}
-	err := a.catalogStore.Close()
+	a.closeMu.Lock()
+	store := a.catalogStore
 	a.catalogStore = nil
-	return err
+	a.closeMu.Unlock()
+	if store == nil {
+		return nil
+	}
+	return store.Close()
 }
 
 type slogLogger struct{ logger *slog.Logger }
