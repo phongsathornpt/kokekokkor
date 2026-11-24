@@ -1,14 +1,17 @@
-// Package handler assembles the gateway HTTP route tree from already-wired
-// protocol handlers. It owns no business logic: readiness, auth scoping, and
-// fallback policy live in the transport/usecase layers below it.
-package handler
+// Package router is the flat clean-architecture entrypoint: it owns only the
+// gateway HTTP route tree. Business logic stays in handler/usecase code;
+// persistence contracts stay in repository.
+package router
 
 import (
 	"net/http"
 
+	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	"github.com/phongsathornpt/kokekokkor/pkg/middleware"
 )
 
+// Deps wires already-built protocol/admin/oauth handlers behind route
+// patterns and auth/middleware scopes.
 type Deps struct {
 	GatewayAPIKey string
 	Ready         func() bool
@@ -17,26 +20,33 @@ type Deps struct {
 	Gemini        http.Handler
 	OAuth         http.Handler
 	Admin         http.Handler
-	Auth          Authenticator
-	Logger        Logger
+	Auth          handler.Authenticator
+	Logger        handler.Logger
 }
 
-func NewRouter(deps Deps) http.Handler {
+// New builds the gateway route tree.
+func New(deps Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
-		writeHealth(w, http.StatusOK, "ok")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, _ *http.Request) {
 		if deps.Ready != nil && !deps.Ready() {
-			writeHealth(w, http.StatusServiceUnavailable, "not_ready")
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"status":"not_ready"}`))
 			return
 		}
-		writeHealth(w, http.StatusOK, "ready")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"status":"ready"}`))
 	})
 	if deps.OAuth != nil {
 		mux.Handle("GET /oauth/{provider}/callback", deps.OAuth)
 		if deps.Admin != nil {
-			mux.Handle("GET /oauth/{provider}/start", redirectToAdminOAuthStart())
+			mux.Handle("GET /oauth/{provider}/start", handler.RedirectToAdminOAuthStart())
 		}
 	}
 	if deps.Admin != nil {
@@ -48,7 +58,7 @@ func NewRouter(deps Deps) http.Handler {
 	}
 	auth := deps.Auth
 	if auth == nil {
-		auth = StdAuthenticator{Key: deps.GatewayAPIKey}
+		auth = handler.StdAuthenticator{Key: deps.GatewayAPIKey}
 	}
 	mux.Handle("POST /v1/messages", auth.WrapAnthropic(deps.Anthropic))
 	mux.Handle("POST /v1/messages/count_tokens", auth.WrapAnthropic(deps.Anthropic))
@@ -56,9 +66,9 @@ func NewRouter(deps Deps) http.Handler {
 	mux.Handle("/v1beta", auth.WrapGemini(deps.Gemini))
 	mux.Handle("/v1/", auth.WrapBearer(deps.OpenAI))
 	mux.Handle("/v1", auth.WrapBearer(deps.OpenAI))
-	handler := middleware.RequestID(mux)
+	assembled := middleware.RequestID(mux)
 	if deps.Logger != nil {
-		handler = withAccessLog(deps.Logger, handler)
+		assembled = middleware.Logging(deps.Logger.Slog(), assembled)
 	}
-	return handler
+	return assembled
 }

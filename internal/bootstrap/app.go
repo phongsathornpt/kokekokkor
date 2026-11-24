@@ -10,13 +10,13 @@ import (
 
 	"github.com/phongsathornpt/kokekokkor/internal/application/routing"
 	"github.com/phongsathornpt/kokekokkor/internal/config"
-	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	anthropicProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/anthropic"
 	geminiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/gemini"
 	openaiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/openai"
 	anthropicProvider "github.com/phongsathornpt/kokekokkor/internal/provider/anthropic"
 	geminiProvider "github.com/phongsathornpt/kokekokkor/internal/provider/gemini"
 	"github.com/phongsathornpt/kokekokkor/internal/provider/openaicompat"
+	flatrouter "github.com/phongsathornpt/kokekokkor/internal/router"
 	"github.com/phongsathornpt/kokekokkor/internal/translator"
 	fiberhttp "github.com/phongsathornpt/kokekokkor/internal/transport/fiberhttp"
 	"github.com/phongsathornpt/kokekokkor/internal/transport/httpserver"
@@ -109,7 +109,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	geminiUpstream := geminiProvider.NewWithBearerTokenResolver(logger, oauth.bearerTokens)
 	geminiAPI := geminiProtocol.NewRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol)
 
-	mux := handler.NewRouter(handler.Deps{
+	mux := flatrouter.New(flatrouter.Deps{
 		GatewayAPIKey: cfg.GatewayAPIKey,
 		Ready:         router.Ready,
 		OpenAI:        openAI,

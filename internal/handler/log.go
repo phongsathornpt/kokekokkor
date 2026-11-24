@@ -7,6 +7,7 @@ import (
 	"github.com/phongsathornpt/kokekokkor/pkg/middleware"
 )
 
+// Logger exposes structured logging to the flat handler layer.
 type Logger interface {
 	Slog() *slog.Logger
 }
