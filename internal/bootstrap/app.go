@@ -119,9 +119,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		Auth:          nil,
 		Logger:        slogLogger{logger: logger},
 	})
-	_ = handler.NewEngine(mux)
-	server := handler.NewWithAdmin(cfg.HTTP.Addr, cfg.GatewayAPIKey, router.Ready, openAI, anthropicAPI, geminiAPI, oauth.handler, admin, logger)
-	_ = mux
+	server := handler.NewServer(cfg.HTTP.Addr, mux)
 	shutdownTimeout := cfg.HTTP.ShutdownTimeout
 	if shutdownTimeout <= 0 {
 		shutdownTimeout = defaultShutdownTimeout

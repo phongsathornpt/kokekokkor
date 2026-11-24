@@ -1,8 +1,7 @@
 package handler
 
-// admin.handler.go — Admin/OAuth/server/auth edge surfaces + fiber adapter.
+// admin.handler.go — Admin/OAuth/server/auth edge surfaces.
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -22,8 +21,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
 	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
@@ -495,6 +492,14 @@ type adminSession struct {
 	ExpiresAt time.Time
 }
 
+// loginFailure tracks failed admin password attempts for one client address.
+// The counter resets once resetAt passes, so a bounded burst of typo-ridden
+// logins never locks an operator out for longer than the window.
+type loginFailure struct {
+	count   int
+	resetAt time.Time
+}
+
 type SessionAuth struct {
 	password   string
 	ttl        time.Duration
@@ -505,9 +510,26 @@ type SessionAuth struct {
 	sessions   map[string]adminSession
 	// loginsSinceSweep amortizes the O(n) expiry scan across logins.
 	loginsSinceSweep int
+	// failures throttles password guessing per client address; the map is
+	// bounded so a spoofed-address flood cannot grow it without limit.
+	failures          map[string]loginFailure
+	failuresSinceScan int
 }
 
-const adminSessionSweepInterval = 16
+const (
+	adminSessionSweepInterval = 16
+	// adminLoginFailureLimit is the number of failed passwords tolerated per
+	// client address inside adminLoginFailureWindow before responses become
+	// 429 with a Retry-After, so brute-force guessing cannot proceed at full
+	// request rate.
+	adminLoginFailureLimit  = 5
+	adminLoginFailureWindow = 15 * time.Minute
+	// maxAdminLoginFailures bounds throttle bookkeeping memory; one entry is a
+	// single address string plus two small values.
+	maxAdminLoginFailures = 4096
+	// adminFailureScanInterval amortizes the O(n) throttle pruning pass.
+	adminFailureScanInterval = 32
+)
 
 func NewSessionAuth(password string, ttl time.Duration, next http.Handler) *SessionAuth {
 	return &SessionAuth{
@@ -516,6 +538,7 @@ func NewSessionAuth(password string, ttl time.Duration, next http.Handler) *Sess
 		next:     next,
 		now:      time.Now,
 		sessions: make(map[string]adminSession),
+		failures: make(map[string]loginFailure),
 	}
 }
 
@@ -589,11 +612,22 @@ func (a *SessionAuth) login(w http.ResponseWriter, r *http.Request) {
 	if !parseAdminForm(w, r) {
 		return
 	}
+	now := a.now().UTC()
+	address := clientAddress(r)
+	if retryAfter, throttled := a.throttle(address, now); throttled {
+		a.renderThrottled(w, retryAfter)
+		return
+	}
 	password := r.Form.Get("password")
 	if !secretEqual(password, a.password) {
+		if retryAfter, blocked := a.recordFailure(address, now); blocked {
+			a.renderThrottled(w, retryAfter)
+			return
+		}
 		a.renderLogin(w, http.StatusUnauthorized, "invalid password")
 		return
 	}
+	a.clearFailures(address)
 	token, err := randomToken(32)
 	if err != nil {
 		http.Error(w, "session unavailable", http.StatusInternalServerError)
@@ -604,7 +638,6 @@ func (a *SessionAuth) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "session unavailable", http.StatusInternalServerError)
 		return
 	}
-	now := a.now().UTC()
 	expires := now.Add(a.ttl)
 	a.mu.Lock()
 	a.loginsSinceSweep++
@@ -644,6 +677,91 @@ func (a *SessionAuth) session(r *http.Request) (string, adminSession, bool) {
 		return "", adminSession{}, false
 	}
 	return cookie.Value, session, true
+}
+
+// throttle reports whether address is currently barred from attempting a
+// password and, if so, how long the caller should wait before retrying.
+func (a *SessionAuth) throttle(address string, now time.Time) (time.Duration, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	failure, ok := a.failures[address]
+	if !ok || failure.count < adminLoginFailureLimit {
+		return 0, false
+	}
+	if !failure.resetAt.After(now) {
+		delete(a.failures, address)
+		return 0, false
+	}
+	return failure.resetAt.Sub(now), true
+}
+
+// recordFailure counts one wrong password and reports whether the caller has
+// now exhausted the allowance inside the current window.
+func (a *SessionAuth) recordFailure(address string, now time.Time) (time.Duration, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.failuresSinceScan++
+	if a.failuresSinceScan >= adminFailureScanInterval || len(a.failures) >= maxAdminLoginFailures {
+		a.pruneFailuresLocked(now)
+		a.failuresSinceScan = 0
+	}
+	failure, ok := a.failures[address]
+	if !ok || !failure.resetAt.After(now) {
+		failure = loginFailure{resetAt: now.Add(adminLoginFailureWindow)}
+	}
+	failure.count++
+	if len(a.failures) < maxAdminLoginFailures || ok {
+		a.failures[address] = failure
+	}
+	if failure.count < adminLoginFailureLimit {
+		return 0, false
+	}
+	return failure.resetAt.Sub(now), true
+}
+
+// clearFailures drops the counter for a successful login so a legitimate
+// operator is never penalised for earlier typos.
+func (a *SessionAuth) clearFailures(address string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.failures, address)
+}
+
+func (a *SessionAuth) pruneFailuresLocked(now time.Time) {
+	for address, failure := range a.failures {
+		if !failure.resetAt.After(now) {
+			delete(a.failures, address)
+		}
+	}
+	// Still at the cap after dropping expired entries: evict arbitrary
+	// survivors rather than grow without bound. Expired-then-oldest ordering is
+	// not worth an O(n log n) sort on the login path.
+	for address := range a.failures {
+		if len(a.failures) < maxAdminLoginFailures {
+			break
+		}
+		delete(a.failures, address)
+	}
+}
+
+func (a *SessionAuth) renderThrottled(w http.ResponseWriter, retryAfter time.Duration) {
+	seconds := int(retryAfter.Seconds())
+	if seconds < 1 {
+		seconds = 1
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(seconds))
+	a.renderLogin(w, http.StatusTooManyRequests, "too many failed sign-in attempts; try again later")
+}
+
+// clientAddress keys the login throttle. RemoteAddr is used as-is (host part
+// only): trusting X-Forwarded-For would let a client choose its own bucket and
+// bypass the throttle entirely.
+func clientAddress(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 func (a *SessionAuth) pruneLocked(now time.Time) {
@@ -763,25 +881,6 @@ func (a StdAuthenticator) WrapAnthropic(next http.Handler) http.Handler {
 func (a StdAuthenticator) WrapGemini(next http.Handler) http.Handler {
 	return middleware.GeminiKeyAuth(a.Key, next)
 }
-
-// Package fiberhttp is the gated Fiber v3 edge adapter. The stdlib mux in
-// internal/handler remains the default engine; Fiber only fronts it via the
-// official adaptor until the Hijacker/Flusher path (pure-Go websocket + SSE
-// streams) is proven behind KOKEKOKKOR_HTTP_ENGINE=fiber.
-type Engine struct {
-	app     *fiber.App
-	handler http.Handler
-}
-
-func NewEngine(handler http.Handler) *Engine {
-	app := fiber.New()
-	app.Use(adaptor.HTTPHandler(handler))
-	return &Engine{app: app, handler: handler}
-}
-
-func (e *Engine) App() *fiber.App { return e.app }
-
-func (e *Engine) Handler() http.Handler { return e.handler }
 
 // Logger exposes structured logging to the flat handler layer.
 type Logger interface {
@@ -1082,46 +1181,17 @@ func cloneMap(values map[string]string) map[string]string {
 
 const maxRequestHeaderBytes = 64 << 10
 
+// Server is the gateway HTTP listener. The route tree is built by
+// internal/router (router.New) and passed in already wrapped with auth,
+// request-correlation, and access-logging middleware; this type only owns
+// listener-level timeouts and header bounds.
 type Server struct {
 	HTTP *http.Server
 }
 
-func NewWithAdmin(addr, gatewayAPIKey string, ready func() bool, openAI, anthropic, gemini, oauth, admin http.Handler, logger *slog.Logger) *Server {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
-		writeServerHealth(w, http.StatusOK, "ok")
-	})
-	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, _ *http.Request) {
-		if !ready() {
-			writeServerHealth(w, http.StatusServiceUnavailable, "not_ready")
-			return
-		}
-		writeServerHealth(w, http.StatusOK, "ready")
-	})
-
-	if oauth != nil {
-		mux.Handle("GET /oauth/{provider}/callback", oauth)
-		if admin != nil {
-			mux.HandleFunc("GET /oauth/{provider}/start", func(w http.ResponseWriter, r *http.Request) {
-				http.Redirect(w, r, "/admin/oauth/"+url.PathEscape(r.PathValue("provider"))+"/start", http.StatusSeeOther)
-			})
-		}
-	}
-	if admin != nil {
-		mux.Handle("/admin", admin)
-		mux.Handle("/admin/", admin)
-		mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, "/admin", http.StatusSeeOther)
-		})
-	}
-	mux.Handle("POST /v1/messages", anthropicAPIKeyAuth(gatewayAPIKey, anthropic))
-	mux.Handle("POST /v1/messages/count_tokens", anthropicAPIKeyAuth(gatewayAPIKey, anthropic))
-	mux.Handle("/v1beta/", geminiAPIKeyAuth(gatewayAPIKey, gemini))
-	mux.Handle("/v1beta", geminiAPIKeyAuth(gatewayAPIKey, gemini))
-	mux.Handle("/v1/", bearerAuth(gatewayAPIKey, openAI))
-	mux.Handle("/v1", bearerAuth(gatewayAPIKey, openAI))
-
-	handler := requestID(logging(logger, mux))
+// NewServer wraps an already-built gateway handler in an http.Server. Route
+// construction stays in internal/router so the route tree exists once.
+func NewServer(addr string, handler http.Handler) *Server {
 	return &Server{HTTP: &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -1129,96 +1199,4 @@ func NewWithAdmin(addr, gatewayAPIKey string, ready func() bool, openAI, anthrop
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    maxRequestHeaderBytes,
 	}}
-}
-
-type accessLogResponseWriter struct {
-	http.ResponseWriter
-	status int
-	bytes  int64
-}
-
-func (w *accessLogResponseWriter) WriteHeader(status int) {
-	if w.status != 0 {
-		return
-	}
-	w.status = status
-	w.ResponseWriter.WriteHeader(status)
-}
-
-func (w *accessLogResponseWriter) Write(data []byte) (int, error) {
-	if w.status == 0 {
-		w.WriteHeader(http.StatusOK)
-	}
-	n, err := w.ResponseWriter.Write(data)
-	w.bytes += int64(n)
-	return n, err
-}
-
-func (w *accessLogResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-func (w *accessLogResponseWriter) Flush() {
-	if w.status == 0 {
-		w.WriteHeader(http.StatusOK)
-	}
-	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
-		flusher.Flush()
-	}
-}
-
-func (w *accessLogResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
-	hijacker, ok := w.ResponseWriter.(http.Hijacker)
-	if !ok {
-		return nil, nil, fmt.Errorf("response writer does not support hijacking")
-	}
-	return hijacker.Hijack()
-}
-
-func (w *accessLogResponseWriter) Push(target string, opts *http.PushOptions) error {
-	pusher, ok := w.ResponseWriter.(http.Pusher)
-	if !ok {
-		return http.ErrNotSupported
-	}
-	return pusher.Push(target, opts)
-}
-
-func logging(logger *slog.Logger, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		started := time.Now()
-		tracked := &accessLogResponseWriter{ResponseWriter: w}
-		next.ServeHTTP(tracked, r)
-		status := tracked.status
-		if status == 0 {
-			status = http.StatusOK
-		}
-		logger.Info("http request",
-			"request_id", r.Header.Get("X-Request-ID"),
-			"method", r.Method,
-			"path", r.URL.Path,
-			"status", status,
-			"bytes", tracked.bytes,
-			"duration", time.Since(started),
-		)
-	})
-}
-
-func writeServerHealth(w http.ResponseWriter, status int, state string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": state})
-}
-
-func bearerAuth(expected string, next http.Handler) http.Handler {
-	return middleware.BearerAuth(expected, next)
-}
-
-func anthropicAPIKeyAuth(expected string, next http.Handler) http.Handler {
-	return middleware.AnthropicKeyAuth(expected, next)
-}
-
-func geminiAPIKeyAuth(expected string, next http.Handler) http.Handler {
-	return middleware.GeminiKeyAuth(expected, next)
-}
-
-func requestID(next http.Handler) http.Handler {
-	return middleware.RequestID(next)
 }
