@@ -28,7 +28,7 @@
 // Single-package rule: handler stays one Go package (9 files + tests). Do not
 // introduce handler subpackages; runtime needs codecs and handlers need
 // runtime/translate, so a split would cycle. Grouping is one dotted file per
-// surface, enforced by archtest.TestHandlerFileGroups:
+// surface, enforced by archtest.TestFlatCleanArch:
 //
 //  1. openai.handler.go — OpenAI surface: entrypoint dispatch, chat/completions,
 //     responses, stored state, realtime, codecs, compat proxy.
@@ -40,7 +40,7 @@
 //  5. translate.handler.go — Pure canonical IR mapping (internal/domain/llm only, net/http-free).
 //  6. runtime.handler.go — Translation runtime orchestration, fallback, background/conversation/state.
 //  7. routing.handler.go — Route table, upstream envelope, shared forward helpers.
-//  8. admin.handler.go — Admin/OAuth/server/auth edge surfaces + fiber adapter.
+//  8. admin.handler.go — Admin/OAuth/server/auth edge surfaces.
 //  9. wire.handler.go — Shared wire/transport (SSE, wire utils, WS).
 //
 // translate.handler.go must stay net/http-free; runtime/endpoint files own
