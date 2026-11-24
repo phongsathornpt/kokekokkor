@@ -1,17 +1,13 @@
 package handler
 
+// health.handler.go groups the health/redirect edge endpoints:
+// GET /health/live, GET /health/ready (router/server) + GET /oauth/{provider}/start redirect.
 import (
-	"encoding/json"
 	"net/http"
 	"net/url"
 )
 
-func writeHealth(w http.ResponseWriter, status int, state string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": state})
-}
-
+// ---- from health.go ----
 func RedirectToAdminOAuthStart() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/oauth/"+url.PathEscape(r.PathValue("provider"))+"/start", http.StatusSeeOther)
