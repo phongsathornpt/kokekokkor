@@ -8,20 +8,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/phongsathornpt/kokekokkor/internal/application/routing"
 	"github.com/phongsathornpt/kokekokkor/internal/config"
-	anthropicProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/anthropic"
-	geminiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/gemini"
-	openaiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/openai"
-	anthropicProvider "github.com/phongsathornpt/kokekokkor/internal/provider/anthropic"
-	geminiProvider "github.com/phongsathornpt/kokekokkor/internal/provider/gemini"
-	"github.com/phongsathornpt/kokekokkor/internal/provider/openaicompat"
+	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	flatrouter "github.com/phongsathornpt/kokekokkor/internal/router"
-	"github.com/phongsathornpt/kokekokkor/internal/translator"
-	fiberhttp "github.com/phongsathornpt/kokekokkor/internal/transport/fiberhttp"
-	"github.com/phongsathornpt/kokekokkor/internal/transport/httpserver"
-	realtimeTransport "github.com/phongsathornpt/kokekokkor/internal/transport/realtime"
-	"github.com/phongsathornpt/kokekokkor/internal/transport/upstreamhttp"
 )
 
 type closer interface{ Close() error }
@@ -57,7 +46,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	targets, defaults, modelRoutes := routingInputs(snapshot, credentials.Snapshot())
-	router, err := routing.NewProtocolTable(targets, defaults, modelRoutes)
+	router, err := handler.NewProtocolTable(targets, defaults, modelRoutes)
 	if err != nil {
 		if catalogStore != nil {
 			_ = catalogStore.Close()
@@ -93,21 +82,21 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	anthropicTarget := protocolDefaultTarget(targets, defaults, "anthropic")
 	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
 
-	bufferedUpstream := upstreamhttp.NewWithBearerTokenResolver(cfg.Anthropic.Version, oauth.bearerTokens)
-	crossProtocol := translator.New(logger, bufferedUpstream)
+	bufferedUpstream := handler.NewClientWithBearerTokenResolver(cfg.Anthropic.Version, oauth.bearerTokens)
+	crossProtocol := handler.New(logger, bufferedUpstream)
 	if catalogStore != nil {
-		crossProtocol = translator.NewWithResponseStateStore(logger, bufferedUpstream, catalogStore)
+		crossProtocol = handler.NewWithResponseStateStore(logger, bufferedUpstream, catalogStore)
 	}
 
-	openAIUpstream := openaicompat.NewWithBearerTokenResolver(logger, oauth.bearerTokens)
-	realtimeBridge := realtimeTransport.NewGeminiBridge(oauth.bearerTokens)
-	openAI := openaiProtocol.NewHandlerWithRealtime(router, openAIUpstream, realtimeBridge, crossProtocol)
+	openAIUpstream := handler.NewOpenAICompatProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
+	realtimeBridge := handler.NewGeminiBridge(oauth.bearerTokens)
+	openAI := handler.NewOpenAIHandlerWithRealtime(router, openAIUpstream, realtimeBridge, crossProtocol)
 
-	anthropicUpstream := anthropicProvider.NewWithBearerTokenResolver(logger, cfg.Anthropic.Version, oauth.bearerTokens)
-	anthropicAPI := anthropicProtocol.NewRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol)
+	anthropicUpstream := handler.NewAnthropicProxyWithBearerTokenResolver(logger, cfg.Anthropic.Version, oauth.bearerTokens)
+	anthropicAPI := handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol)
 
-	geminiUpstream := geminiProvider.NewWithBearerTokenResolver(logger, oauth.bearerTokens)
-	geminiAPI := geminiProtocol.NewRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol)
+	geminiUpstream := handler.NewGeminiProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
+	geminiAPI := handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol)
 
 	mux := flatrouter.New(flatrouter.Deps{
 		GatewayAPIKey: cfg.GatewayAPIKey,
@@ -120,8 +109,8 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		Auth:          nil,
 		Logger:        slogLogger{logger: logger},
 	})
-	_ = fiberhttp.New(mux)
-	server := httpserver.NewWithAdmin(cfg.HTTP.Addr, cfg.GatewayAPIKey, router.Ready, openAI, anthropicAPI, geminiAPI, oauth.handler, admin, logger)
+	_ = handler.NewEngine(mux)
+	server := handler.NewWithAdmin(cfg.HTTP.Addr, cfg.GatewayAPIKey, router.Ready, openAI, anthropicAPI, geminiAPI, oauth.handler, admin, logger)
 	_ = mux
 	shutdownTimeout := cfg.HTTP.ShutdownTimeout
 	if shutdownTimeout <= 0 {

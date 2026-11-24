@@ -4,7 +4,7 @@
 //	router (route tree) -> handler (protocol/admin/oauth) ->
 //	usecase (application services) -> repository (persistence contracts).
 //
-// Concrete services live in internal/application and internal/persistence;
+// Concrete usecase services live in internal/usecase; persistence in internal/repository;
 // this package only exposes already-built http.Handlers behind auth and
 // middleware scopes.
 package handler

@@ -6,24 +6,23 @@ import (
 	"log/slog"
 	"net/http"
 
-	appoauth "github.com/phongsathornpt/kokekokkor/internal/application/oauth"
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
-	sqlitestore "github.com/phongsathornpt/kokekokkor/internal/persistence/sqlite"
-	provideroauth "github.com/phongsathornpt/kokekokkor/internal/provider/oauth"
+	"github.com/phongsathornpt/kokekokkor/internal/handler"
+	"github.com/phongsathornpt/kokekokkor/internal/repository"
 	"github.com/phongsathornpt/kokekokkor/internal/security/secretbox"
-	"github.com/phongsathornpt/kokekokkor/internal/transport/oauthhttp"
+	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
 type oauthRuntime struct {
 	handler      http.Handler
-	bearerTokens *appoauth.RuntimeTokenResolver
-	tokens       *appoauth.CredentialTokenRepository
+	bearerTokens *usecase.RuntimeTokenResolver
+	tokens       *usecase.CredentialTokenRepository
 	providerIDs  []string
 }
 
-func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domaincatalog.Snapshot, store *sqlitestore.Store, logger *slog.Logger) (oauthRuntime, error) {
+func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domaincatalog.Snapshot, store *repository.Store, logger *slog.Logger) (oauthRuntime, error) {
 	oauthConfig, enabled, err := config.LoadOAuth()
 	if err != nil || !enabled {
 		return oauthRuntime{}, err
@@ -47,8 +46,8 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 	if err != nil {
 		return oauthRuntime{}, err
 	}
-	tokens := appoauth.NewCredentialTokenRepository(credentials)
-	exchanger := provideroauth.NewExchanger(nil)
+	tokens := usecase.NewCredentialTokenRepository(credentials)
+	exchanger := handler.NewExchanger(nil)
 
 	configured := make(map[string]struct{}, len(snapshot.Providers))
 	for _, item := range snapshot.Providers {
@@ -69,7 +68,7 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 	}
 
 	if oauthConfig.GeminiClientID != "" {
-		profile, err := provideroauth.GeminiProfile(provideroauth.ProfileOptions{
+		profile, err := handler.GeminiProfile(handler.ProfileOptions{
 			ProviderID: cfg.Gemini.ID,
 			ClientID:   oauthConfig.GeminiClientID,
 		})
@@ -81,7 +80,7 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 		}
 	}
 	for _, configuredProfile := range oauthConfig.Profiles {
-		options := provideroauth.ProfileOptions{
+		options := handler.ProfileOptions{
 			ProviderID:          configuredProfile.ProviderID,
 			ClientID:            configuredProfile.ClientID,
 			Scopes:              configuredProfile.Scopes,
@@ -91,9 +90,9 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 		}
 		var profile domainoauth.Provider
 		if configuredProfile.Kind == "gemini" {
-			profile, err = provideroauth.GeminiProfile(options)
+			profile, err = handler.GeminiProfile(options)
 		} else {
-			profile, err = provideroauth.GenericProfile(options)
+			profile, err = handler.GenericProfile(options)
 		}
 		if err != nil {
 			return oauthRuntime{}, err
@@ -103,15 +102,27 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 		}
 	}
 
-	service := appoauth.NewService(appoauth.NewMemoryStateRepository(), exchanger, tokens)
-	handler, err := oauthhttp.NewWithLogger(service, profiles, oauthConfig.PublicBaseURL, logger)
+	service := usecase.NewOAuthService(usecase.NewMemoryStateRepository(), oauthExchangerAdapter{inner: exchanger}, tokens)
+	oauthHandler, err := handler.NewWithLogger(service, profiles, oauthConfig.PublicBaseURL, logger)
 	if err != nil {
 		return oauthRuntime{}, err
 	}
 	return oauthRuntime{
-		handler:      handler,
-		bearerTokens: appoauth.NewRuntimeTokenResolver(tokens, exchanger, profiles),
+		handler:      oauthHandler,
+		bearerTokens: usecase.NewRuntimeTokenResolver(tokens, exchanger, profiles),
 		tokens:       tokens,
 		providerIDs:  providerIDs,
 	}, nil
+}
+
+// oauthExchangerAdapter bridges the handler wire exchanger to the usecase
+// Exchanger contract (identical shapes, separate layer types).
+type oauthExchangerAdapter struct{ inner *handler.Exchanger }
+
+func (a oauthExchangerAdapter) Exchange(ctx context.Context, provider domainoauth.Provider, request usecase.ExchangeRequest) (domainoauth.TokenSet, error) {
+	return a.inner.Exchange(ctx, provider, handler.ExchangeRequest{Code: request.Code, CodeVerifier: request.CodeVerifier, RedirectURI: request.RedirectURI})
+}
+
+func (a oauthExchangerAdapter) Refresh(ctx context.Context, provider domainoauth.Provider, current domainoauth.TokenSet) (domainoauth.TokenSet, error) {
+	return a.inner.Refresh(ctx, provider, current)
 }

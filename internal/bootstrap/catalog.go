@@ -6,23 +6,23 @@ import (
 	"log/slog"
 	"sort"
 
-	"github.com/phongsathornpt/kokekokkor/internal/application/routing"
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
-	sqlitestore "github.com/phongsathornpt/kokekokkor/internal/persistence/sqlite"
+	"github.com/phongsathornpt/kokekokkor/internal/handler"
+	"github.com/phongsathornpt/kokekokkor/internal/repository"
 )
 
 // resolveCatalog implements scope A precedence: the environment snapshot seeds
 // an empty database exactly once; a non-empty database is authoritative and
 // the environment catalog is ignored. Divergences are logged explicitly so
 // operators never observe a silent merge.
-func resolveCatalog(ctx context.Context, cfg config.Config, logger *slog.Logger) (domaincatalog.Snapshot, *sqlitestore.Store, error) {
+func resolveCatalog(ctx context.Context, cfg config.Config, logger *slog.Logger) (domaincatalog.Snapshot, *repository.Store, error) {
 	configured := catalogFromConfig(cfg)
 	if cfg.DatabaseDSN == "" {
 		return configured, nil, nil
 	}
-	store, err := sqlitestore.Open(ctx, cfg.DatabaseDSN)
+	store, err := repository.Open(ctx, cfg.DatabaseDSN)
 	if err != nil {
 		return domaincatalog.Snapshot{}, nil, err
 	}
@@ -192,7 +192,7 @@ func catalogIsEmpty(snapshot domaincatalog.Snapshot) bool {
 	return len(snapshot.Providers) == 0 && len(snapshot.Defaults) == 0 && len(snapshot.Routes) == 0
 }
 
-func routingInputs(snapshot domaincatalog.Snapshot, credentials map[string]string) ([]provider.Target, map[provider.Protocol]string, map[string][]routing.RouteTarget) {
+func routingInputs(snapshot domaincatalog.Snapshot, credentials map[string]string) ([]provider.Target, map[provider.Protocol]string, map[string][]handler.RouteTarget) {
 	targets := make([]provider.Target, 0, len(snapshot.Providers))
 	for _, item := range snapshot.Providers {
 		if !item.Enabled {
@@ -206,11 +206,11 @@ func routingInputs(snapshot domaincatalog.Snapshot, credentials map[string]strin
 	for protocolName, providerID := range snapshot.Defaults {
 		defaults[protocolName] = providerID
 	}
-	routes := make(map[string][]routing.RouteTarget, len(snapshot.Routes))
+	routes := make(map[string][]handler.RouteTarget, len(snapshot.Routes))
 	for model, persistedTargets := range snapshot.Routes {
-		routeTargets := make([]routing.RouteTarget, 0, len(persistedTargets))
+		routeTargets := make([]handler.RouteTarget, 0, len(persistedTargets))
 		for _, target := range persistedTargets {
-			routeTargets = append(routeTargets, routing.RouteTarget{ProviderID: target.ProviderID, Model: target.Model})
+			routeTargets = append(routeTargets, handler.RouteTarget{ProviderID: target.ProviderID, Model: target.Model})
 		}
 		routes[model] = routeTargets
 	}
