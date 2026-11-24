@@ -14,7 +14,7 @@ Welcome to the **kokekokkor** codebase. This document serves as the authoritativ
 2. **Canonical Intermediate Representation (IR)**: Cross-protocol traffic enters an explicit canonical domain model (`internal/domain/llm`). Translations must convert wire protocols to canonical IR and back.
 3. **Deliberate Strict Boundaries**: **Never silently drop or approximate unsupported cross-protocol features.** If a feature or parameter cannot be mapped losslessly to the target provider, return an explicit `CompatibilityError` wrapping `ErrUnsupported` (both in `internal/handler`).
 4. **Pre-Commit Fallback & Non-Duplication**: Model route plans contain ordered fallback targets. Pre-commit failures (network errors, retryable 5xx, or compatibility errors detected before request execution) may fall through to the next candidate. Once response bytes or headers are committed downstream, or once a non-idempotent upstream call succeeds, fallback is strictly forbidden.
-5. **Zero CGO & Minimal Dependencies**: Persistence stays on pure-Go `modernc.org/sqlite` with CGO disabled. `github.com/gofiber/fiber/v3` (v3.7.0) is allowed **only** as a gated edge adapter in `internal/handler/fiber.go` fronting the stdlib mux via the official adaptor. Do not introduce other web frameworks, WebSocket libraries, or ORMs.
+5. **Zero CGO & Minimal Dependencies**: Persistence stays on pure-Go `modernc.org/sqlite` with CGO disabled. The HTTP edge is the `net/http` standard library only — do not introduce web frameworks, WebSocket libraries, or ORMs.
 
 ---
 
@@ -67,18 +67,18 @@ When implementing features or refactoring, strictly maintain the following invar
 
 ### 3.2. Translation & Compatibility
 - Respect the canonical types in `internal/domain/llm`.
-- Reject unsupported features early in `internal/handler/translate_compatibility.go`. Do not fabricate or mock missing fields (e.g. provider-specific continuation tokens, remote image downloads, opaque thinking signatures).
+- Reject unsupported features early in `internal/handler/translate.handler.go` (the pure canonical-IR mapping slice, plus the compatibility gate each protocol handler runs before dispatch). Do not fabricate or mock missing fields (e.g. provider-specific continuation tokens, remote image downloads, opaque thinking signatures).
 - Bounded memory buffers: Stream buffering (e.g., refusal buffering via `stream_options.buffer_refusals`) must be bounded (maximum 8 MiB / 8,192 canonical events). Never allow unbounded buffers.
 
 ### 3.3. Security & Persistence
 - Credentials stored in SQLite must be sealed using `secretbox.Keyring.Seal`.
 - Additional Authenticated Data (AAD) must bind ciphertext to `(ProviderID, CredentialKind, KeyVersion)`.
-- The admin interface in `internal/handler/admin_handler.go` must preserve CSRF protection, secure cookie sessions, and HTTP security headers (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`). Never display raw secret keys in the UI.
+- The admin interface in `internal/handler/admin.handler.go` must preserve CSRF protection, secure cookie sessions, and HTTP security headers (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`). Never display raw secret keys in the UI.
 
 ### 3.4. Concurrency & Pure Go Constraints
-- All WebSocket code uses `internal/handler/ws_conn.go` + `ws_handshake.go` (RFC 6455, pure Go). Do not import external WebSocket libraries.
+- All WebSocket code (RFC 6455 handshake, framing, control frames) lives in `internal/handler/wire.handler.go` and is pure Go. Do not import external WebSocket libraries.
 - All SQLite access runs through `modernc.org/sqlite`. Keep CGO disabled.
-- Fiber v3 is edge-only: `internal/handler/fiber.go` adapts the already-built stdlib handler; no business logic, routing, or state in the adapter.
+- The HTTP edge is `net/http` only: `internal/router` mounts the flat route tree and `internal/handler.NewServer` sets listener timeouts. No third-party HTTP framework sits in front of it.
 - Concurrency must pass `go test -race ./...` without data races.
 
 ### 3.5. Flat Clean-Architecture Boundaries
@@ -120,13 +120,13 @@ Agents must run verification commands after every modification:
 - `go test ./internal/handler -run='^$' -fuzz='^FuzzDecodeGenerateContentRequest$' -fuzztime=10s`
 
 ### Stack Pins
-- `go 1.27`, `github.com/gofiber/fiber/v3 v3.7.0` (gated adapter only), admin CDN: `@tailwindcss/browser@4.1.18` + `htmx.org@4.0.2` (pinned with SRI hash in `internal/handler/admin_handler.go`).
+- `go 1.27`, `modernc.org/sqlite v1.58.0` (CGO-disabled), admin CDN: `@tailwindcss/browser@4.1.18` + `htmx.org@4.0.2` (pinned with SRI hash in `internal/handler/admin.handler.go`).
 
 ---
 
 ## 5. Coding Standards & Conventions
 
-- **Standard Library First**: Utilize standard library packages (`net/http`, `crypto/aes`, `crypto/cipher`, `log/slog`, `sync/atomic`). `net/http` and `github.com/gofiber/` stay out of `internal/usecase` / `internal/repository`.
+- **Standard Library First**: Utilize standard library packages (`net/http`, `crypto/aes`, `crypto/cipher`, `log/slog`, `sync/atomic`). `net/http` stays out of `internal/usecase` / `internal/repository`; the HTTP edge is `net/http` with no framework layer.
 - **DTO Ownership**: Application contracts in `internal/domain/dto` (with converters like `ToDomainProvider`); provider wire payloads in `handler` wire codecs; `internal/domain/entity` is alias-only. Never add transport tags outside `domain/dto` and wire codecs.
 - **Structured Logging**: Use `log/slog` for structured logging. Never use `fmt.Println` or standard `log` for runtime application logs.
 - **Error Wrapping**: Always wrap errors with `%w` where contextual information aids debugging (`fmt.Errorf("do something: %w", err)`). Use sentinel errors (`ErrUnsupported`, `ErrNoRoute`) with `errors.Is`.
