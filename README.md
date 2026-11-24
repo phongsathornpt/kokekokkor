@@ -178,11 +178,12 @@ router -> handler -> usecase -> repository -> domain/entity + domain/dto
 
 `internal/router` owns only the HTTP route tree (`Deps`/`New`, stdlib
 `net/http` mux behind `pkg/middleware` auth/correlation/logging).
-`internal/handler` owns the wire edge: protocol codecs/handlers
-(OpenAI/Anthropic/Gemini/SSE), admin/OAuth/server/auth surfaces, transport
-(proxyforward/upstream/realtime/ws), pure cross-protocol translation
-(`translate_*`), the translation runtime (`runtime_*`), routing table, and
-upstream envelope. `internal/usecase` owns application services
+`internal/handler` owns the wire edge as a single package in 12 endpoint/codec groups (see `handler/doc.go`):
+OpenAI/Anthropic/Gemini/Health dotted single handlers (`*.handler.go` grouped by endpoint name),
+realtime, wire codecs, pure translation
+(`translate_*`, net/http-free), runtime orchestration (`runtime_*`), routing/upstream/
+forward helpers, native proxies, admin/OAuth/server/auth surfaces, and shared
+wire/transport (SSE/wireutil/WS/realtime bridge). `internal/usecase` owns application services
 (`CatalogService`, `CredentialService`, `OAuthService`, token resolver,
 OAuth memory store) on `entity`/`dto` types only. `internal/repository`
 owns persistence contracts (`Catalog`, `Credential`, `Token`,
@@ -190,7 +191,7 @@ owns persistence contracts (`Catalog`, `Credential`, `Token`,
 (`ExchangeRequest`, `TokenSet`, `UpstreamRequest/Response`);
 `internal/domain/entity` is alias-only over the pure domain packages.
 `internal/archtest.TestFlatCleanArch` enforces the layering with a
-parser-based import/tag guard.
+parser-based import/tag guard plus `TestHandlerFileGroups` filename-prefix guard.
 
 ```text
 client

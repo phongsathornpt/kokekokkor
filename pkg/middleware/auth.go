@@ -86,7 +86,3 @@ func GeminiKeyAuth(expected string, next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
-
-func APIKeyEqual(got, expected string) bool {
-	return utils.APIKeyEqual(got, expected)
-}

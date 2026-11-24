@@ -199,34 +199,6 @@ func TopLevelMetadata(data []byte, known ...string) (map[string]json.RawMessage,
 	return stripKnown(object, known...), nil
 }
 
-// NestedExtras returns the keys of data[field] that are not listed as
-// known, or nil when the field is absent or not a JSON object.
-func NestedExtras(data []byte, field string, known ...string) json.RawMessage {
-	object, err := unmarshalObject(data)
-	if err != nil {
-		return nil
-	}
-	raw, ok := object[field]
-	if !ok {
-		return nil
-	}
-	nested, err := unmarshalObject(raw)
-	if err != nil {
-		return raw
-	}
-	if len(nested) == 0 {
-		return nil
-	}
-	for _, key := range known {
-		delete(nested, key)
-	}
-	if len(nested) == 0 {
-		return nil
-	}
-	encoded, _ := json.Marshal(nested)
-	return encoded
-}
-
 // MetadataFromObject splits one already-decoded top-level object into the
 // unknown top-level keys plus the unknown nested keys of fields. Callers
 // that need both top-level and nested extras should decode once and use
