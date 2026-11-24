@@ -35,6 +35,22 @@ kokekokkor currently includes:
 
 Unsupported cross-protocol semantics fail explicitly rather than being silently discarded. Cross-protocol support is treated as complete when a semantic is either losslessly mapped or deliberately rejected. Translated Responses state is gateway-hosted for portable transcript state; opaque provider continuation material, provider-local files, provider UI payloads, and incompatible Realtime controls remain native-passthrough territory.
 
+## API reference
+
+[docs/openapi.yaml](docs/openapi.yaml) is an OpenAPI 3.1 description of the whole listener. It separates two kinds of contract:
+
+- **The gateway's own surface** — `/health/*`, `/oauth/*`, `/admin/*` — specified in full, including the session cookie, CSRF token, form fields and status codes each mutation can return.
+- **The protocol facades** — `/v1/*`, `/v1beta/*` — documented as transparent pass-through. Their bodies belong to the upstream provider, so the spec records the routing, authentication and pre-flight rejection behaviour the gateway adds rather than the vendor payloads themselves.
+
+Because the facades are transparent, the three error envelopes differ on purpose: an OpenAI SDK must receive the OpenAI shape, an Anthropic SDK the Anthropic shape. Making them uniform would break drop-in compatibility.
+
+```bash
+make api-lint   # validate the spec (Redocly, via npx)
+make api-docs   # render docs/api.html
+```
+
+The spec also carries an `x-known-gaps` extension listing contract defects found while writing it, such as non-POST `/v1/messages` falling through to the OpenAI façade instead of returning 405.
+
 ## Quick start
 
 OpenAI-compatible upstream:

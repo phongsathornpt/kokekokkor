@@ -1,0 +1,15 @@
+extends:
+  - recommended
+
+rules:
+  # Health probes and redirect-only endpoints legitimately answer a single class
+  # of status: /health/live returns 200 or nothing, /oauth/{provider}/start
+  # returns 303 and never 4xx. Requiring both a 2xx and a 4xx there would force
+  # the spec to invent responses the server cannot produce.
+  operation-2xx-response: off
+  operation-4xx-response: off
+
+  # The vendor error envelopes and the facade operations are specified
+  # deliberately loosely: the bodies belong to the upstream provider, so pinning
+  # property-level schemas would misrepresent the contract.
+  no-invalid-media-type-examples: off
