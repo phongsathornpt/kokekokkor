@@ -178,9 +178,8 @@ router -> handler -> usecase -> repository -> domain/entity + domain/dto
 
 `internal/router` owns only the HTTP route tree (`Deps`/`New`, stdlib
 `net/http` mux behind `pkg/middleware` auth/correlation/logging).
-`internal/handler` owns the wire edge as a single package in 12 endpoint/codec groups (see `handler/doc.go`):
-OpenAI/Anthropic/Gemini/Health dotted single handlers (`*.handler.go` grouped by endpoint name),
-realtime, wire codecs, pure translation
+`internal/handler` owns the wire edge as a single package in 9 dotted files (see `handler/doc.go`):
+`openai/anthropic/gemini/health/translate/runtime/routing/admin/wire.handler.go`, pure translation
 (`translate_*`, net/http-free), runtime orchestration (`runtime_*`), routing/upstream/
 forward helpers, native proxies, admin/OAuth/server/auth surfaces, and shared
 wire/transport (SSE/wireutil/WS/realtime bridge). `internal/usecase` owns application services

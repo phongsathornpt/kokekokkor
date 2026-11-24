@@ -31,7 +31,7 @@ kokekokkor/
 ├── cmd/kokekokkor/               # Main executable entrypoint
 ├── internal/
 │   ├── router/                   # Flat route tree only (Deps/New); imports handler + pkg/middleware only
-│   ├── handler/                  # Single package, 12 endpoint/codec groups (openai.handler.go, anthropic.handler.go, gemini.handler.go, health.handler.go + realtime/codecs, translate pure IR, runtime, routing/upstream/forward, proxies, admin/oauth/server, sse/wireutil/ws/realtime; see handler/doc.go)
+│   ├── handler/                  # Single package, 9 dotted files (openai/anthropic/gemini/health/translate/runtime/routing/admin/wire; see handler/doc.go)
 │   ├── usecase/                  # Application services (catalog/credential/oauth/proxy contracts + services); entity/dto + domain only, no net/http, no handler
 │   ├── repository/               # Persistence contracts + SQLite store (catalog/credential/token/response_state); entity only
 │   ├── domain/                   # Pure business domain (zero transport/app imports)

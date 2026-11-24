@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 	"testing"
 )
 
@@ -11,7 +12,7 @@ func FuzzDecode(f *testing.F) {
 	f.Add([]byte(": keepalive\n\n"))
 
 	f.Fuzz(func(t *testing.T, input []byte) {
-		err := Decode(bytes.NewReader(input), func(event Event) error {
+		err := Decode(bytes.NewReader(input), func(event llm.Event) error {
 			if len(event.Data) > maxEventDataBytes {
 				t.Fatalf("decoded event data = %d bytes, limit = %d", len(event.Data), maxEventDataBytes)
 			}

@@ -9,7 +9,6 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
-	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	"github.com/phongsathornpt/kokekokkor/internal/repository"
 )
 
@@ -192,7 +191,7 @@ func catalogIsEmpty(snapshot domaincatalog.Snapshot) bool {
 	return len(snapshot.Providers) == 0 && len(snapshot.Defaults) == 0 && len(snapshot.Routes) == 0
 }
 
-func routingInputs(snapshot domaincatalog.Snapshot, credentials map[string]string) ([]provider.Target, map[provider.Protocol]string, map[string][]handler.RouteTarget) {
+func routingInputs(snapshot domaincatalog.Snapshot, credentials map[string]string) ([]provider.Target, map[provider.Protocol]string, map[string][]provider.RouteTarget) {
 	targets := make([]provider.Target, 0, len(snapshot.Providers))
 	for _, item := range snapshot.Providers {
 		if !item.Enabled {
@@ -206,11 +205,11 @@ func routingInputs(snapshot domaincatalog.Snapshot, credentials map[string]strin
 	for protocolName, providerID := range snapshot.Defaults {
 		defaults[protocolName] = providerID
 	}
-	routes := make(map[string][]handler.RouteTarget, len(snapshot.Routes))
+	routes := make(map[string][]provider.RouteTarget, len(snapshot.Routes))
 	for model, persistedTargets := range snapshot.Routes {
-		routeTargets := make([]handler.RouteTarget, 0, len(persistedTargets))
+		routeTargets := make([]provider.RouteTarget, 0, len(persistedTargets))
 		for _, target := range persistedTargets {
-			routeTargets = append(routeTargets, handler.RouteTarget{ProviderID: target.ProviderID, Model: target.Model})
+			routeTargets = append(routeTargets, provider.RouteTarget{ProviderID: target.ProviderID, Model: target.Model})
 		}
 		routes[model] = routeTargets
 	}

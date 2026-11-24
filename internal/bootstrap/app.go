@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	flatrouter "github.com/phongsathornpt/kokekokkor/internal/router"
 )
@@ -46,7 +47,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	targets, defaults, modelRoutes := routingInputs(snapshot, credentials.Snapshot())
-	router, err := handler.NewProtocolTable(targets, defaults, modelRoutes)
+	router, err := provider.NewProtocolTable(targets, defaults, modelRoutes)
 	if err != nil {
 		if catalogStore != nil {
 			_ = catalogStore.Close()
