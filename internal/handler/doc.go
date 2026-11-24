@@ -15,6 +15,16 @@
 // this package only exposes already-built http.Handlers behind auth and
 // middleware scopes.
 //
+// Single-constructor rule: each handler type exposes exactly one exported New
+// constructor (optional dependencies fold into its parameter list; WithGateway
+// stays as the only chained option). Twin constructors (New/NewWith...,
+// New/NewWithOptions, exported/unexported pairs) are forbidden.
+//
+// Dispatch style: each protocol handler owns ServeHTTP -> serveUpstreamAttempts
+// -> serveNativeAttempt plus per-upstream serveXxxAttempt helpers split into
+// Stream/Buffered pairs. serveNativeAttempt reports (done, err): done=true
+// means the response was committed; err is always a pre-commit failure.
+//
 // Single-package rule: handler stays one Go package (9 files + tests). Do not
 // introduce handler subpackages; runtime needs codecs and handlers need
 // runtime/translate, so a split would cycle. Grouping is one dotted file per

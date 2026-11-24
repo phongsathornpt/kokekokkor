@@ -85,10 +85,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
 
 	bufferedUpstream := handler.NewClientWithBearerTokenResolver(cfg.Anthropic.Version, oauth.bearerTokens)
-	crossProtocol := handler.New(logger, bufferedUpstream)
-	if catalogStore != nil {
-		crossProtocol = handler.NewWithResponseStateStore(logger, bufferedUpstream, catalogStore)
-	}
+	crossProtocol := handler.New(logger, bufferedUpstream, catalogStore)
 
 	openAIUpstream := handler.NewOpenAICompatProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
 	realtimeBridge := handler.NewGeminiBridge(oauth.bearerTokens)
@@ -97,7 +94,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		handler.NewRuntimeTranslator(crossProtocol),
 		handler.NewClientUpstream(bufferedUpstream),
 	)
-	openAI := handler.NewOpenAIHandlerWithRealtime(router, openAIUpstream, realtimeBridge, crossProtocol).
+	openAI := handler.NewOpenAIHandler(router, openAIUpstream, realtimeBridge, crossProtocol).
 		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
 
 	anthropicUpstream := handler.NewAnthropicProxyWithBearerTokenResolver(logger, cfg.Anthropic.Version, oauth.bearerTokens)

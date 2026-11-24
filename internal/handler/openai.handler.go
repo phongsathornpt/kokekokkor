@@ -49,17 +49,11 @@ func (h *OpenAIHandler) WithGateway(gateway GatewayExecutor) *OpenAIHandler {
 	return h
 }
 
-func NewOpenAIHandler(router provider.Router, forwarder Forwarder, translators ...OpenAITranslator) *OpenAIHandler {
-	handler := &OpenAIHandler{router: router, forwarder: forwarder}
+func NewOpenAIHandler(router provider.Router, forwarder Forwarder, realtime RealtimeCrossProtocolTranslator, translators ...OpenAITranslator) *OpenAIHandler {
+	handler := &OpenAIHandler{router: router, forwarder: forwarder, realtimeTranslator: realtime}
 	if len(translators) != 0 {
 		handler.translator = translators[0]
 	}
-	return handler
-}
-
-func NewOpenAIHandlerWithRealtime(router provider.Router, forwarder Forwarder, realtime RealtimeCrossProtocolTranslator, translators ...OpenAITranslator) *OpenAIHandler {
-	handler := NewOpenAIHandler(router, forwarder, translators...)
-	handler.realtimeTranslator = realtime
 	return handler
 }
 
@@ -123,27 +117,28 @@ func (h *OpenAIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.serveUpstreamAttempts(w, r, plan, model, body)
+}
+
+// serveUpstreamAttempts iterates the route plan and forwards each attempt.
+// Native OpenAI targets keep the transparent fast path; cross-protocol
+// attempts delegate to per-upstream handlers. Returning means the response
+// was committed exactly once; falling through means try the next attempt.
+func (h *OpenAIHandler) serveUpstreamAttempts(w http.ResponseWriter, r *http.Request, plan provider.Plan, model string, body []byte) {
 	var lastErr error
 	for i, attempt := range plan.Attempts {
 		allowFallback := i < len(plan.Attempts)-1
 
 		switch attempt.Target.EffectiveProtocol() {
 		case provider.ProtocolOpenAI:
-			attemptBody := body
-			if attempt.Model != model {
-				attemptBody, err = RewriteTopLevelModel(body, attempt.Model)
-				if err != nil {
-					writeOpenAIError(w, http.StatusBadRequest, "invalid_request", err.Error())
-					return
-				}
+			done, attemptErr := h.serveNativeAttempt(w, r, attempt, body, model, allowFallback)
+			if done {
+				return
 			}
-			attemptRequest := CloneWithBody(r, attemptBody)
-			if err := h.forwarder.ServeHTTPTo(w, attemptRequest, attempt.Target, allowFallback); err != nil {
-				lastErr = err
+			if attemptErr != nil {
+				lastErr = attemptErr
 				continue
 			}
-			return
-
 		case provider.ProtocolAnthropic:
 			done, attemptErr := h.serveAnthropicAttempt(w, r, body, attempt, allowFallback)
 			if done {
@@ -153,7 +148,6 @@ func (h *OpenAIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				lastErr = attemptErr
 				continue
 			}
-
 		case provider.ProtocolGemini:
 			done, attemptErr := h.serveGeminiAttempt(w, r, body, attempt, allowFallback)
 			if done {
@@ -163,7 +157,6 @@ func (h *OpenAIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				lastErr = attemptErr
 				continue
 			}
-
 		default:
 			lastErr = fmt.Errorf("unsupported upstream protocol %q", attempt.Target.Protocol)
 		}
@@ -173,6 +166,26 @@ func (h *OpenAIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		lastErr = errors.New("all upstream attempts failed")
 	}
 	writeOpenAIError(w, http.StatusBadGateway, "upstream_error", lastErr.Error())
+}
+
+// serveNativeAttempt forwards to a same-protocol OpenAI upstream, rewriting
+// only the top-level model alias. It reports done=true when the response was
+// committed (including invalid-request errors). A non-nil error is always a
+// pre-commit failure: ServeHTTPTo returns nil once headers are committed.
+func (h *OpenAIHandler) serveNativeAttempt(w http.ResponseWriter, r *http.Request, attempt provider.Attempt, body []byte, model string, allowFallback bool) (bool, error) {
+	attemptBody := body
+	if attempt.Model != model {
+		rewritten, err := RewriteTopLevelModel(body, attempt.Model)
+		if err != nil {
+			writeOpenAIError(w, http.StatusBadRequest, "invalid_request", err.Error())
+			return true, nil
+		}
+		attemptBody = rewritten
+	}
+	if err := h.forwarder.ServeHTTPTo(w, CloneWithBody(r, attemptBody), attempt.Target, allowFallback); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func writeOpenAIError(w http.ResponseWriter, status int, code, message string) {
@@ -221,8 +234,8 @@ func openaicompatApplyCredential(req *http.Request, bearerToken string, target p
 	}
 }
 
-// openaiOpenAITranslationCodes classifies translation failures for OpenAI clients;
-// the same codes apply to every upstream protocol.
+// OpenAI error codes: translation failures share one classification for every
+// upstream; per-upstream response codes tag the failing leg for fallback logs.
 var openaiOpenAITranslationCodes = ErrorCodes{
 	Response:    "translation_error",
 	Request:     "invalid_request",
@@ -254,6 +267,22 @@ type openaiCrossProtocolTranslator interface {
 	OpenAIResponsesToAnthropicStream(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamStreamResponse, error)
 }
 
+type geminiChatCrossProtocolTranslator interface {
+	OpenAIChatToGemini(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamCallResponse, error)
+}
+
+type geminiChatStreamCrossProtocolTranslator interface {
+	OpenAIChatToGeminiStream(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamStreamResponse, error)
+}
+
+type geminiResponsesCrossProtocolTranslator interface {
+	OpenAIResponsesToGemini(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamCallResponse, error)
+}
+
+type geminiResponsesStreamCrossProtocolTranslator interface {
+	OpenAIResponsesToGeminiStream(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamStreamResponse, error)
+}
+
 func (h *OpenAIHandler) serveAnthropicAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
 	if h.translator == nil {
 		return false, errors.New("cross-protocol translator is not configured")
@@ -273,15 +302,7 @@ func (h *OpenAIHandler) serveAnthropicAttempt(w http.ResponseWriter, r *http.Req
 }
 
 func (h *OpenAIHandler) unsupportedAnthropicOperation(w http.ResponseWriter, r *http.Request, allowFallback bool) (bool, error) {
-	err := llm.CompatibilityError{
-		Feature: "operation",
-		Reason:  fmt.Sprintf("OpenAI operation %s %s has no Anthropic translation yet", r.Method, r.URL.Path),
-	}
-	if allowFallback {
-		return false, err
-	}
-	writeOpenAIError(w, http.StatusBadRequest, "unsupported_feature", err.Error())
-	return true, nil
+	return h.unsupportedUpstreamOperation(w, r, allowFallback, "Anthropic")
 }
 
 func openaiHandleCrossProtocolError(w http.ResponseWriter, err error, allowFallback bool) (bool, error) {
@@ -293,22 +314,6 @@ func openaiHandleCrossProtocolError(w http.ResponseWriter, err error, allowFallb
 // result as the HTTP response (validate -> usecase -> respond).
 func (h *OpenAIHandler) serveGatewayBuffered(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool, codes ErrorCodes) (bool, error) {
 	return serveGatewayBuffered(w, r, body, attempt, allowFallback, codes, provider.ProtocolOpenAI, h.gateway, openaiHandleCrossProtocolError, writeOpenAIError)
-}
-
-type geminiChatCrossProtocolTranslator interface {
-	OpenAIChatToGemini(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamCallResponse, error)
-}
-
-type geminiChatStreamCrossProtocolTranslator interface {
-	OpenAIChatToGeminiStream(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamStreamResponse, error)
-}
-
-type geminiResponsesCrossProtocolTranslator interface {
-	OpenAIResponsesToGemini(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamCallResponse, error)
-}
-
-type geminiResponsesStreamCrossProtocolTranslator interface {
-	OpenAIResponsesToGeminiStream(context.Context, provider.Target, string, http.Header, []byte) (provider.UpstreamStreamResponse, error)
 }
 
 func (h *OpenAIHandler) serveGeminiAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
@@ -327,9 +332,16 @@ func (h *OpenAIHandler) serveGeminiAttempt(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *OpenAIHandler) unsupportedGeminiOperation(w http.ResponseWriter, r *http.Request, allowFallback bool) (bool, error) {
+	return h.unsupportedUpstreamOperation(w, r, allowFallback, "Gemini")
+}
+
+// unsupportedUpstreamOperation rejects an OpenAI operation with no mapping on
+// the named upstream. Pre-commit fallback gets a CompatibilityError; the last
+// attempt writes unsupported_feature and commits the response.
+func (h *OpenAIHandler) unsupportedUpstreamOperation(w http.ResponseWriter, r *http.Request, allowFallback bool, upstream string) (bool, error) {
 	err := llm.CompatibilityError{
 		Feature: "operation",
-		Reason:  fmt.Sprintf("OpenAI operation %s %s has no Gemini translation yet", r.Method, r.URL.Path),
+		Reason:  fmt.Sprintf("OpenAI operation %s %s has no %s translation yet", r.Method, r.URL.Path, upstream),
 	}
 	if allowFallback {
 		return false, err
@@ -338,8 +350,8 @@ func (h *OpenAIHandler) unsupportedGeminiOperation(w http.ResponseWriter, r *htt
 	return true, nil
 }
 
-// Endpoint handler for POST /v1/chat/completions: cross-protocol attempts
-// to Anthropic and Gemini upstreams, buffered and streaming.
+// POST /v1/chat/completions: cross-protocol attempts to Anthropic and Gemini
+// upstreams, buffered and streaming.
 func (h *OpenAIHandler) serveAnthropicChatAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
 	stream, err := ChatRequestStreams(body)
 	if err != nil {
@@ -349,9 +361,6 @@ func (h *OpenAIHandler) serveAnthropicChatAttempt(w http.ResponseWriter, r *http
 	if stream {
 		return h.serveAnthropicChatStreamAttempt(w, r, body, attempt, allowFallback)
 	}
-	return h.serveAnthropicBufferedAttempt(w, r, body, attempt, allowFallback)
-}
-func (h *OpenAIHandler) serveAnthropicBufferedAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
 	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolOpenAI {
 		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, openaiAnthropicResponseCodes)
 	}
@@ -361,6 +370,7 @@ func (h *OpenAIHandler) serveAnthropicBufferedAttempt(w http.ResponseWriter, r *
 	}
 	return WriteTranslatedResponse(w, response, allowFallback, openaiAnthropicResponseCodes, writeOpenAIError)
 }
+
 func (h *OpenAIHandler) serveAnthropicChatStreamAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
 	response, err := h.translator.OpenAIChatToAnthropicStream(r.Context(), attempt.Target, attempt.Model, r.Header, body)
 	if done, retryErr := openaiHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
@@ -375,17 +385,24 @@ func (h *OpenAIHandler) serveGeminiChatAttempt(w http.ResponseWriter, r *http.Re
 		return true, nil
 	}
 	if stream {
-		translator, ok := h.translator.(geminiChatStreamCrossProtocolTranslator)
-		if !ok {
-			return false, errors.New("Gemini Chat stream translator is not configured")
-		}
-		response, err := translator.OpenAIChatToGeminiStream(r.Context(), attempt.Target, attempt.Model, r.Header, body)
-		if done, retryErr := openaiHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
-			return done, retryErr
-		}
-		return WriteTranslatedStreamResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
+		return h.serveGeminiChatStreamAttempt(w, r, body, attempt, allowFallback)
 	}
+	return h.serveGeminiChatBufferedAttempt(w, r, body, attempt, allowFallback)
+}
 
+func (h *OpenAIHandler) serveGeminiChatStreamAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
+	translator, ok := h.translator.(geminiChatStreamCrossProtocolTranslator)
+	if !ok {
+		return false, errors.New("Gemini Chat stream translator is not configured")
+	}
+	response, err := translator.OpenAIChatToGeminiStream(r.Context(), attempt.Target, attempt.Model, r.Header, body)
+	if done, retryErr := openaiHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
+		return done, retryErr
+	}
+	return WriteTranslatedStreamResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
+}
+
+func (h *OpenAIHandler) serveGeminiChatBufferedAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
 	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolOpenAI {
 		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, openaiGeminiResponseCodes)
 	}
@@ -400,8 +417,8 @@ func (h *OpenAIHandler) serveGeminiChatAttempt(w http.ResponseWriter, r *http.Re
 	return WriteTranslatedResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
 }
 
-// Endpoint handler for POST /v1/responses: cross-protocol attempts to
-// Anthropic and Gemini upstreams, buffered and streaming.
+// POST /v1/responses: cross-protocol attempts to Anthropic and Gemini
+// upstreams, buffered and streaming.
 func (h *OpenAIHandler) serveAnthropicResponsesAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
 	stream, err := ResponsesRequestStreams(body)
 	if err != nil {
@@ -421,6 +438,7 @@ func (h *OpenAIHandler) serveAnthropicResponsesAttempt(w http.ResponseWriter, r 
 	}
 	return WriteTranslatedResponse(w, response, allowFallback, openaiAnthropicResponseCodes, writeOpenAIError)
 }
+
 func (h *OpenAIHandler) serveAnthropicResponsesStreamAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
 	response, err := h.translator.OpenAIResponsesToAnthropicStream(r.Context(), attempt.Target, attempt.Model, r.Header, body)
 	if done, retryErr := openaiHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
@@ -435,17 +453,24 @@ func (h *OpenAIHandler) serveGeminiResponsesAttempt(w http.ResponseWriter, r *ht
 		return true, nil
 	}
 	if stream {
-		translator, ok := h.translator.(geminiResponsesStreamCrossProtocolTranslator)
-		if !ok {
-			return false, errors.New("Gemini Responses stream translator is not configured")
-		}
-		response, err := translator.OpenAIResponsesToGeminiStream(r.Context(), attempt.Target, attempt.Model, r.Header, body)
-		if done, retryErr := openaiHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
-			return done, retryErr
-		}
-		return WriteTranslatedStreamResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
+		return h.serveGeminiResponsesStreamAttempt(w, r, body, attempt, allowFallback)
 	}
+	return h.serveGeminiResponsesBufferedAttempt(w, r, body, attempt, allowFallback)
+}
 
+func (h *OpenAIHandler) serveGeminiResponsesStreamAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
+	translator, ok := h.translator.(geminiResponsesStreamCrossProtocolTranslator)
+	if !ok {
+		return false, errors.New("Gemini Responses stream translator is not configured")
+	}
+	response, err := translator.OpenAIResponsesToGeminiStream(r.Context(), attempt.Target, attempt.Model, r.Header, body)
+	if done, retryErr := openaiHandleCrossProtocolError(w, err, allowFallback); done || retryErr != nil {
+		return done, retryErr
+	}
+	return WriteTranslatedStreamResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
+}
+
+func (h *OpenAIHandler) serveGeminiResponsesBufferedAttempt(w http.ResponseWriter, r *http.Request, body []byte, attempt provider.Attempt, allowFallback bool) (bool, error) {
 	if h.gateway != nil && attempt.Target.EffectiveProtocol() != provider.ProtocolOpenAI {
 		return h.serveGatewayBuffered(w, r, body, attempt, allowFallback, openaiGeminiResponseCodes)
 	}
@@ -460,7 +485,7 @@ func (h *OpenAIHandler) serveGeminiResponsesAttempt(w http.ResponseWriter, r *ht
 	return WriteTranslatedResponse(w, response, allowFallback, openaiGeminiResponseCodes, writeOpenAIError)
 }
 
-// Endpoint handlers for gateway-hosted OpenAI state: stored responses
+// Gateway-hosted OpenAI state: stored responses
 // (/v1/responses/*) and conversations (/v1/conversations*). Same-protocol
 // upstream passthrough never reaches these helpers.
 func (h *OpenAIHandler) serveStoredResponse(w http.ResponseWriter, r *http.Request) bool {

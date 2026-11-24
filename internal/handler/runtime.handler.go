@@ -32,20 +32,17 @@ type Runtime struct {
 	background    map[string]backgroundJob
 }
 
-func New(logger *slog.Logger, client provider.UpstreamClient) *Runtime {
-	return NewWithResponseStateStore(logger, client, newMemoryResponseStateStore())
-}
-
-func NewWithResponseStateStore(logger *slog.Logger, client provider.UpstreamClient, responseState responsestate.Store) *Runtime {
-	if responseState == nil {
-		responseState = newMemoryResponseStateStore()
+func New(logger *slog.Logger, client provider.UpstreamClient, responseState ...responsestate.Store) *Runtime {
+	var store responsestate.Store = newMemoryResponseStateStore()
+	if len(responseState) != 0 && responseState[0] != nil {
+		store = responseState[0]
 	}
 	if logger == nil {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
 	return &Runtime{
 		client:        client,
-		responseState: responseState,
+		responseState: store,
 		logger:        logger,
 		background:    make(map[string]backgroundJob),
 	}
