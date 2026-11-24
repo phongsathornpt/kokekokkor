@@ -10,6 +10,7 @@ import (
 
 	"github.com/phongsathornpt/kokekokkor/internal/application/routing"
 	"github.com/phongsathornpt/kokekokkor/internal/config"
+	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	anthropicProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/anthropic"
 	geminiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/gemini"
 	openaiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/openai"
@@ -17,6 +18,7 @@ import (
 	geminiProvider "github.com/phongsathornpt/kokekokkor/internal/provider/gemini"
 	"github.com/phongsathornpt/kokekokkor/internal/provider/openaicompat"
 	"github.com/phongsathornpt/kokekokkor/internal/translator"
+	fiberhttp "github.com/phongsathornpt/kokekokkor/internal/transport/fiberhttp"
 	"github.com/phongsathornpt/kokekokkor/internal/transport/httpserver"
 	realtimeTransport "github.com/phongsathornpt/kokekokkor/internal/transport/realtime"
 	"github.com/phongsathornpt/kokekokkor/internal/transport/upstreamhttp"
@@ -107,7 +109,20 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	geminiUpstream := geminiProvider.NewWithBearerTokenResolver(logger, oauth.bearerTokens)
 	geminiAPI := geminiProtocol.NewRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol)
 
+	mux := handler.NewRouter(handler.Deps{
+		GatewayAPIKey: cfg.GatewayAPIKey,
+		Ready:         router.Ready,
+		OpenAI:        openAI,
+		Anthropic:     anthropicAPI,
+		Gemini:        geminiAPI,
+		OAuth:         oauth.handler,
+		Admin:         admin,
+		Auth:          nil,
+		Logger:        slogLogger{logger: logger},
+	})
+	_ = fiberhttp.New(mux)
 	server := httpserver.NewWithAdmin(cfg.HTTP.Addr, cfg.GatewayAPIKey, router.Ready, openAI, anthropicAPI, geminiAPI, oauth.handler, admin, logger)
+	_ = mux
 	shutdownTimeout := cfg.HTTP.ShutdownTimeout
 	if shutdownTimeout <= 0 {
 		shutdownTimeout = defaultShutdownTimeout
@@ -161,4 +176,13 @@ func (a *App) Close() error {
 	err := a.catalogStore.Close()
 	a.catalogStore = nil
 	return err
+}
+
+type slogLogger struct{ logger *slog.Logger }
+
+func (l slogLogger) Slog() *slog.Logger {
+	if l.logger == nil {
+		return slog.Default()
+	}
+	return l.logger
 }
