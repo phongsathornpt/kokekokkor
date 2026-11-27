@@ -28,3 +28,12 @@ func (r Ref) Validate() error {
 	}
 	return nil
 }
+
+// Envelope is a sealed credential as persisted: the key version that produced
+// the ciphertext plus the AEAD nonce and ciphertext. It carries no plaintext and
+// is never rendered by the admin surface.
+type Envelope struct {
+	KeyVersion string
+	Nonce      []byte
+	Ciphertext []byte
+}

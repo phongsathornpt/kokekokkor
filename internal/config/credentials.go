@@ -6,12 +6,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	domainconfig "github.com/phongsathornpt/kokekokkor/internal/domain/config"
 )
 
-type CredentialEncryption struct {
-	ActiveKeyVersion string
-	Keys             map[string][]byte
-}
+type CredentialEncryption = domainconfig.CredentialEncryption
 
 func LoadCredentialEncryption() (CredentialEncryption, bool, error) {
 	raw := strings.TrimSpace(os.Getenv("KOKEKOKKOR_CREDENTIAL_KEYS_JSON"))

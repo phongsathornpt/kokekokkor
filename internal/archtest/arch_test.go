@@ -26,6 +26,7 @@ func TestFlatCleanArch(t *testing.T) {
 		"internal/repository":    "repository",
 		"internal/domain/dto":    "dto",
 		"internal/domain/entity": "entity",
+		"internal/domain/config": "config",
 	}
 	imports := map[string][]string{}
 	files := map[string][]string{}
@@ -59,6 +60,7 @@ func TestFlatCleanArch(t *testing.T) {
 		"internal/repository":    {"internal/handler", "internal/router", "internal/usecase", "net/http"},
 		"internal/domain/entity": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},
 		"internal/domain/dto":    {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},
+		"internal/domain/config": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol", "internal/config", "net/http", "database/sql"},
 	}
 	handlerNoPersistence := map[string]bool{
 		"database/sql":       true,
@@ -67,15 +69,20 @@ func TestFlatCleanArch(t *testing.T) {
 	}
 	for dir, forbidden := range mustNotImport {
 		for _, imp := range imports[dir] {
-			if !strings.HasPrefix(imp, "github.com/phongsathornpt/kokekokkor/") {
-				if dir == "internal/usecase" && imp == "net/http" {
-					t.Errorf("usecase layer imports net/http; keep HTTP in handler/router/transport")
-				}
-				if dir == "internal/handler" && handlerNoPersistence[imp] {
-					t.Errorf("handler layer imports %s; handler is validate -> usecase -> respond only, persistence stays in repository", imp)
-				}
+			alreadyReported := false
+			if dir == "internal/usecase" && imp == "net/http" {
+				t.Errorf("usecase layer imports net/http; keep HTTP in handler/router/transport")
+				alreadyReported = true
+			}
+			if dir == "internal/handler" && handlerNoPersistence[imp] {
+				t.Errorf("handler layer imports %s; handler is validate -> usecase -> respond only, persistence stays in repository", imp)
+				alreadyReported = true
+			}
+			if alreadyReported {
 				continue
 			}
+			// Prefix rules apply to standard-library imports too, so a domain
+			// package can forbid net/http or database/sql directly.
 			for _, prefix := range forbidden {
 				if strings.Contains(imp, prefix) {
 					t.Errorf("%s imports %s; forbidden prefix %s", dir, imp, prefix)
@@ -103,6 +110,68 @@ func TestFlatCleanArch(t *testing.T) {
 			})
 		}
 	}
+
+	// Data-only structs must live in the domain layer. A struct with methods
+	// cannot move: Go requires every method to be declared in the same package
+	// as its receiver type, so those stay in their owning layer.
+	dataStructDirs := map[string]string{
+		"internal/usecase":    "internal/domain/dto or internal/domain/<area>",
+		"internal/repository": "internal/domain/<area>",
+	}
+	for dir, target := range dataStructDirs {
+		withMethods := map[string]bool{}
+		parsed := make([]*ast.File, 0, len(files[dir]))
+		for _, path := range files[dir] {
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				t.Fatalf("parse %s: %v", path, err)
+			}
+			parsed = append(parsed, file)
+			for _, decl := range file.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok || fn.Recv == nil || len(fn.Recv.List) == 0 {
+					continue
+				}
+				if name := receiverTypeName(fn.Recv.List[0].Type); name != "" {
+					withMethods[name] = true
+				}
+			}
+		}
+		for _, file := range parsed {
+			ast.Inspect(file, func(node ast.Node) bool {
+				typeSpec, ok := node.(*ast.TypeSpec)
+				if !ok {
+					return true
+				}
+				if _, isStruct := typeSpec.Type.(*ast.StructType); !isStruct {
+					return true
+				}
+				if !withMethods[typeSpec.Name.Name] {
+					t.Errorf("data struct %s declared in %s; declare structs without methods in %s", typeSpec.Name.Name, dir, target)
+				}
+				return true
+			})
+		}
+	}
+}
+
+// receiverTypeName resolves the base identifier of a method receiver, unwrapping
+// pointer, parenthesized, and generic instantiation forms (T, *T, T[K], *T[K]).
+func receiverTypeName(expr ast.Expr) string {
+	switch typed := expr.(type) {
+	case *ast.Ident:
+		return typed.Name
+	case *ast.StarExpr:
+		return receiverTypeName(typed.X)
+	case *ast.ParenExpr:
+		return receiverTypeName(typed.X)
+	case *ast.IndexExpr:
+		return receiverTypeName(typed.X)
+	case *ast.IndexListExpr:
+		return receiverTypeName(typed.X)
+	}
+	return ""
 }
 
 func hasTransportTag(node ast.Node) bool {

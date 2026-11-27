@@ -12,11 +12,10 @@ var (
 	ErrInvalidProtocol   = errors.New("invalid provider protocol")
 )
 
-// Request is the routing lookup key: client protocol + operation + model.
+// Request is the routing lookup key: client protocol + model.
 type Request struct {
-	Protocol  Protocol
-	Operation string
-	Model     string
+	Protocol Protocol
+	Model    string
 }
 
 // RouteTarget is one configured upstream for a model route.
