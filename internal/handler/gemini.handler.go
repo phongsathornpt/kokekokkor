@@ -1512,10 +1512,6 @@ func applyGeminiGrounding(content []llm.ContentBlock, raw json.RawMessage) ([]ll
 	return out, true, nil
 }
 
-func runeIndexForByteOffset(text string, offset int) (int, error) {
-	return runeIndexFromPrefixTable(text, buildRunePrefixTable(text), offset)
-}
-
 // buildRunePrefixTable returns prefix[i], the rune count of text[:i], for
 // every byte index i. One table per text part makes repeated grounding offset
 // lookups O(1) instead of re-scanning the prefix on every segment.

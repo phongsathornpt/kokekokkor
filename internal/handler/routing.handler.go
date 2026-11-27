@@ -895,19 +895,6 @@ func (t RuntimeTranslator) TranslateResponse(ctx context.Context, source, target
 	return nil, llm.CompatibilityError{Feature: "operation", Reason: "no translation " + string(source) + " -> " + string(target) + " for " + operation}
 }
 
-// openAIOperationStreamFlags detects streaming intent without full validation;
-// handlers own the authoritative stream/validation errors on failure.
-func openAIOperationStreamFlags(operation string, body []byte) (bool, error) {
-	switch operation {
-	case "/v1/chat/completions":
-		return ChatRequestStreams(body)
-	case "/v1/responses":
-		return ResponsesRequestStreams(body)
-	default:
-		return false, llm.CompatibilityError{Feature: "operation", Reason: "no OpenAI translation for " + operation}
-	}
-}
-
 func unsupportedOp(source, target provider.Protocol, operation string) error {
 	return llm.CompatibilityError{Feature: "operation", Reason: "no translation " + string(source) + " -> " + string(target) + " for " + operation}
 }
@@ -1236,5 +1223,5 @@ func (e GatewayServiceExecutor) ExecuteAttempt(ctx context.Context, attempt dto.
 	if err != nil {
 		return dto.GatewayResult{}, err
 	}
-	return dto.GatewayResult{StatusCode: response.StatusCode, Header: response.Header, Body: response.Body}, nil
+	return dto.GatewayResult(response), nil
 }

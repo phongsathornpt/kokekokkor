@@ -1274,11 +1274,10 @@ func (r *Runtime) HandleStoredResponse(ctx context.Context, method, path string)
 		}
 		return http.StatusOK, append([]byte(nil), record.Payload...), true, nil
 	case http.MethodDelete:
-		if cancelled, err := r.cancelBackgroundResponse(ctx, trimmed); err != nil {
+		// Cancel first: removing the job before deletion stops the worker from
+		// recreating a terminal response after the resource has been deleted.
+		if _, err := r.cancelBackgroundResponse(ctx, trimmed); err != nil {
 			return 0, nil, true, err
-		} else if cancelled {
-			// Cancellation removes the job before deletion so the worker cannot
-			// recreate a terminal response after the resource has been deleted.
 		}
 		if err := r.responseState.DeleteResponse(ctx, trimmed); errors.Is(err, responsestate.ErrNotFound) {
 			return 0, nil, false, nil
