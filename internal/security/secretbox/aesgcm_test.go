@@ -127,7 +127,7 @@ func TestSealRejectsInvalidRef(t *testing.T) {
 	if _, err := ring.Seal(credential.Ref{}, []byte("x")); err == nil {
 		t.Fatal("Seal accepted an empty ref")
 	}
-	if _, err := ring.Open(credential.Ref{ProviderID: "openai-main"}, Encrypted{KeyVersion: "v1"}); err == nil {
+	if _, err := ring.Open(credential.Ref{ProviderID: "openai-main"}, credential.Envelope{KeyVersion: "v1"}); err == nil {
 		t.Fatal("Open accepted a ref with empty kind")
 	}
 }
