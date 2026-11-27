@@ -72,9 +72,8 @@ func (h *OpenAIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	model := openaiRequestModel(r)
 	plan, err := h.router.Resolve(r.Context(), provider.Request{
-		Protocol:  provider.ProtocolOpenAI,
-		Operation: r.URL.Path,
-		Model:     model,
+		Protocol: provider.ProtocolOpenAI,
+		Model:    model,
 	})
 	if err != nil {
 		status := http.StatusBadGateway

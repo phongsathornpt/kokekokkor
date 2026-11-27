@@ -55,7 +55,7 @@ func (h *GeminiHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	model := geminiRequestModel(r.URL.Path)
-	plan, err := h.router.Resolve(r.Context(), provider.Request{Protocol: provider.ProtocolGemini, Operation: r.URL.Path, Model: model})
+	plan, err := h.router.Resolve(r.Context(), provider.Request{Protocol: provider.ProtocolGemini, Model: model})
 	if err != nil {
 		status, googleStatus, message := http.StatusBadGateway, "UNAVAILABLE", err.Error()
 		if errors.Is(err, provider.ErrNoRoute) {

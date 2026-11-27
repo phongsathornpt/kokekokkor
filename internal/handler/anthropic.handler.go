@@ -43,7 +43,7 @@ func (h *AnthropicHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	model := anthropicRequestModel(r)
-	plan, err := h.router.Resolve(r.Context(), provider.Request{Protocol: provider.ProtocolAnthropic, Operation: r.URL.Path, Model: model})
+	plan, err := h.router.Resolve(r.Context(), provider.Request{Protocol: provider.ProtocolAnthropic, Model: model})
 	if err != nil {
 		status := http.StatusBadGateway
 		message := err.Error()

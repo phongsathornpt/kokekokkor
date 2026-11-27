@@ -12,9 +12,9 @@ Welcome to the **kokekokkor** codebase. This document serves as the authoritativ
 
 1. **Transparent Native Fast-Path**: Same-protocol traffic (e.g., OpenAI-to-OpenAI) must bypass the canonical semantic layer entirely when no model rewriting or header modification requires it. No JSON decoding, no buffering, zero overhead.
 2. **Canonical Intermediate Representation (IR)**: Cross-protocol traffic enters an explicit canonical domain model (`internal/domain/llm`). Translations must convert wire protocols to canonical IR and back.
-3. **Deliberate Strict Boundaries**: **Never silently drop or approximate unsupported cross-protocol features.** If a feature or parameter cannot be mapped losslessly to the target provider, return an explicit `CompatibilityError` wrapping `ErrUnsupported` (both in `internal/handler`).
-4. **Pre-Commit Fallback & Non-Duplication**: Model route plans contain ordered fallback targets. Pre-commit failures (network errors, retryable 5xx, or compatibility errors detected before request execution) may fall through to the next candidate. Once response bytes or headers are committed downstream, or once a non-idempotent upstream call succeeds, fallback is strictly forbidden.
-5. **Zero CGO & Minimal Dependencies**: Persistence stays on pure-Go `modernc.org/sqlite` with CGO disabled. The HTTP edge is the `net/http` standard library only — do not introduce web frameworks, WebSocket libraries, or ORMs.
+3. **Deliberate Strict Boundaries**: **Never silently drop or approximate unsupported cross-protocol features.** If a feature or parameter cannot be mapped losslessly to the target provider, return an explicit `llm.CompatibilityError` wrapping `llm.ErrUnsupported` (both in `internal/domain/llm`).
+4. **Pre-Commit Fallback & Non-Duplication**: Model route plans contain ordered fallback targets. Pre-commit failures (network errors, retryable upstream statuses in `provider.RetryableStatus` — 429, 500, 502, 503, 504, 529 — or compatibility errors detected before request execution) may fall through to the next candidate. Once response bytes or headers are committed downstream, or once a non-idempotent upstream call succeeds, fallback is strictly forbidden.
+5. **Zero CGO & Minimal Dependencies**: Runtime persistence stays on pure-Go `modernc.org/sqlite` without CGO (`playwright-go` is test-only in `test/e2e`). The HTTP edge is the `net/http` standard library only — do not introduce web frameworks, WebSocket libraries, or ORMs.
 
 ---
 
@@ -29,27 +29,30 @@ router -> handler -> usecase -> repository -> domain/entity + domain/dto
 ```text
 kokekokkor/
 ├── cmd/kokekokkor/               # Main executable entrypoint
+├── docs/                         # OpenAPI 3.1 contract (`openapi.yaml`) and Redocly config (`redocly.yaml`)
 ├── internal/
 │   ├── router/                   # Flat route tree only (Deps/New); imports handler + pkg/middleware only
-│   ├── handler/                  # Thin HTTP edge, 9 dotted files (validate -> usecase -> respond only, no repository/SQL/secretbox; see handler/doc.go)
-│   ├── usecase/                  # Application services (catalog/credential/oauth/proxy contracts + services); entity/dto + domain only, no net/http, no handler
-│   ├── repository/               # Persistence contracts + SQLite store (catalog/credential/token/response_state); entity only
+│   ├── handler/                  # Thin HTTP edge, 9 dotted files (protocol/admin/oauth/runtime/translate/wire; see handler/doc.go)
+│   ├── usecase/                  # Application services (catalog/credential/oauth/gateway contracts + services); domain + dto/entity only, no net/http, no handler
+│   ├── repository/               # Persistence contracts + SQLite store (catalog/credential/token/response_state); domain models + secretbox, no net/http/usecase/handler
 │   ├── domain/                   # Pure business domain (zero transport/app imports)
-│   │   ├── dto/                  # Application DTOs + converters (ExchangeRequest, TokenSet, UpstreamRequest/Response)
+│   │   ├── dto/                  # Application DTOs (`ExchangeRequest`, `UpstreamRequest`/`Response`, `GatewayAttempt`/`Result`, `BackgroundResponseState`, `ProfileOptions`)
 │   │   ├── entity/               # Alias-only re-exports over catalog/provider/credential/oauth/llm/responsestate
 │   │   ├── catalog/              # Provider and model route domain objects
 │   │   ├── credential/           # Credential references & kinds
 │   │   ├── llm/                  # Canonical LLM IR (Request, Response, StreamEvent, Blocks)
 │   │   ├── oauth/                # OAuth tokens and provider profiles
-│   │   ├── provider/             # Target, Protocol, and Auth definitions
+│   │   ├── provider/             # Target, Protocol, Auth, and lock-free routing Table
 │   │   └── responsestate/        # Response state & conversation transcript models
 │   ├── archtest/                 # Parser-based layering guard (TestFlatCleanArch); run via go test
-│   ├── bootstrap/                # App wiring; uses flatrouter alias (routing.Table var is named router)
+│   ├── bootstrap/                # App wiring; uses flatrouter alias (*provider.Table var is named router)
 │   ├── config/                   # Configuration parsing (env vars & JSON payloads)
 │   ├── security/secretbox/       # AES-GCM 256 credential envelope encryption
 ├── pkg/
 │   ├── middleware/               # Shared HTTP middleware (auth, request ID, logging, writer)
-│   └── utils/                    # Shared transport-neutral helpers (apikey, request)
+│   └── utils/                    # Shared helpers (apikey constant-time compare, request ID, Bearer parsing)
+├── test/
+│   └── e2e/                      # End-to-end persistence, URL, and Playwright browser tests
 ```
 
 ---
@@ -59,11 +62,11 @@ kokekokkor/
 When implementing features or refactoring, strictly maintain the following invariants:
 
 ### 3.1. Routing & Fallbacks
-- Routing is lock-free for reads: `routing.Table` uses `sync/atomic.Pointer[snapshot]`. Never introduce locking on the `Resolve` read path.
-- The flat route tree lives in `internal/router` (`flatrouter.New(flatrouter.Deps{...})`; the `flatrouter` alias is required because bootstrap holds a `routing.Table` variable named `router`).
+- Routing is lock-free for reads: `provider.Table` (`internal/domain/provider`) uses `sync/atomic.Pointer[snapshot]`. Never introduce locking on the `Resolve` read path.
+- The flat route tree lives in `internal/router` (`flatrouter.New(flatrouter.Deps{...})`; the `flatrouter` alias is required because bootstrap holds a `*provider.Table` variable named `router`).
 - Upstream attempts must respect the fallback policy:
-  - Allowed: Pre-request compatibility rejection, connection refused, timeouts before upstream response, retryable 5xx status codes when `allowFallback == true`.
-  - Disallowed: Once the first response byte or header has been written to the client `http.ResponseWriter`, fallback is prohibited. Wrap post-commit errors with `translation.WrapResponse(err)`.
+  - Allowed: Pre-request compatibility rejection, connection refused, timeouts before upstream response, retryable upstream status codes (`provider.RetryableStatus`: 429, 500, 502, 503, 504, 529) when `allowFallback == true`.
+  - Disallowed: Once the first response byte or header has been written to the client `http.ResponseWriter`, fallback is prohibited. Wrap post-commit errors with `llm.WrapResponse(err)`.
 
 ### 3.2. Translation & Compatibility
 - Respect the canonical types in `internal/domain/llm`.
@@ -72,8 +75,8 @@ When implementing features or refactoring, strictly maintain the following invar
 
 ### 3.3. Security & Persistence
 - Credentials stored in SQLite must be sealed using `secretbox.Keyring.Seal`.
-- Additional Authenticated Data (AAD) must bind ciphertext to `(ProviderID, CredentialKind, KeyVersion)`.
-- The admin interface in `internal/handler/admin.handler.go` must preserve CSRF protection, secure cookie sessions, and HTTP security headers (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`). Never display raw secret keys in the UI.
+- Additional Authenticated Data (AAD) must bind ciphertext to `(ProviderID, Kind, KeyVersion)` (`credential.Ref` + active key version).
+- The admin interface in `internal/handler/admin.handler.go` must preserve CSRF protection, secure cookie sessions, and HTTP security headers (`Content-Security-Policy`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`). Never display raw secret keys in the UI.
 
 ### 3.4. Concurrency & Pure Go Constraints
 - All WebSocket code (RFC 6455 handshake, framing, control frames) lives in `internal/handler/wire.handler.go` and is pure Go. Do not import external WebSocket libraries.
@@ -86,11 +89,12 @@ When implementing features or refactoring, strictly maintain the following invar
 - Handler is thin by rule: validate the incoming request (wire decode, auth scope, bounded limits, compatibility check), send a `domain/dto` payload to `usecase`, then write the usecase result as the HTTP response only. Handler must not touch `repository`, `database/sql`, `modernc.org/sqlite`, or `secretbox` (archtest fails the build on violation); all persistence and sealing stay in `usecase`/`repository`.
 - Gateway delegation: protocol handlers own route resolution, native fast-path proxy, SSE/stream framing, and pre-commit fallback iteration; cross-protocol buffered attempts delegate the single translate -> upstream -> translate-back step to `usecase.GatewayService.ExecuteAttempt` via `handler.GatewayServiceExecutor` (translator/upstream/state adapters in `routing.handler.go`).
 - Application DTOs live only in `internal/domain/dto`; usecases and entities must not declare new DTO structs or `json:`/`form:`/`query:` tags. Pure business objects are re-exported (alias-only) from `internal/domain/entity`.
-- `internal/archtest.TestFlatCleanArch` enforces this with a parser-based import/tag guard. New flat-layer files must keep it green; do not widen its allow-lists to make code fit.
+- **No data-only structs outside the domain layer**: `internal/usecase` and `internal/repository` must declare zero method-less structs. Data shapes belong in `internal/domain/dto` or the owning `internal/domain/<area>` package. Exempt, each for a concrete reason: structs with receiver methods (Go requires a method to be declared in its receiver type's package, so they cannot move); consumer-side interfaces (they carry `net/http` types the domain layer may not import); `internal/handler` wire codecs and HTML view models (per §5, provider wire payloads stay in handler wire codecs); `internal/config` (parsing only — the config *shapes* live in `internal/domain/config` with `Config.Validate()`, and `internal/config` re-exports them as type aliases beside its env loaders); `internal/router.Deps` (wiring node that carries `net/http` handlers).
+- `internal/archtest.TestFlatCleanArch` enforces package-level forbidden-import rules (`mustNotImport` and `handlerNoPersistence`), AST struct-tag checks across `internal/usecase` and `internal/domain/entity`, and the no-data-only-struct rule for `internal/usecase` + `internal/repository`. New flat-layer files must keep it green; do not weaken those checks to make code fit. (The 9-file grouping and `net/http`-free `translate.handler.go` are `internal/handler/doc.go` conventions not checked per-file by `archtest`; `internal/domain/responsestate`'s `json:` tags are intentional persistence encoding and are not scanned by the tag check.)
 
 ### 3.6. Handler Constructor & Dispatch Style
 
-- **One constructor per handler:** each handler type exposes exactly one exported `New` constructor. Optional dependencies fold into its parameter list (variadic or explicit params, e.g. `NewOpenAIHandler(router, forwarder, realtime, translators...)`, `New(logger, client, store...)`). Twin constructors (`New`/`NewWith...`, `New`/`NewWithOptions`, exported/unexported pairs like `NewManageable`/`newManageableHandler`) are forbidden. `WithGateway` stays as the only chained option.
+- **One constructor per handler:** each handler type exposes exactly one exported `New` constructor. Optional dependencies fold into its parameter list (variadic or explicit params, e.g. `NewOpenAIHandler(router, forwarder, realtime, translators...)`, `New(logger, client, store...)`). Twin constructors (`New`/`NewWith...`, `New`/`NewWithOptions`, exported/unexported pairs like `NewManageable`/`newManageableHandler`) are forbidden. `WithGateway` stays as the only chained option. (Existing exception: `handler.NewWithLogger` in `internal/handler/admin.handler.go` constructs the OAuth callback handler.)
 - **Dispatch shape:** protocol handlers follow `ServeHTTP` -> `serveUpstreamAttempts` -> `serveNativeAttempt` plus per-upstream `serveXxxAttempt` helpers split into `Stream`/`Buffered` pairs. `serveNativeAttempt` reports `(done, err)`: `done=true` means the response was committed; `err` is always a pre-commit failure (`Forwarder.ServeHTTPTo` returns nil once headers commit).
 - **Scope:** applies to `internal/handler` protocol surfaces (OpenAI, Anthropic, Gemini), `Runtime`, and admin handlers. Encoder/proxy/adapter helpers (`New*Encoder`, `New*Proxy*`, `NewTransport`, `NewConn`) are not handler constructors and are out of scope.
 
@@ -110,6 +114,8 @@ Agents must run verification commands after every modification:
 | **Static Analysis** | `make vet` or `go vet ./...` | Enforces compiler and vet checks |
 | **Module Hygiene** | `make modcheck` or `go mod tidy -diff && go mod verify` | Ensures no unexpected module drift |
 | **Fuzz Smoke Pass** | `make fuzz` or CI fuzz command | Runs 10s fuzz seeds on wire decoders |
+| **Lint OpenAPI Spec** | `make api-lint` | Validates `docs/openapi.yaml` with Redocly CLI (`docs/redocly.yaml`) |
+| **Build API Docs** | `make api-docs` | Builds `docs/api.html` (gitignored) from `docs/openapi.yaml` |
 | **Build Binary** | `make build` | Builds `bin/kokekokkor` |
 | **Live Reload** | `make dev` or `air -c .air.toml` | Rebuilds into `./tmp/kokekokkor` on non-test Go/template edits |
 
@@ -118,15 +124,17 @@ Agents must run verification commands after every modification:
 - `go test ./internal/handler -run='^$' -fuzz='^FuzzDecodeChatRequest$' -fuzztime=10s`
 - `go test ./internal/handler -run='^$' -fuzz='^FuzzDecodeMessagesRequest$' -fuzztime=10s`
 - `go test ./internal/handler -run='^$' -fuzz='^FuzzDecodeGenerateContentRequest$' -fuzztime=10s`
+- `go test ./internal/handler -run='^$' -fuzz='^FuzzDecodeResponsesRequest$' -fuzztime=10s`
 
 ### Stack Pins
-- `go 1.27`, `modernc.org/sqlite v1.58.0` (CGO-disabled), admin CDN: `@tailwindcss/browser@4.1.18` + `htmx.org@4.0.2` (pinned with SRI hash in `internal/handler/admin.handler.go`).
+- `go 1.27`, `modernc.org/sqlite v1.58.0` (CGO-disabled at runtime; `github.com/mxschmitt/playwright-go v0.6201.1` for `test/e2e`), admin CDN: `@tailwindcss/browser@4.1.18` (no SRI) + `htmx.org@4.0.2` (pinned with SRI hash in `internal/handler/admin.handler.go`).
 
 ---
 
 ## 5. Coding Standards & Conventions
 
 - **Standard Library First**: Utilize standard library packages (`net/http`, `crypto/aes`, `crypto/cipher`, `log/slog`, `sync/atomic`). `net/http` stays out of `internal/usecase` / `internal/repository`; the HTTP edge is `net/http` with no framework layer.
-- **DTO Ownership**: Application contracts in `internal/domain/dto` (with converters like `ToDomainProvider`); provider wire payloads in `handler` wire codecs; `internal/domain/entity` is alias-only. Never add transport tags outside `domain/dto` and wire codecs.
+- **DTO Ownership**: Application contracts in `internal/domain/dto`; provider wire payloads in `handler` wire codecs; `internal/domain/entity` is alias-only. Never add transport tags outside `domain/dto` and wire codecs.
+- **Types Live in `internal/domain`**: do not declare a struct without methods in `internal/usecase` or `internal/repository` — put it in `internal/domain/dto` or `internal/domain/<area>` (enforced by `internal/archtest.TestFlatCleanArch`). A struct *with* methods stays in its owning layer, because Go requires each method to live in its receiver type's package; `internal/handler` wire codecs and `internal/config` structs are layer-local by design (§3.5 lists every exemption and its reason).
 - **Structured Logging**: Use `log/slog` for structured logging. Never use `fmt.Println` or standard `log` for runtime application logs.
-- **Error Wrapping**: Always wrap errors with `%w` where contextual information aids debugging (`fmt.Errorf("do something: %w", err)`). Use sentinel errors (`ErrUnsupported`, `ErrNoRoute`) with `errors.Is`.
+- **Error Wrapping**: Always wrap errors with `%w` where contextual information aids debugging (`fmt.Errorf("do something: %w", err)`). Use sentinel errors (`llm.ErrUnsupported`, `provider.ErrNoRoute`) with `errors.Is`.

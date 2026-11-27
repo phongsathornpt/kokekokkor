@@ -6,23 +6,14 @@ import (
 	"net/url"
 	"os"
 	"strings"
+
+	domainconfig "github.com/phongsathornpt/kokekokkor/internal/domain/config"
 )
 
-type OAuthProfile struct {
-	Kind                string            `json:"kind,omitempty"`
-	ProviderID          string            `json:"provider_id"`
-	ClientID            string            `json:"client_id"`
-	AuthorizationURL    string            `json:"authorization_url,omitempty"`
-	TokenURL            string            `json:"token_url,omitempty"`
-	Scopes              []string          `json:"scopes,omitempty"`
-	AuthorizationParams map[string]string `json:"authorization_params,omitempty"`
-}
-
-type OAuth struct {
-	PublicBaseURL  string
-	GeminiClientID string
-	Profiles       []OAuthProfile
-}
+type (
+	OAuth        = domainconfig.OAuth
+	OAuthProfile = domainconfig.OAuthProfile
+)
 
 func LoadOAuth() (OAuth, bool, error) {
 	cfg := OAuth{

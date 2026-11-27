@@ -10,11 +10,9 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/credential"
 )
 
-type Encrypted struct {
-	KeyVersion string
-	Nonce      []byte
-	Ciphertext []byte
-}
+// Encrypted is the sealed credential envelope. Its shape is owned by the
+// domain layer; this alias keeps the wire/persistence code readable.
+type Encrypted = credential.Envelope
 
 type Keyring struct {
 	active string
