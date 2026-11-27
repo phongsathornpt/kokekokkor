@@ -1,7 +1,7 @@
 APP := kokekokkor
 FUZZ_TIME ?= 10s
 
-.PHONY: run dev test race fuzz modcheck vet build api-lint api-docs
+.PHONY: run dev test race fuzz modcheck vet lint build api-lint api-docs
 
 run:
 	go run ./cmd/kokekokkor
@@ -32,6 +32,14 @@ modcheck:
 
 vet:
 	go vet ./...
+
+# staticcheck is pinned so a release cannot start failing CI on its own. The
+# tool is installed outside the module graph; staticcheck.conf owns the check
+# set. See the ST1005 note in that file for the one exemption.
+STATICCHECK_VERSION := 2026.2.2
+
+lint:
+	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 
 # docs/openapi.yaml is the source of truth for the gateway's own surface plus
 # the facade contracts. Lint runs through npx so there is no new Go or Node

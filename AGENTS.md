@@ -112,6 +112,7 @@ Agents must run verification commands after every modification:
 | **Race Detection** | `make race` or `go test -race ./...` | Verifies concurrency safety |
 | **Code Formatting** | `gofmt -w .` | Enforces standard Go formatting |
 | **Static Analysis** | `make vet` or `go vet ./...` | Enforces compiler and vet checks |
+| **Lint** | `make lint` | Runs staticcheck (`staticcheck.conf` at repo root; pinned via `go run`) |
 | **Module Hygiene** | `make modcheck` or `go mod tidy -diff && go mod verify` | Ensures no unexpected module drift |
 | **Fuzz Smoke Pass** | `make fuzz` or CI fuzz command | Runs 10s fuzz seeds on wire decoders |
 | **Lint OpenAPI Spec** | `make api-lint` | Validates `docs/openapi.yaml` with Redocly CLI (`docs/redocly.yaml`) |
