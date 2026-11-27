@@ -27,12 +27,16 @@ type Deps struct {
 // New builds the gateway route tree.
 func New(deps Deps) http.Handler {
 	mux := http.NewServeMux()
+	// Health answers are never cacheable: a shared cache must not keep serving
+	// "ready" after the instance has gone unready.
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		if deps.Ready != nil && !deps.Ready() {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusServiceUnavailable)
