@@ -27,6 +27,7 @@ func TestFlatCleanArch(t *testing.T) {
 		"internal/domain/dto":    "dto",
 		"internal/domain/entity": "entity",
 		"internal/domain/config": "config",
+		"pkg/middleware":         "middleware",
 	}
 	imports := map[string][]string{}
 	files := map[string][]string{}
@@ -61,6 +62,10 @@ func TestFlatCleanArch(t *testing.T) {
 		"internal/domain/entity": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},
 		"internal/domain/dto":    {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},
 		"internal/domain/config": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol", "internal/config", "net/http", "database/sql"},
+		// pkg/middleware is shared HTTP plumbing that sits below every layer:
+		// it may depend on the domain (request-id sanitising, bearer parsing,
+		// constant-time comparison) but never on application layers.
+		"pkg/middleware": {"internal/handler", "internal/usecase", "internal/repository", "internal/router"},
 	}
 	handlerNoPersistence := map[string]bool{
 		"database/sql":       true,

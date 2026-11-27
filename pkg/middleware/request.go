@@ -1,7 +1,12 @@
-package utils
+package middleware
 
+// request.go holds the protocol-agnostic request helpers the middleware needs:
+// correlation-ID sanitising and bearer-token parsing. They live here rather
+// than in a separate pkg/utils package because middleware is the only consumer;
+// a single-consumer package is indirection, not reuse.
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"strings"
 )
@@ -10,12 +15,12 @@ import (
 // echoed into responses and structured logs.
 const maxRequestIDLength = 128
 
-// RequestID returns the client-supplied correlation ID when it is a sane
-// token, and a freshly generated one otherwise. Only hex characters are
+// SanitizeRequestID returns the client-supplied correlation ID when it is a
+// sane token, and a freshly generated one otherwise. Only hex characters are
 // accepted: a client value is echoed into the response and into slog, so
 // arbitrary printable text (spaces, quotes, control characters) has no reason
 // to travel any further.
-func RequestID(header string) string {
+func SanitizeRequestID(header string) string {
 	header = strings.TrimSpace(header)
 	if header != "" && len(header) <= maxRequestIDLength && isHexToken(header) {
 		return header
@@ -52,4 +57,15 @@ func BearerToken(header string) (string, bool) {
 		return "", false
 	}
 	return token, true
+}
+
+// APIKeyEqual compares a presented key against the configured one in constant
+// time, and rejects empty or length-mismatched candidates up front. Comparing
+// lengths first is not a leak: the expected length is fixed by configuration,
+// and it prevents ConstantTimeCompare from returning early on unequal slices.
+func APIKeyEqual(got, expected string) bool {
+	if got == "" || len(got) != len(expected) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(expected)) == 1
 }

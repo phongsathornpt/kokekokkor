@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
-
-	"github.com/phongsathornpt/kokekokkor/pkg/utils"
 )
 
 // authChallenge is the RFC 9110 §15.5.2 challenge sent with every 401. All
@@ -18,8 +16,8 @@ func BearerAuth(expected string, next http.Handler) http.Handler {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		token, ok := utils.BearerToken(r.Header.Get("Authorization"))
-		if !ok || !utils.APIKeyEqual(token, expected) {
+		token, ok := BearerToken(r.Header.Get("Authorization"))
+		if !ok || !APIKeyEqual(token, expected) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("WWW-Authenticate", authChallenge)
 			w.WriteHeader(http.StatusUnauthorized)
@@ -43,11 +41,11 @@ func AnthropicKeyAuth(expected string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get("X-Api-Key")
 		if token == "" {
-			if bearer, ok := utils.BearerToken(r.Header.Get("Authorization")); ok {
+			if bearer, ok := BearerToken(r.Header.Get("Authorization")); ok {
 				token = bearer
 			}
 		}
-		if !utils.APIKeyEqual(token, expected) {
+		if !APIKeyEqual(token, expected) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("WWW-Authenticate", authChallenge)
 			w.WriteHeader(http.StatusUnauthorized)
@@ -74,11 +72,11 @@ func GeminiKeyAuth(expected string, next http.Handler) http.Handler {
 			token = r.URL.Query().Get("key")
 		}
 		if token == "" {
-			if bearer, ok := utils.BearerToken(strings.TrimSpace(r.Header.Get("Authorization"))); ok {
+			if bearer, ok := BearerToken(strings.TrimSpace(r.Header.Get("Authorization"))); ok {
 				token = bearer
 			}
 		}
-		if !utils.APIKeyEqual(token, expected) {
+		if !APIKeyEqual(token, expected) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("WWW-Authenticate", authChallenge)
 			w.WriteHeader(http.StatusUnauthorized)
