@@ -51,7 +51,7 @@ func (r *SQLiteCredentialRepository) Get(ctx context.Context, ref credential.Ref
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}
-	var encrypted secretbox.Encrypted
+	var encrypted credential.Envelope
 	err := r.db.QueryRowContext(ctx,
 		`SELECT key_version, nonce, ciphertext FROM credentials WHERE provider_id = ? AND kind = ?`,
 		ref.ProviderID, string(ref.Kind),
