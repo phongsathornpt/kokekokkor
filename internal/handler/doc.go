@@ -25,10 +25,10 @@
 // Stream/Buffered pairs. serveNativeAttempt reports (done, err): done=true
 // means the response was committed; err is always a pre-commit failure.
 //
-// Single-package rule: handler stays one Go package (9 files + tests). Do not
-// introduce handler subpackages; runtime needs codecs and handlers need
-// runtime/translate, so a split would cycle. Grouping is one dotted file per
-// surface, enforced by archtest.TestFlatCleanArch:
+// Single-package rule: handler stays one Go package. Do not introduce handler
+// subpackages; runtime needs codecs and handlers need runtime, so a split would
+// cycle. Grouping is one dotted file per surface, enforced by
+// archtest.TestFlatCleanArch:
 //
 //  1. openai.handler.go — OpenAI surface: entrypoint dispatch, chat/completions,
 //     responses, stored state, realtime, codecs, compat proxy.
@@ -37,14 +37,14 @@
 //  3. gemini.handler.go — Gemini surface: entrypoint dispatch,
 //     generateContent->openai/anthropic, codecs, live, proxy.
 //  4. health.handler.go — Health/redirect edge.
-//  5. translate.handler.go — Pure canonical IR mapping (internal/domain/llm only, net/http-free).
-//  6. runtime.handler.go — Translation runtime orchestration, fallback, background/conversation/state.
-//  7. routing.handler.go — Route table, upstream envelope, shared forward helpers.
-//  8. admin.handler.go — Admin/OAuth/server/auth edge surfaces.
-//  9. wire.handler.go — Shared wire/transport (SSE, wire utils, WS).
+//  5. runtime.handler.go — Translation runtime orchestration, fallback, background/conversation/state.
+//  6. routing.handler.go — Route table, upstream envelope, shared forward helpers.
+//  7. admin.handler.go — Admin/OAuth/server/auth edge surfaces.
+//  8. wire.handler.go — Shared wire/transport (SSE, wire utils, WS).
 //
-// translate.handler.go must stay net/http-free; runtime/endpoint files own
-// all HTTP/response-commit behavior and pre-commit fallback decisions.
+// Pure canonical IR mapping lives in internal/translate (see that package's
+// doc); this package only calls it and owns all HTTP/response-commit behavior
+// and pre-commit fallback decisions.
 //
 // Gateway delegation: handlers resolve the route plan and iterate fallbacks;
 // each cross-protocol buffered attempt delegates translate -> upstream ->
