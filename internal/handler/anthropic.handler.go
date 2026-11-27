@@ -173,7 +173,7 @@ func NewAnthropicProxyWithBearerTokenResolver(logger *slog.Logger, defaultVersio
 	return &AnthropicProxy{Proxy: *NewProxy(Options{
 		Logger:          logger,
 		Label:           "Anthropic",
-		StripHeaders:    []string{"Authorization", "X-Api-Key", "X-Kokekokkor-Provider"},
+		StripHeaders:    []string{"Authorization", "X-Api-Key"},
 		DefaultHeaders:  map[string]string{"Anthropic-Version": defaultVersion},
 		ApplyCredential: anthropicApplyCredential,
 	}, bearerTokens)}

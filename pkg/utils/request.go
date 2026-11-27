@@ -6,16 +6,36 @@ import (
 	"strings"
 )
 
+// maxRequestIDLength caps how much of a client-supplied correlation ID is
+// echoed into responses and structured logs.
+const maxRequestIDLength = 128
+
+// RequestID returns the client-supplied correlation ID when it is a sane
+// token, and a freshly generated one otherwise. Only hex characters are
+// accepted: a client value is echoed into the response and into slog, so
+// arbitrary printable text (spaces, quotes, control characters) has no reason
+// to travel any further.
 func RequestID(header string) string {
 	header = strings.TrimSpace(header)
-	if header != "" && len(header) <= 128 {
+	if header != "" && len(header) <= maxRequestIDLength && isHexToken(header) {
 		return header
 	}
 	var raw [12]byte
 	if _, err := rand.Read(raw[:]); err != nil {
-		return header
+		return ""
 	}
 	return hex.EncodeToString(raw[:])
+}
+
+func isHexToken(value string) bool {
+	for index := 0; index < len(value); index++ {
+		switch c := value[index]; {
+		case c >= '0' && c <= '9', c >= 'a' && c <= 'f', c >= 'A' && c <= 'F':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func BearerToken(header string) (string, bool) {
