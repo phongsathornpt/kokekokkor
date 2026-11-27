@@ -38,9 +38,17 @@ func isHexToken(value string) bool {
 	return true
 }
 
+// BearerToken extracts the credentials from an "Authorization: Bearer <token>"
+// header. RFC 7235 allows optional whitespace between the scheme and the
+// credentials, so a run of spaces after "Bearer" is trimmed rather than being
+// treated as part of the token.
 func BearerToken(header string) (string, bool) {
 	scheme, token, ok := strings.Cut(strings.TrimSpace(header), " ")
-	if !ok || !strings.EqualFold(scheme, "Bearer") || token == "" {
+	if !ok || !strings.EqualFold(scheme, "Bearer") {
+		return "", false
+	}
+	token = strings.TrimSpace(token)
+	if token == "" {
 		return "", false
 	}
 	return token, true

@@ -8,6 +8,11 @@ import (
 	"github.com/phongsathornpt/kokekokkor/pkg/utils"
 )
 
+// authChallenge is the RFC 9110 §15.5.2 challenge sent with every 401. All
+// three protocol middlewares accept an "Authorization: Bearer <key>" fallback,
+// so one Bearer challenge covers each of them.
+const authChallenge = `Bearer realm="kokekokkor"`
+
 func BearerAuth(expected string, next http.Handler) http.Handler {
 	if expected == "" {
 		return next
@@ -16,6 +21,7 @@ func BearerAuth(expected string, next http.Handler) http.Handler {
 		token, ok := utils.BearerToken(r.Header.Get("Authorization"))
 		if !ok || !utils.APIKeyEqual(token, expected) {
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("WWW-Authenticate", authChallenge)
 			w.WriteHeader(http.StatusUnauthorized)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"error": map[string]any{
@@ -43,6 +49,7 @@ func AnthropicKeyAuth(expected string, next http.Handler) http.Handler {
 		}
 		if !utils.APIKeyEqual(token, expected) {
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("WWW-Authenticate", authChallenge)
 			w.WriteHeader(http.StatusUnauthorized)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"type": "error",
@@ -73,6 +80,7 @@ func GeminiKeyAuth(expected string, next http.Handler) http.Handler {
 		}
 		if !utils.APIKeyEqual(token, expected) {
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("WWW-Authenticate", authChallenge)
 			w.WriteHeader(http.StatusUnauthorized)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"error": map[string]any{

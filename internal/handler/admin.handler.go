@@ -1052,6 +1052,9 @@ func NewWithLogger(service OAuthService, providers map[string]domainoauth.Provid
 }
 
 func (h *oauthCallbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// OAuth start/callback responses carry one-time authorization state and must
+	// never be stored by a shared cache.
+	w.Header().Set("Cache-Control", "no-store")
 	providerID := r.PathValue("provider")
 	provider, ok := h.providers[providerID]
 	if !ok {
