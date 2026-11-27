@@ -218,7 +218,7 @@ func NewOpenAICompatProxyWithBearerTokenResolver(logger *slog.Logger, bearerToke
 	return &OpenAICompatProxy{Proxy: *NewProxy(Options{
 		Logger:          logger,
 		Label:           "OpenAI-compatible",
-		StripHeaders:    []string{"Authorization", "X-Kokekokkor-Provider"},
+		StripHeaders:    []string{"Authorization"},
 		ApplyCredential: openaicompatApplyCredential,
 	}, bearerTokens)}
 }

@@ -224,7 +224,7 @@ func NewGeminiProxyWithBearerTokenResolver(logger *slog.Logger, bearerTokens Bea
 	return &GeminiProxy{Proxy: *NewProxy(Options{
 		Logger:          logger,
 		Label:           "Gemini",
-		StripHeaders:    []string{"Authorization", "X-Goog-Api-Key", "X-Kokekokkor-Provider"},
+		StripHeaders:    []string{"Authorization", "X-Goog-Api-Key"},
 		StripQueryKeys:  []string{"key"},
 		ApplyCredential: geminiApplyCredential,
 	}, bearerTokens)}

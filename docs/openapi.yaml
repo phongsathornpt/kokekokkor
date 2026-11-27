@@ -700,8 +700,11 @@ paths:
       tags: [Admin - Credentials]
       summary: Delete stored OAuth tokens for a provider.
       description: |
-        Issued by htmx as `hx-delete`, so the CSRF token arrives in the request
-        body rather than a JSON header.
+        Issued by htmx as `hx-delete`. htmx encodes form values for `GET` and
+        `DELETE` into query parameters rather than a request body, so the CSRF
+        token arrives either in the `X-CSRF-Token` header or as a `csrf_token`
+        query parameter. A `csrf_token` form field in the body is never read and
+        is answered `403`.
       security:
         - AdminSession: []
       parameters:
@@ -1225,13 +1228,19 @@ components:
       type: object
       required: [error]
       description: |
-        The gateway's generic error shape, used only by the OAuth routes. Note
-        that it is a bare string, unlike the three vendor envelopes.
+        The gateway's generic error shape, used only by the OAuth routes. The
+        message is nested so the shape stays an object, matching how the three
+        vendor envelopes nest their message, rather than a bare string.
       properties:
         error:
-          type: string
+          type: object
+          required: [message]
+          properties:
+            message:
+              type: string
       examples:
-        - error: unknown OAuth provider
+        - error:
+            message: unknown OAuth provider
     OpenAIError:
       type: object
       required: [error]

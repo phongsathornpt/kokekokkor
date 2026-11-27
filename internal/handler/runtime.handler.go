@@ -140,22 +140,13 @@ func (r *Runtime) AnthropicMessagesToOpenAI(ctx context.Context, target provider
 	return response, nil
 }
 
+// translatedHeaders copies the upstream headers worth forwarding onto a
+// translated (non-streaming) response. The header set and the X-Request-ID
+// rename live in routing.handler.go; only Content-Type differs between the
+// buffered and streaming variants.
 func translatedHeaders(source http.Header) http.Header {
 	header := make(http.Header)
-	for _, key := range []string{
-		"Retry-After",
-		"X-Request-ID",
-		"RateLimit-Limit",
-		"RateLimit-Remaining",
-		"RateLimit-Reset",
-		"X-RateLimit-Limit",
-		"X-RateLimit-Remaining",
-		"X-RateLimit-Reset",
-	} {
-		if value := source.Get(key); value != "" {
-			header.Set(key, value)
-		}
-	}
+	CopyPassthroughHeaders(header, source)
 	header.Set("Content-Type", "application/json")
 	return header
 }
@@ -1988,22 +1979,10 @@ func streamRequestHeaders(source http.Header) http.Header {
 	return header
 }
 
+// translatedStreamHeaders is translatedHeaders for an SSE response.
 func translatedStreamHeaders(source http.Header) http.Header {
 	header := make(http.Header)
-	for _, key := range []string{
-		"Retry-After",
-		"X-Request-ID",
-		"RateLimit-Limit",
-		"RateLimit-Remaining",
-		"RateLimit-Reset",
-		"X-RateLimit-Limit",
-		"X-RateLimit-Remaining",
-		"X-RateLimit-Reset",
-	} {
-		if value := source.Get(key); value != "" {
-			header.Set(key, value)
-		}
-	}
+	CopyPassthroughHeaders(header, source)
 	header.Set("Content-Type", "text/event-stream")
 	header.Set("Cache-Control", "no-cache")
 	return header

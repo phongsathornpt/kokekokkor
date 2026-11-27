@@ -201,7 +201,7 @@ func (h *manageableAdminHandler) createProvider(w http.ResponseWriter, r *http.R
 		writeMutationError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	mutationOK(w)
+	created(w, r, "/admin#providers")
 }
 
 func (h *manageableAdminHandler) updateProvider(w http.ResponseWriter, r *http.Request) {
@@ -349,6 +349,19 @@ func (h *manageableAdminHandler) deleteRoute(w http.ResponseWriter, r *http.Requ
 func mutationOK(w http.ResponseWriter) {
 	w.Header().Set("HX-Refresh", "true")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// created answers a resource-creating mutation. htmx gets the 204 + HX-Refresh
+// encoding it needs (204 is in htmx's noSwap list, so HX-Refresh drives the
+// reload); a client that is not htmx gets the RFC 9110 answer for a create so
+// this is distinguishable from an idempotent update.
+func created(w http.ResponseWriter, r *http.Request, location string) {
+	if r.Header.Get("HX-Request") != "" {
+		mutationOK(w)
+		return
+	}
+	w.Header().Set("Location", location)
+	w.WriteHeader(http.StatusCreated)
 }
 
 var mutationErrorTemplate = template.Must(template.New("admin-mutation-error").Parse(`<div class="alert rounded-lg border border-red-900 bg-red-950 p-2.5 text-red-300" role="alert">{{.Message}}</div>`))
@@ -542,7 +555,7 @@ func (a *SessionAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case http.MethodPost:
 			a.login(w, r)
 		default:
-			w.WriteHeader(http.StatusMethodNotAllowed)
+			writeMethodNotAllowed(w, "GET, HEAD, POST")
 		}
 		return
 	}
@@ -565,7 +578,7 @@ func (a *SessionAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if r.URL.Path == "/admin/logout" {
 		if r.Method != http.MethodPost {
-			w.WriteHeader(http.StatusMethodNotAllowed)
+			writeMethodNotAllowed(w, "POST")
 			return
 		}
 		if !csrfEqual(r, session.CSRF) {
@@ -1097,7 +1110,15 @@ func (h *oauthCallbackHandler) callbackURL(providerID string) string {
 func writeError(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"message": message}})
+}
+
+// writeMethodNotAllowed answers 405 with the Allow header RFC 9110 §15.5.10
+// requires, matching what the standard mux already emits elsewhere on this
+// listener.
+func writeMethodNotAllowed(w http.ResponseWriter, allow string) {
+	w.Header().Set("Allow", allow)
+	http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 }
 
 func loopback(host string) bool {

@@ -255,11 +255,12 @@ func FlushCopy(w http.ResponseWriter, r io.Reader) error {
 	}
 }
 
-// passthroughHeaders carries correlation and rate-limit signals from the
-// upstream response to the downstream client without leaking upstream
-// internals (auth, cookies, provider-specific internals stay stripped).
+// passthroughHeaders carries rate-limit signals from the upstream response to
+// the downstream client without leaking upstream internals (auth, cookies, and
+// provider-specific internals stay stripped). X-Request-ID is deliberately
+// absent: the gateway owns that header and the upstream's value is forwarded
+// under X-Upstream-Request-ID instead, so a client never receives two values.
 var passthroughHeaders = []string{
-	"X-Request-ID",
 	"Retry-After",
 	"RateLimit-Limit",
 	"RateLimit-Remaining",
@@ -289,6 +290,17 @@ func CopyPassthroughHeaders(dst, src http.Header) {
 			dst.Set(key, value)
 		}
 	}
+	copyUpstreamRequestID(dst, src)
+}
+
+// copyUpstreamRequestID keeps the upstream's correlation ID without colliding
+// with the gateway's own. The gateway ID set by middleware.RequestID is
+// authoritative for the client, so the upstream value moves to a distinct name
+// that is visible in logs and on a provider support ticket.
+func copyUpstreamRequestID(dst, src http.Header) {
+	if upstreamID := src.Get("X-Request-ID"); upstreamID != "" {
+		dst.Set("X-Upstream-Request-ID", upstreamID)
+	}
 }
 
 func CopyTranslatedHeaders(dst, src http.Header) {
@@ -307,9 +319,7 @@ func CopyRetryAfter(dst, src http.Header) {
 	if retryAfter := src.Get("Retry-After"); retryAfter != "" {
 		dst.Set("Retry-After", retryAfter)
 	}
-	if requestID := src.Get("X-Request-ID"); requestID != "" {
-		dst.Set("X-Request-ID", requestID)
-	}
+	copyUpstreamRequestID(dst, src)
 }
 
 func TranslatedStreamError(body io.Reader, status int) (string, error) {
@@ -472,8 +482,15 @@ func (p *Proxy) ServeHTTPTo(w http.ResponseWriter, r *http.Request, target provi
 	base := p.reverseProxy(upstreamURL)
 	proxy := *base
 	var forwardErr error
+	// Headers the gateway owns must be rebuilt from the upstream response
+	// rather than created by the proxy's internal copy, which appends and would
+	// hand the client two values for one correlation ID.
+	proxy.ModifyResponse = upstreamHeaderRewriter
 	if allowFallback {
 		proxy.ModifyResponse = func(response *http.Response) error {
+			if err := upstreamHeaderRewriter(response); err != nil {
+				return err
+			}
 			if RetryableStatus(response.StatusCode) {
 				return retryableStatusError{label: p.label, statusCode: response.StatusCode}
 			}
@@ -528,6 +545,18 @@ func (p *Proxy) ServeHTTPTo(w http.ResponseWriter, r *http.Request, target provi
 	p.apply(req, bearerToken, target)
 	proxy.ServeHTTP(w, req)
 	return forwardErr
+}
+
+// upstreamHeaderRewriter keeps the gateway's correlation ID authoritative on
+// the native proxy path. httputil.ReverseProxy's internal copyHeader uses
+// Header.Add, so an upstream X-Request-ID would otherwise append to the value
+// middleware.RequestID already wrote; move it to X-Upstream-Request-ID instead.
+func upstreamHeaderRewriter(response *http.Response) error {
+	if upstreamID := response.Header.Get("X-Request-ID"); upstreamID != "" {
+		response.Header.Set("X-Upstream-Request-ID", upstreamID)
+		response.Header.Del("X-Request-ID")
+	}
+	return nil
 }
 
 func (p *Proxy) logPrefix() string {
