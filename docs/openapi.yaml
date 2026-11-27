@@ -24,6 +24,11 @@ info:
     That is deliberate, not an oversight: a client using the official OpenAI SDK
     must receive the OpenAI error shape, and likewise for Anthropic and Gemini.
     Standardising them across facades would break drop-in compatibility.
+
+    The listener speaks server-to-server: it emits no `Access-Control-Allow-*`
+    headers and does not answer `OPTIONS` preflight, so a browser page served
+    from another origin cannot call it directly. That is deliberate; see the
+    `no-cors-headers` entry in `x-known-gaps`.
   license:
     name: See repository LICENSE
     identifier: NOASSERTION
@@ -1449,6 +1454,19 @@ components:
               code: no_route
 
 x-known-gaps:
+  - id: no-cors-headers
+    severity: by-design
+    summary: |
+      The listener emits no `Access-Control-Allow-*` headers and does not answer
+      `OPTIONS` preflight requests. Browser clients on another origin cannot call
+      it directly. This is intentional: the gateway authenticates with a
+      long-lived bearer key, and permissive CORS would let any page in a
+      browser holding that key spend it. Callers are expected to be servers or
+      local tools, where CORS does not apply.
+    suggestedFix: |
+      None planned. An integrator who genuinely needs a browser origin should
+      put a reverse proxy in front that terminates CORS for the specific
+      allow-listed origin, rather than opening the gateway to all origins.
   - id: messages-method-fallthrough
     severity: medium
     summary: |

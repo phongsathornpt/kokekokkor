@@ -44,12 +44,14 @@ Unsupported cross-protocol semantics fail explicitly rather than being silently 
 
 Because the facades are transparent, the three error envelopes differ on purpose: an OpenAI SDK must receive the OpenAI shape, an Anthropic SDK the Anthropic shape. Making them uniform would break drop-in compatibility.
 
+The listener is server-to-server: it emits no `Access-Control-Allow-*` headers and does not answer `OPTIONS` preflight requests, so a browser page served from another origin cannot call it directly. That is deliberate — the gateway authenticates with a long-lived bearer key, and permissive CORS would let any page in a browser that holds the key spend it. If a browser origin really is needed, terminate CORS in a reverse proxy in front of the gateway for that one allow-listed origin.
+
 ```bash
 make api-lint   # validate the spec (Redocly, via npx)
 make api-docs   # render docs/api.html
 ```
 
-The spec also carries an `x-known-gaps` extension listing contract defects found while writing it, such as non-POST `/v1/messages` falling through to the OpenAI façade instead of returning 405.
+The spec also carries an `x-known-gaps` extension listing contract defects found while writing it, such as non-POST `/v1/messages` falling through to the OpenAI façade instead of returning 405, alongside behaviours that are deliberate and will not change (for example `no-cors-headers`).
 
 ## Quick start
 
