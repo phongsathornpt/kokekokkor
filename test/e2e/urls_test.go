@@ -776,6 +776,37 @@ func TestE2E_AnthropicURLs(t *testing.T) {
 		}
 	})
 
+	t.Run("GET /v1/messages returns 405 in the Anthropic envelope", func(t *testing.T) {
+		req, _ := http.NewRequest(http.MethodGet, env.serverURL+"/v1/messages", nil)
+		req.Header.Set("X-Api-Key", env.gatewayKey)
+		resp, err := env.client.Do(req)
+		if err != nil {
+			t.Fatalf("Do() error = %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusMethodNotAllowed {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusMethodNotAllowed)
+		}
+		if got := resp.Header.Get("Allow"); got != http.MethodPost {
+			t.Fatalf("Allow = %q, want %q", got, http.MethodPost)
+		}
+		var payload struct {
+			Type  string `json:"type"`
+			Error struct {
+				Type string `json:"type"`
+			} `json:"error"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+			t.Fatalf("decode error envelope: %v", err)
+		}
+		// The OpenAI facade would answer {"error":{"message":...}} with no
+		// top-level "type", which is exactly the mix-up this guards.
+		if payload.Type != "error" || payload.Error.Type == "" {
+			t.Fatalf("envelope = %+v, want an Anthropic error envelope", payload)
+		}
+	})
+
 	t.Run("POST /v1/messages authenticated with X-Api-Key proxies to Anthropic upstream", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, env.serverURL+"/v1/messages", strings.NewReader(`{"model":"claude-3-5-sonnet","max_tokens":100,"messages":[{"role":"user","content":"hi"}]}`))
 		req.Header.Set("Content-Type", "application/json")
