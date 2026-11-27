@@ -51,7 +51,7 @@ make api-lint   # validate the spec (Redocly, via npx)
 make api-docs   # render docs/api.html
 ```
 
-The spec also carries an `x-known-gaps` extension listing contract defects found while writing it, such as non-POST `/v1/messages` falling through to the OpenAI façade instead of returning 405, alongside behaviours that are deliberate and will not change (for example `no-cors-headers`).
+The spec also carries an `x-known-gaps` extension listing contract defects found while writing it, alongside behaviours that are deliberate and will not change (for example `no-cors-headers`).
 
 ## Quick start
 

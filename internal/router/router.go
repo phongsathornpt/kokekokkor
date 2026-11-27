@@ -64,8 +64,13 @@ func New(deps Deps) http.Handler {
 	if auth == nil {
 		auth = handler.StdAuthenticator{Key: deps.GatewayAPIKey}
 	}
-	mux.Handle("POST /v1/messages", auth.WrapAnthropic(deps.Anthropic))
-	mux.Handle("POST /v1/messages/count_tokens", auth.WrapAnthropic(deps.Anthropic))
+	// /v1/messages and /v1/messages/count_tokens are registered without a
+	// method qualifier on purpose. With a POST-only pattern, a GET falls
+	// through to the method-agnostic /v1/ prefix and gets answered by the
+	// OpenAI facade in the wrong envelope. Claiming the paths here lets the
+	// Anthropic handler own every method and answer 405 itself.
+	mux.Handle("/v1/messages/count_tokens", auth.WrapAnthropic(deps.Anthropic))
+	mux.Handle("/v1/messages", auth.WrapAnthropic(deps.Anthropic))
 	mux.Handle("/v1beta/", auth.WrapGemini(deps.Gemini))
 	mux.Handle("/v1beta", auth.WrapGemini(deps.Gemini))
 	mux.Handle("/v1/", auth.WrapBearer(deps.OpenAI))

@@ -969,12 +969,10 @@ paths:
       tags: [Passthrough - Anthropic]
       summary: Anthropic Messages API.
       description: |
-        Registered as the exact pattern `POST /v1/messages`, which takes
-        precedence over the `/v1/` prefix.
-
-        A non-POST request to this path does not produce 405. It fails to match
-        the method-qualified pattern, falls through to the method-agnostic
-        `/v1/` prefix, and is handled by the OpenAI facade. See `x-known-gaps`.
+        Registered as the exact path `/v1/messages`, without a method
+        qualifier, so it takes precedence over the `/v1/` prefix for every
+        method. The handler accepts POST only: any other method is rejected
+        inline with `405` and `Allow: POST`, in the Anthropic error envelope.
       security:
         - AnthropicKey: []
         - GatewayBearer: []
@@ -1004,6 +1002,19 @@ paths:
                 $ref: '#/components/schemas/AnthropicError'
         '401':
           $ref: '#/components/responses/GatewayUnauthorizedAnthropic'
+        '405':
+          description: |
+            Non-POST request. Answered by the gateway, not relayed, with
+            `Allow: POST` and the Anthropic error envelope.
+          headers:
+            Allow:
+              schema:
+                type: string
+              description: Always `POST`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnthropicError'
         '4XX':
           description: Any other upstream client error, relayed unchanged.
           content:
@@ -1022,6 +1033,10 @@ paths:
       operationId: anthropicCountTokens
       tags: [Passthrough - Anthropic]
       summary: Anthropic token counting.
+      description: |
+        Registered as the exact path `/v1/messages/count_tokens`, without a
+        method qualifier, so it takes precedence over the `/v1/` prefix for
+        every method. POST only; other methods get `405` with `Allow: POST`.
       security:
         - AnthropicKey: []
         - GatewayBearer: []
@@ -1042,6 +1057,19 @@ paths:
                 type: object
         '401':
           $ref: '#/components/responses/GatewayUnauthorizedAnthropic'
+        '405':
+          description: |
+            Non-POST request. Answered by the gateway, not relayed, with
+            `Allow: POST` and the Anthropic error envelope.
+          headers:
+            Allow:
+              schema:
+                type: string
+              description: Always `POST`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnthropicError'
         '4XX':
           description: Any other upstream client error, relayed unchanged.
           content:
@@ -1467,18 +1495,6 @@ x-known-gaps:
       None planned. An integrator who genuinely needs a browser origin should
       put a reverse proxy in front that terminates CORS for the specific
       allow-listed origin, rather than opening the gateway to all origins.
-  - id: messages-method-fallthrough
-    severity: medium
-    summary: |
-      `/v1/messages` and `/v1/messages/count_tokens` are registered as POST
-      patterns. A non-POST request to either path fails to match the Anthropic
-      route and falls through to the method-agnostic `/v1/` prefix, so it is
-      handled by the OpenAI facade and proxied to an OpenAI-protocol upstream.
-      `GET /v1/messages` therefore returns an OpenAI-shaped response instead of
-      405 Method Not Allowed.
-    suggestedFix: |
-      Register both paths without a method qualifier and reject non-POST inside
-      the Anthropic handler, so the two facades cannot bleed into each other.
   - id: no-version-endpoint
     severity: low
     summary: |

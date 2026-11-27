@@ -38,6 +38,14 @@ func NewAnthropicRoutedHandler(router provider.Router, target *provider.Target, 
 func (h *AnthropicHandler) Ready() bool { return h.target != nil || h.router != nil }
 
 func (h *AnthropicHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Reject non-POST before routing. The router registers this handler behind
+	// the method-agnostic /v1/ prefix as well as the exact POST /v1/messages
+	// pattern, so a GET to /v1/messages would otherwise be proxied to whatever
+	// protocol the model resolves to and answer in the wrong vendor's envelope.
+	if r.Method != http.MethodPost {
+		writeAnthropicMethodNotAllowed(w)
+		return
+	}
 	if h.router == nil {
 		h.serveLegacy(w, r)
 		return
@@ -156,6 +164,14 @@ func writeAnthropicError(w http.ResponseWriter, status int, errorType, message s
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": map[string]any{"type": errorType, "message": message}})
+}
+
+// writeAnthropicMethodNotAllowed answers 405 in the Anthropic envelope, with
+// the Allow header RFC 9110 §15.5.10 requires. Both registered Anthropic
+// routes accept POST only.
+func writeAnthropicMethodNotAllowed(w http.ResponseWriter) {
+	w.Header().Set("Allow", http.MethodPost)
+	writeAnthropicError(w, http.StatusMethodNotAllowed, "invalid_request_error", "method not allowed: this endpoint accepts POST only")
 }
 
 // AnthropicTranslator is the translator surface used by AnthropicHandler.
