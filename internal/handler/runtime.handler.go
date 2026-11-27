@@ -22,6 +22,7 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/responsestate"
+	"github.com/phongsathornpt/kokekokkor/internal/translate"
 )
 
 type Runtime struct {
@@ -58,7 +59,7 @@ func (r *Runtime) OpenAIChatToAnthropic(ctx context.Context, target provider.Tar
 		return provider.UpstreamCallResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = OpenAIToAnthropicRequest(request)
+	request, err = translate.OpenAIToAnthropicRequest(request)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
@@ -81,7 +82,7 @@ func (r *Runtime) OpenAIChatToAnthropic(ctx context.Context, target provider.Tar
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
-	canonical, err = AnthropicToOpenAIResponse(canonical)
+	canonical, err = translate.AnthropicToOpenAIResponse(canonical)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
@@ -104,7 +105,7 @@ func (r *Runtime) AnthropicMessagesToOpenAI(ctx context.Context, target provider
 		return provider.UpstreamCallResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = AnthropicToOpenAIRequest(request)
+	request, err = translate.AnthropicToOpenAIRequest(request)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
@@ -127,7 +128,7 @@ func (r *Runtime) AnthropicMessagesToOpenAI(ctx context.Context, target provider
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
-	canonical, err = OpenAIToAnthropicResponse(canonical)
+	canonical, err = translate.OpenAIToAnthropicResponse(canonical)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
@@ -160,7 +161,7 @@ func (r *Runtime) AnthropicMessagesToGemini(ctx context.Context, target provider
 		return provider.UpstreamCallResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = AnthropicToGeminiRequest(request)
+	request, err = translate.AnthropicToGeminiRequest(request)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
@@ -180,7 +181,7 @@ func (r *Runtime) AnthropicMessagesToGemini(ctx context.Context, target provider
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
-	canonical, err = GeminiToAnthropicResponse(canonical)
+	canonical, err = translate.GeminiToAnthropicResponse(canonical)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
@@ -202,7 +203,7 @@ func (r *Runtime) GeminiGenerateContentToAnthropic(ctx context.Context, target p
 		return provider.UpstreamCallResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = GeminiToAnthropicRequest(request)
+	request, err = translate.GeminiToAnthropicRequest(request)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
@@ -218,7 +219,7 @@ func (r *Runtime) GeminiGenerateContentToAnthropic(ctx context.Context, target p
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
-	canonical, err = AnthropicToGeminiResponse(canonical)
+	canonical, err = translate.AnthropicToGeminiResponse(canonical)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
@@ -240,7 +241,7 @@ func (r *Runtime) AnthropicMessagesToGeminiStream(ctx context.Context, target pr
 		return provider.UpstreamStreamResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = AnthropicToGeminiStreamRequest(request)
+	request, err = translate.AnthropicToGeminiStreamRequest(request)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, err
 	}
@@ -265,7 +266,7 @@ func (r *Runtime) AnthropicMessagesToGeminiStream(ctx context.Context, target pr
 	translated := translateStream(response.Body, func(source io.Reader, sink io.Writer) error {
 		encoder := NewMessagesStreamEncoder(sink)
 		return DecodeGenerateContentStream(source, func(event llm.StreamEvent) error {
-			if err := GeminiToAnthropicStreamEvent(event); err != nil {
+			if err := translate.GeminiToAnthropicStreamEvent(event); err != nil {
 				return err
 			}
 			return encoder.Encode(event)
@@ -289,7 +290,7 @@ func (r *Runtime) GeminiStreamGenerateContentToAnthropic(ctx context.Context, ta
 		return provider.UpstreamStreamResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = GeminiToAnthropicStreamRequest(request)
+	request, err = translate.GeminiToAnthropicStreamRequest(request)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, err
 	}
@@ -309,7 +310,7 @@ func (r *Runtime) GeminiStreamGenerateContentToAnthropic(ctx context.Context, ta
 	translated := translateStream(response.Body, func(source io.Reader, sink io.Writer) error {
 		encoder := NewGenerateContentStreamEncoder(sink)
 		return DecodeMessagesStream(source, func(event llm.StreamEvent) error {
-			if err := AnthropicToGeminiStreamEvent(event); err != nil {
+			if err := translate.AnthropicToGeminiStreamEvent(event); err != nil {
 				return err
 			}
 			return encoder.Encode(event)
@@ -727,7 +728,7 @@ func (r *Runtime) OpenAIChatToGemini(ctx context.Context, target provider.Target
 		return provider.UpstreamCallResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = OpenAIToGeminiRequest(request)
+	request, err = translate.OpenAIToGeminiRequest(request)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
@@ -754,7 +755,7 @@ func (r *Runtime) OpenAIChatToGemini(ctx context.Context, target provider.Target
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
-	canonical, err = GeminiToOpenAIResponse(canonical)
+	canonical, err = translate.GeminiToOpenAIResponse(canonical)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
@@ -777,7 +778,7 @@ func (r *Runtime) GeminiGenerateContentToOpenAI(ctx context.Context, target prov
 		return provider.UpstreamCallResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = GeminiToOpenAIRequest(request)
+	request, err = translate.GeminiToOpenAIRequest(request)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
@@ -800,7 +801,7 @@ func (r *Runtime) GeminiGenerateContentToOpenAI(ctx context.Context, target prov
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
-	canonical, err = OpenAIToGeminiResponse(canonical)
+	canonical, err = translate.OpenAIToGeminiResponse(canonical)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapResponse(err)
 	}
@@ -827,7 +828,7 @@ func (r *Runtime) OpenAIResponsesToGemini(ctx context.Context, target provider.T
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapRequest(err)
 	}
-	request, err = ResponsesToGeminiRequest(request)
+	request, err = translate.ResponsesToGeminiRequest(request)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
@@ -855,7 +856,7 @@ func (r *Runtime) OpenAIResponsesToGemini(ctx context.Context, target provider.T
 		if err != nil {
 			return provider.UpstreamCallResponse{}, llm.Response{}, llm.WrapResponse(err)
 		}
-		canonical, err = GeminiToResponsesResponse(canonical)
+		canonical, err = translate.GeminiToResponsesResponse(canonical)
 		if err != nil {
 			return provider.UpstreamCallResponse{}, llm.Response{}, llm.WrapResponse(err)
 		}
@@ -895,7 +896,7 @@ func (r *Runtime) OpenAIChatToGeminiStream(ctx context.Context, target provider.
 		return provider.UpstreamStreamResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, options, err := OpenAIToGeminiStreamRequest(request)
+	request, options, err := translate.OpenAIToGeminiStreamRequest(request)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, err
 	}
@@ -920,7 +921,7 @@ func (r *Runtime) OpenAIChatToGeminiStream(ctx context.Context, target provider.
 	translated := translateStream(response.Body, func(source io.Reader, sink io.Writer) error {
 		encoder := NewChatStreamEncoder(sink, options.IncludeUsage)
 		return DecodeGenerateContentStream(source, func(event llm.StreamEvent) error {
-			if err := GeminiToOpenAIStreamEvent(event); err != nil {
+			if err := translate.GeminiToOpenAIStreamEvent(event); err != nil {
 				return err
 			}
 			return encoder.Encode(event)
@@ -948,7 +949,7 @@ func (r *Runtime) OpenAIResponsesToGeminiStream(ctx context.Context, target prov
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, llm.WrapRequest(err)
 	}
-	request, options, err := ResponsesToGeminiStreamRequest(request)
+	request, options, err := translate.ResponsesToGeminiStreamRequest(request)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, err
 	}
@@ -978,7 +979,7 @@ func (r *Runtime) OpenAIResponsesToGeminiStream(ctx context.Context, target prov
 		stateAccumulator := newResponseStateStreamAccumulator()
 		if !options.BufferRefusals {
 			return DecodeGenerateContentStream(source, func(event llm.StreamEvent) error {
-				if err := GeminiToResponsesStreamEvent(event); err != nil {
+				if err := translate.GeminiToResponsesStreamEvent(event); err != nil {
 					return err
 				}
 				if err := stateAccumulator.Observe(event); err != nil {
@@ -994,7 +995,7 @@ func (r *Runtime) OpenAIResponsesToGeminiStream(ctx context.Context, target prov
 		}
 		var buffer responsesEventBuffer
 		if err := DecodeGenerateContentStream(source, func(event llm.StreamEvent) error {
-			if err := GeminiToResponsesBufferedStreamEvent(event); err != nil {
+			if err := translate.GeminiToResponsesBufferedStreamEvent(event); err != nil {
 				return err
 			}
 			if err := stateAccumulator.Observe(event); err != nil {
@@ -1036,7 +1037,7 @@ func (r *Runtime) GeminiStreamGenerateContentToOpenAI(ctx context.Context, targe
 		return provider.UpstreamStreamResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = GeminiToOPENAISTREAMREQUEST(request)
+	request, err = translate.GeminiToOPENAISTREAMREQUEST(request)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, err
 	}
@@ -1056,7 +1057,7 @@ func (r *Runtime) GeminiStreamGenerateContentToOpenAI(ctx context.Context, targe
 	translated := translateStream(response.Body, func(source io.Reader, sink io.Writer) error {
 		encoder := NewGenerateContentStreamEncoder(sink)
 		return DecodeChatStream(source, func(event llm.StreamEvent) error {
-			if err := OpenAIToGeminiStreamEvent(event); err != nil {
+			if err := translate.OpenAIToGeminiStreamEvent(event); err != nil {
 				return err
 			}
 			return encoder.Encode(event)
@@ -1125,7 +1126,7 @@ func (b *RealtimeSessionBridge) ClientMessage(data []byte) ([][]byte, error) {
 		}
 		event.ToolResult.Name = name
 	}
-	if err := OpenAIRealtimeToGeminiTextEvent(event); err != nil {
+	if err := translate.OpenAIRealtimeToGeminiTextEvent(event); err != nil {
 		return nil, err
 	}
 
@@ -1320,7 +1321,7 @@ func (r *Runtime) OpenAIResponsesToAnthropic(ctx context.Context, target provide
 	if err != nil {
 		return provider.UpstreamCallResponse{}, llm.WrapRequest(err)
 	}
-	request, err = ResponsesToAnthropicRequest(request)
+	request, err = translate.ResponsesToAnthropicRequest(request)
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
@@ -1344,7 +1345,7 @@ func (r *Runtime) OpenAIResponsesToAnthropic(ctx context.Context, target provide
 		if err != nil {
 			return provider.UpstreamCallResponse{}, llm.Response{}, llm.WrapResponse(err)
 		}
-		canonical, err = AnthropicToResponsesResponse(canonical)
+		canonical, err = translate.AnthropicToResponsesResponse(canonical)
 		if err != nil {
 			return provider.UpstreamCallResponse{}, llm.Response{}, llm.WrapResponse(err)
 		}
@@ -1389,7 +1390,7 @@ func (r *Runtime) OpenAIResponsesToAnthropicStream(ctx context.Context, target p
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, llm.WrapRequest(err)
 	}
-	request, options, err := ResponsesToAnthropicStreamRequest(request)
+	request, options, err := translate.ResponsesToAnthropicStreamRequest(request)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, err
 	}
@@ -1416,7 +1417,7 @@ func (r *Runtime) OpenAIResponsesToAnthropicStream(ctx context.Context, target p
 		stateAccumulator := newResponseStateStreamAccumulator()
 		if !options.BufferRefusals {
 			return DecodeMessagesStream(source, func(event llm.StreamEvent) error {
-				if err := AnthropicToResponsesStreamEvent(event); err != nil {
+				if err := translate.AnthropicToResponsesStreamEvent(event); err != nil {
 					return err
 				}
 				if err := stateAccumulator.Observe(event); err != nil {
@@ -1432,7 +1433,7 @@ func (r *Runtime) OpenAIResponsesToAnthropicStream(ctx context.Context, target p
 		}
 		var buffer responsesEventBuffer
 		if err := DecodeMessagesStream(source, func(event llm.StreamEvent) error {
-			if err := AnthropicToResponsesBufferedStreamEvent(event); err != nil {
+			if err := translate.AnthropicToResponsesBufferedStreamEvent(event); err != nil {
 				return err
 			}
 			if err := stateAccumulator.Observe(event); err != nil {
@@ -1855,7 +1856,7 @@ func (r *Runtime) OpenAIChatToAnthropicStream(ctx context.Context, target provid
 		return provider.UpstreamStreamResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, options, err := OpenAIToAnthropicStreamRequest(request)
+	request, options, err := translate.OpenAIToAnthropicStreamRequest(request)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, err
 	}
@@ -1877,7 +1878,7 @@ func (r *Runtime) OpenAIChatToAnthropicStream(ctx context.Context, target provid
 	translated := translateStream(response.Body, func(source io.Reader, sink io.Writer) error {
 		encoder := NewChatStreamEncoder(sink, options.IncludeUsage)
 		return DecodeMessagesStream(source, func(event llm.StreamEvent) error {
-			if err := AnthropicToOpenAIStreamEvent(event); err != nil {
+			if err := translate.AnthropicToOpenAIStreamEvent(event); err != nil {
 				return err
 			}
 			return encoder.Encode(event)
@@ -1902,7 +1903,7 @@ func (r *Runtime) AnthropicMessagesToOpenAIStream(ctx context.Context, target pr
 		return provider.UpstreamStreamResponse{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = AnthropicToOPENAISTREAMREQUEST(request)
+	request, err = translate.AnthropicToOPENAISTREAMREQUEST(request)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, err
 	}
@@ -1924,7 +1925,7 @@ func (r *Runtime) AnthropicMessagesToOpenAIStream(ctx context.Context, target pr
 	translated := translateStream(response.Body, func(source io.Reader, sink io.Writer) error {
 		encoder := NewMessagesStreamEncoder(sink)
 		return DecodeChatStream(source, func(event llm.StreamEvent) error {
-			if err := OpenAIToAnthropicStreamEvent(event); err != nil {
+			if err := translate.OpenAIToAnthropicStreamEvent(event); err != nil {
 				return err
 			}
 			return encoder.Encode(event)

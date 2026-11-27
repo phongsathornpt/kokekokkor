@@ -20,6 +20,7 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/translate"
 	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
@@ -905,7 +906,7 @@ func openAIChatToAnthropicRequest(model string, body []byte) (dto.UpstreamReques
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = OpenAIToAnthropicRequest(request)
+	request, err = translate.OpenAIToAnthropicRequest(request)
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
@@ -922,7 +923,7 @@ func openAIResponsesToAnthropicRequest(model string, body []byte) (dto.UpstreamR
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = ResponsesToAnthropicRequest(request)
+	request, err = translate.ResponsesToAnthropicRequest(request)
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
@@ -939,7 +940,7 @@ func openAIChatToGeminiRequest(model string, body []byte) (dto.UpstreamRequest, 
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = OpenAIToGeminiRequest(request)
+	request, err = translate.OpenAIToGeminiRequest(request)
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
@@ -960,7 +961,7 @@ func openAIResponsesToGeminiRequest(model string, body []byte) (dto.UpstreamRequ
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = ResponsesToGeminiRequest(request)
+	request, err = translate.ResponsesToGeminiRequest(request)
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
@@ -981,7 +982,7 @@ func anthropicMessagesToOpenAIRequest(model string, body []byte) (dto.UpstreamRe
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = AnthropicToOpenAIRequest(request)
+	request, err = translate.AnthropicToOpenAIRequest(request)
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
@@ -998,7 +999,7 @@ func anthropicMessagesToGeminiRequest(model string, body []byte) (dto.UpstreamRe
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = AnthropicToGeminiRequest(request)
+	request, err = translate.AnthropicToGeminiRequest(request)
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
@@ -1019,13 +1020,13 @@ func geminiGenerateContentToOpenAIRequest(model, operation string, body []byte) 
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = GeminiToOpenAIRequest(request)
+	request, err = translate.GeminiToOpenAIRequest(request)
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
 	switch {
 	case operation == "/v1/chat/completions" || isGeminiChatOperation(operation):
-		request, err = GeminiToOpenAIRequest(request)
+		request, err = translate.GeminiToOpenAIRequest(request)
 		if err != nil {
 			return dto.UpstreamRequest{}, err
 		}
@@ -1036,7 +1037,7 @@ func geminiGenerateContentToOpenAIRequest(model, operation string, body []byte) 
 		return dto.UpstreamRequest{Method: "POST", Path: "/v1/chat/completions", Body: encoded}, nil
 	default:
 		// Responses-targeted Gemini translation flows through the Responses
-		// runtime (state resolution + GeminiToResponsesResponse); the adapter
+		// runtime (state resolution + translate.GeminiToResponsesResponse); the adapter
 		// only supports the chat path without state. Reject explicitly.
 		return dto.UpstreamRequest{}, unsupportedOp(provider.ProtocolGemini, provider.ProtocolOpenAI, operation)
 	}
@@ -1049,7 +1050,7 @@ func geminiGenerateContentToAnthropicRequest(model, operation string, body []byt
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
 	request.Model = model
-	request, err = GeminiToAnthropicRequest(request)
+	request, err = translate.GeminiToAnthropicRequest(request)
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
@@ -1071,7 +1072,7 @@ func anthropicToOpenAIResponse(operation string, body []byte) ([]byte, error) {
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
-		canonical, err = AnthropicToOpenAIResponse(canonical)
+		canonical, err = translate.AnthropicToOpenAIResponse(canonical)
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
@@ -1081,7 +1082,7 @@ func anthropicToOpenAIResponse(operation string, body []byte) ([]byte, error) {
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
-		canonical, err = AnthropicToResponsesResponse(canonical)
+		canonical, err = translate.AnthropicToResponsesResponse(canonical)
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
@@ -1098,7 +1099,7 @@ func geminiToOpenAIResponse(operation string, body []byte) ([]byte, error) {
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
-		canonical, err = GeminiToOpenAIResponse(canonical)
+		canonical, err = translate.GeminiToOpenAIResponse(canonical)
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
@@ -1108,7 +1109,7 @@ func geminiToOpenAIResponse(operation string, body []byte) ([]byte, error) {
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
-		canonical, err = GeminiToResponsesResponse(canonical)
+		canonical, err = translate.GeminiToResponsesResponse(canonical)
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
@@ -1125,7 +1126,7 @@ func openAIToAnthropicResponse(operation string, body []byte) ([]byte, error) {
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
-		canonical, err = AnthropicToOpenAIResponse(canonical)
+		canonical, err = translate.AnthropicToOpenAIResponse(canonical)
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
@@ -1142,7 +1143,7 @@ func geminiToAnthropicResponse(operation string, body []byte) ([]byte, error) {
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
-		canonical, err = GeminiToAnthropicResponse(canonical)
+		canonical, err = translate.GeminiToAnthropicResponse(canonical)
 		if err != nil {
 			return nil, llm.WrapResponse(err)
 		}
@@ -1157,7 +1158,7 @@ func openAIToGeminiResponse(operation string, body []byte) ([]byte, error) {
 	if err != nil {
 		return nil, llm.WrapResponse(err)
 	}
-	canonical, err = OpenAIToGeminiResponse(canonical)
+	canonical, err = translate.OpenAIToGeminiResponse(canonical)
 	if err != nil {
 		return nil, llm.WrapResponse(err)
 	}
@@ -1170,7 +1171,7 @@ func anthropicToGeminiResponse(operation string, body []byte) ([]byte, error) {
 	if err != nil {
 		return nil, llm.WrapResponse(err)
 	}
-	canonical, err = AnthropicToGeminiResponse(canonical)
+	canonical, err = translate.AnthropicToGeminiResponse(canonical)
 	if err != nil {
 		return nil, llm.WrapResponse(err)
 	}

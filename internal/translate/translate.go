@@ -1,6 +1,14 @@
-package handler
+// Package translate holds the pure canonical IR mapping between protocol
+// dialects. It depends only on internal/domain/llm: no net/http, no
+// persistence, no routing. Callers (internal/handler) hand in llm.Request,
+// llm.Response, and llm.StreamEvent values and receive translated values back.
+//
+// Everything here is a pure function over the canonical domain model. A
+// translation that cannot be expressed losslessly returns a
+// llm.CompatibilityError wrapping llm.ErrUnsupported; nothing is silently
+// dropped or approximated.
+package translate
 
-// translate.handler.go — Pure canonical IR mapping (internal/domain/llm only, net/http-free).
 import (
 	"encoding/base64"
 	"encoding/json"

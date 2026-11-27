@@ -27,6 +27,7 @@ func TestFlatCleanArch(t *testing.T) {
 		"internal/domain/dto":    "dto",
 		"internal/domain/entity": "entity",
 		"internal/domain/config": "config",
+		"internal/translate":     "translate",
 		"pkg/middleware":         "middleware",
 	}
 	imports := map[string][]string{}
@@ -62,6 +63,10 @@ func TestFlatCleanArch(t *testing.T) {
 		"internal/domain/entity": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},
 		"internal/domain/dto":    {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol"},
 		"internal/domain/config": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "internal/application", "internal/transport", "internal/protocol", "internal/config", "net/http", "database/sql"},
+		// internal/translate is a leaf: pure canonical IR mapping over
+		// internal/domain/llm. It must stay transport-free (no net/http) and
+		// must not reach up into the layers that call it.
+		"internal/translate": {"internal/handler", "internal/router", "internal/usecase", "internal/repository", "net/http"},
 		// pkg/middleware is shared HTTP plumbing that sits below every layer:
 		// it may depend on the domain (request-id sanitising, bearer parsing,
 		// constant-time comparison) but never on application layers.
