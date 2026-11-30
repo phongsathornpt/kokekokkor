@@ -47,6 +47,7 @@ func New(deps Deps) http.Handler {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ready"}`))
 	})
+	mux.HandleFunc("GET /health/version", handler.HealthVersion())
 	if deps.OAuth != nil {
 		mux.Handle("GET /oauth/{provider}/callback", deps.OAuth)
 		if deps.Admin != nil {

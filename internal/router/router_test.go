@@ -67,6 +67,26 @@ func TestLivenessIsNotCacheable(t *testing.T) {
 	}
 }
 
+func TestVersionEndpoint(t *testing.T) {
+	handler := router.New(testDeps(func() bool { return true }))
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health/version", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control = %q, want %q", got, "no-store")
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("Unmarshal() error = %v", err)
+	}
+	if payload["version"] == "" || payload["go_version"] == "" {
+		t.Fatalf("version payload missing fields: %v", payload)
+	}
+}
+
 // TestAnthropicPathsDoNotBleedIntoOpenAIFacade guards a routing defect: with
 // POST-qualified patterns, a GET to /v1/messages failed to match the Anthropic
 // route and fell through to the method-agnostic /v1/ prefix, so the OpenAI

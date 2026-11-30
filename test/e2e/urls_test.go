@@ -370,6 +370,25 @@ func TestE2E_HealthURLs(t *testing.T) {
 			t.Fatalf("status body = %q, want %q", body["status"], "ready")
 		}
 	})
+
+	t.Run("GET /health/version returns 200 with version metadata", func(t *testing.T) {
+		resp, err := env.client.Get(env.serverURL + "/health/version")
+		if err != nil {
+			t.Fatalf("Get() error = %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatalf("Decode() error = %v", err)
+		}
+		if body["version"] == "" || body["go_version"] == "" {
+			t.Fatalf("version body missing fields: %v", body)
+		}
+	})
 }
 
 // -----------------------------------------------------------------------------
@@ -1054,7 +1073,7 @@ func TestE2E_OAuthURLs(t *testing.T) {
 	t.Run("OAuth URLs when OAuth is enabled", func(t *testing.T) {
 		env := setupE2E(t, true)
 
-		// GET /oauth/openai/start -> redirects to /admin/oauth/openai/start
+		// GET /oauth/openai/start -> redirects to /admin#providers
 		resp, err := env.client.Get(env.serverURL + "/oauth/openai/start")
 		if err != nil {
 			t.Fatalf("Get() error = %v", err)
@@ -1064,8 +1083,18 @@ func TestE2E_OAuthURLs(t *testing.T) {
 		if resp.StatusCode != http.StatusSeeOther {
 			t.Fatalf("GET /oauth/openai/start status = %d, want %d", resp.StatusCode, http.StatusSeeOther)
 		}
-		if loc := resp.Header.Get("Location"); loc != "/admin/oauth/openai/start" {
-			t.Fatalf("Location = %q, want /admin/oauth/openai/start", loc)
+		if loc := resp.Header.Get("Location"); loc != "/admin#providers" {
+			t.Fatalf("Location = %q, want /admin#providers", loc)
+		}
+
+		// POST /admin/oauth/openai/start without session is rejected
+		unauthPost, err := env.client.Post(env.serverURL+"/admin/oauth/openai/start", "application/x-www-form-urlencoded", nil)
+		if err != nil {
+			t.Fatalf("Post() error = %v", err)
+		}
+		defer unauthPost.Body.Close()
+		if unauthPost.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("POST /admin/oauth/openai/start unauthenticated status = %d, want %d", unauthPost.StatusCode, http.StatusUnauthorized)
 		}
 
 		// GET /oauth/openai/callback with missing params returns client error

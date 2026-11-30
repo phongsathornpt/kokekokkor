@@ -142,6 +142,7 @@ func TestAdminDashboardInBrowser(t *testing.T) {
 			t.Fatalf("click Save provider error = %v", err)
 		}
 		assert.Locator(page.Locator("#admin-alerts .alert")).ToHaveText("invalid protocol")
+		assert.Locator(page.Locator("#admin-alerts .alert")).ToHaveAttribute("data-error-code", "invalid_request")
 	})
 
 	t.Run("sign out returns to the login page", func(t *testing.T) {
