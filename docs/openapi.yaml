@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: kokekokkor gateway
-  version: 0.0.0
+  version: 1.0.0
   summary: LLM gateway and reverse proxy — own surface plus protocol facades.
   description: |
     kokekokkor fronts OpenAI, Anthropic and Google Gemini behind one listener.
@@ -30,8 +30,8 @@ info:
     from another origin cannot call it directly. That is deliberate; see the
     `no-cors-headers` entry in `x-known-gaps`.
   license:
-    name: See repository LICENSE
-    identifier: NOASSERTION
+    name: MIT
+    identifier: MIT
 
 servers:
   - url: http://127.0.0.1:8080
@@ -120,31 +120,46 @@ paths:
               example:
                 status: not_ready
 
+  /health/version:
+    get:
+      operationId: getVersion
+      tags: [Health]
+      summary: Report build version, Go toolchain, and VCS commit metadata.
+      description: |
+        Returns build identity extracted from `runtime/debug.ReadBuildInfo`,
+        never cached.
+      security: []
+      responses:
+        '200':
+          description: Build version metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthVersion'
+              example:
+                version: v1.0.0
+                go_version: go1.27.0
+
   /oauth/{provider}/start:
     get:
       operationId: startOAuthPublic
       tags: [OAuth]
-      summary: Redirect a browser to the authenticated OAuth start route.
+      summary: Redirect a browser to the admin providers section.
       description: |
-        Convenience entry point that 303-redirects to
-        `/admin/oauth/{provider}/start`, so a bookmarkable URL need not live
-        under the session-authenticated `/admin` prefix.
-
-        Note the status-code asymmetry with its target, which answers 302. The
-        distinction carries no semantic weight for a GET-to-GET redirect to a
-        third-party origin; see `x-known-gaps`.
+        Convenience entry point that 303-redirects to `/admin#providers`,
+        where the operator can initiate the CSRF-protected OAuth start form.
       security: []
       parameters:
         - $ref: '#/components/parameters/OAuthProviderPath'
       responses:
         '303':
-          description: Redirect to the session-authenticated start route.
+          description: Redirect to the admin providers section.
           headers:
             Location:
-              description: Absolute or relative target URL.
+              description: Always `/admin#providers`.
               schema:
                 type: string
-                format: uri-reference
+                const: /admin#providers
 
   /oauth/{provider}/callback:
     get:
@@ -649,28 +664,33 @@ paths:
           $ref: '#/components/responses/AdminReadOnly'
 
   /admin/oauth/{provider}/start:
-    get:
+    post:
       operationId: startOAuthAdmin
       tags: [OAuth]
       summary: Begin an OAuth authorization for a provider.
       description: |
         Mounted inside the session-protected subtree, so it requires a valid
-        admin session. Responds 302 to the provider's authorization URL.
+        admin session and a matching `csrf_token`. Responds 303 See Other to the
+        provider's authorization URL.
 
         The pending authorization, including the state value, is recorded
         server-side; the callback must present the matching `state`.
-
-        This is a GET that mutates server-side state, so a cross-site top-level
-        navigation can trigger it, and it is the one place on this surface where
-        a state change is not CSRF-token gated. The consequence is bounded, since
-        all a victim would see is a provider consent screen, but see
-        `x-known-gaps`.
       security:
         - AdminSession: []
       parameters:
         - $ref: '#/components/parameters/OAuthProviderPath'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [csrf_token]
+              properties:
+                csrf_token:
+                  type: string
       responses:
-        '302':
+        '303':
           description: Redirect to the provider authorization endpoint.
           headers:
             Location:
@@ -678,20 +698,16 @@ paths:
               schema:
                 type: string
                 format: uri
-        '303':
-          description: Not authenticated, so the browser is sent to the login page.
-          headers:
-            Location:
-              description: Always the login page.
-              schema:
-                type: string
-                const: /admin/login
         '400':
           description: The authorization request could not be constructed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/OAuthError'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/AdminCSRFRejected'
         '404':
           description: No profile is configured for this provider id.
           content:
@@ -1248,6 +1264,18 @@ components:
         status:
           type: string
           enum: [ok, ready, not_ready]
+    HealthVersion:
+      type: object
+      required: [version, go_version]
+      properties:
+        version:
+          type: string
+        go_version:
+          type: string
+        commit:
+          type: string
+        modified:
+          type: boolean
     OAuthConnected:
       type: object
       required: [status, provider]
@@ -1372,7 +1400,8 @@ components:
     AdminMutationError:
       description: |
         Validation or persistence failure, rendered as an HTML alert fragment
-        and swapped into the alerts region.
+        carrying a stable `data-error-code` attribute and swapped into the
+        alerts region.
       content:
         text/html:
           schema:
@@ -1380,8 +1409,10 @@ components:
     AdminReadOnly:
       description: |
         The mutation requires persistence that is not configured. Either SQLite
-        is absent, so the catalog is read-only, or credential encryption is
-        unset for key operations.
+        is absent, so the catalog is read-only (`catalog_read_only`), or
+        credential encryption is unset for key operations
+        (`credentials_read_only`). Rendered as an HTML alert fragment with
+        `data-error-code`.
       content:
         text/html:
           schema:
@@ -1495,41 +1526,3 @@ x-known-gaps:
       None planned. An integrator who genuinely needs a browser origin should
       put a reverse proxy in front that terminates CORS for the specific
       allow-listed origin, rather than opening the gateway to all origins.
-  - id: no-version-endpoint
-    severity: low
-    summary: |
-      The listener exposes no build identity. `/health/live` answers a constant
-      ok, so an operator cannot confirm which binary or commit is deployed.
-    suggestedFix: |
-      Add `GET /health/version` reporting build, commit and Go version from
-      `runtime/debug.ReadBuildInfo`, left unauthenticated alongside the other
-      health probes.
-  - id: oauth-start-not-csrf-gated
-    severity: low
-    summary: |
-      `GET /admin/oauth/{provider}/start` mutates server-side state by recording
-      a pending authorization, while carrying no CSRF token. It is reachable by a
-      cross-site top-level navigation from a browser holding an admin session.
-    suggestedFix: |
-      Either require a POST with a CSRF token for the admin start route, or
-      accept the exposure explicitly and document that beginning a flow is
-      idempotent.
-  - id: oauth-redirect-code-asymmetry
-    severity: low
-    summary: |
-      `/oauth/{provider}/start` answers 303 See Other, while its target
-      `/admin/oauth/{provider}/start` answers 302 Found. Both are GET-to-GET
-      redirects, where the distinction carries no semantic weight.
-    suggestedFix: |
-      Use 303 on both.
-  - id: admin-errors-are-not-json
-    severity: low
-    summary: |
-      Admin failures return `text/html` fragments for mutations and `text/plain`
-      for transport-level problems, with no machine-readable code. A client that
-      is not a browser cannot distinguish a validation error from a read-only
-      catalog without parsing prose.
-    suggestedFix: |
-      Keep the HTML for htmx, but add a stable `data-error-code` attribute to
-      the alert fragment so automation has a machine-readable hook without a
-      second representation.
