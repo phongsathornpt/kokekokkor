@@ -11,6 +11,13 @@
 // database/sql, modernc.org/sqlite, or secretbox; persistence and sealing
 // stay in usecase/repository (enforced by archtest).
 //
+// Stored-response persistence follows the same rule: the runtime reaches
+// storage through usecase.ResponseStateService, never through the
+// responsestate.Store behind it (archtest rejects a responsestate.Store
+// reference here). The handler still owns the policy around storage — which
+// turns to keep, the retention window, how history is bounded — because that is
+// request semantics, not persistence.
+//
 // Concrete usecase services live in internal/usecase; persistence in internal/repository;
 // this package only exposes already-built http.Handlers behind auth and
 // middleware scopes.

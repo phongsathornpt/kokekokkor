@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
@@ -86,7 +85,7 @@ func (r *Runtime) createConversation(ctx context.Context, body []byte) (int, []b
 	conversation := responsestate.Conversation{
 		ID:          id,
 		CreatedAt:   time.Now(),
-		Metadata:    cloneConversationMetadata(request.Metadata),
+		Metadata:    responsestate.CloneMetadata(request.Metadata),
 		Messages:    messages,
 		Continuable: true,
 	}
@@ -124,7 +123,7 @@ func (r *Runtime) updateConversation(ctx context.Context, id string, body []byte
 	if err := validateConversationMetadata(request.Metadata); err != nil {
 		return 0, nil, true, err
 	}
-	conversation.Metadata = cloneConversationMetadata(request.Metadata)
+	conversation.Metadata = responsestate.CloneMetadata(request.Metadata)
 	if err := r.responseState.SaveConversation(ctx, conversation); err != nil {
 		return 0, nil, true, err
 	}
@@ -149,7 +148,7 @@ func conversationJSON(conversation responsestate.Conversation) conversationObjec
 		ID:        conversation.ID,
 		Object:    "conversation",
 		CreatedAt: conversation.CreatedAt.Unix(),
-		Metadata:  cloneConversationMetadata(conversation.Metadata),
+		Metadata:  responsestate.CloneMetadata(conversation.Metadata),
 	}
 }
 func conversationNotFound(id string) (int, []byte, bool, error) {
@@ -267,60 +266,6 @@ func responseNotFound(id string) (int, []byte, bool, error) {
 		},
 	})
 	return http.StatusNotFound, payload, true, err
-}
-
-type memoryResponseStateStore struct {
-	mu            sync.RWMutex
-	responses     map[string]responsestate.Record
-	conversations map[string]responsestate.Conversation
-}
-
-func newMemoryResponseStateStore() *memoryResponseStateStore {
-	return &memoryResponseStateStore{
-		responses:     make(map[string]responsestate.Record),
-		conversations: make(map[string]responsestate.Conversation),
-	}
-}
-func (s *memoryResponseStateStore) LoadResponse(_ context.Context, id string) (responsestate.Record, error) {
-	s.mu.RLock()
-	record, ok := s.responses[id]
-	expired := ok && !record.ExpiresAt.IsZero() && time.Now().After(record.ExpiresAt)
-	s.mu.RUnlock()
-	if !ok {
-		return responsestate.Record{}, responsestate.ErrNotFound
-	}
-	if expired {
-		s.mu.Lock()
-		delete(s.responses, id)
-		s.mu.Unlock()
-		return responsestate.Record{}, responsestate.ErrNotFound
-	}
-	record.Messages = cloneStateMessages(record.Messages)
-	record.Payload = append([]byte(nil), record.Payload...)
-	return record, nil
-}
-func (s *memoryResponseStateStore) SaveResponse(_ context.Context, id string, record responsestate.Record) error {
-	if id == "" {
-		return fmt.Errorf("response state id must not be empty")
-	}
-	record.Messages = cloneStateMessages(record.Messages)
-	record.Payload = append([]byte(nil), record.Payload...)
-	if record.ExpiresAt.IsZero() {
-		record.ExpiresAt = time.Now().Add(responsestate.DefaultRetention)
-	}
-	s.mu.Lock()
-	s.responses[id] = record
-	s.mu.Unlock()
-	return nil
-}
-func (s *memoryResponseStateStore) DeleteResponse(_ context.Context, id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.responses[id]; !ok {
-		return responsestate.ErrNotFound
-	}
-	delete(s.responses, id)
-	return nil
 }
 
 type responseStatePlan struct {
@@ -454,55 +399,6 @@ func responseStateAssistantMessage(content []llm.ContentBlock) (llm.Message, boo
 		}
 	}
 	return message, continuable
-}
-func cloneStateMessages(messages []llm.Message) []llm.Message {
-	result := make([]llm.Message, len(messages))
-	for i, message := range messages {
-		result[i] = message
-		result[i].Content = append([]llm.ContentBlock(nil), message.Content...)
-	}
-	return result
-}
-func (s *memoryResponseStateStore) LoadConversation(_ context.Context, id string) (responsestate.Conversation, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	conversation, ok := s.conversations[id]
-	if !ok {
-		return responsestate.Conversation{}, responsestate.ErrNotFound
-	}
-	conversation.Messages = cloneStateMessages(conversation.Messages)
-	conversation.Metadata = cloneConversationMetadata(conversation.Metadata)
-	return conversation, nil
-}
-func (s *memoryResponseStateStore) SaveConversation(_ context.Context, conversation responsestate.Conversation) error {
-	if conversation.ID == "" {
-		return fmt.Errorf("conversation id must not be empty")
-	}
-	conversation.Messages = cloneStateMessages(conversation.Messages)
-	conversation.Metadata = cloneConversationMetadata(conversation.Metadata)
-	s.mu.Lock()
-	s.conversations[conversation.ID] = conversation
-	s.mu.Unlock()
-	return nil
-}
-func (s *memoryResponseStateStore) DeleteConversation(_ context.Context, id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.conversations[id]; !ok {
-		return responsestate.ErrNotFound
-	}
-	delete(s.conversations, id)
-	return nil
-}
-func cloneConversationMetadata(metadata map[string]string) map[string]string {
-	if len(metadata) == 0 {
-		return nil
-	}
-	result := make(map[string]string, len(metadata))
-	for key, value := range metadata {
-		result[key] = value
-	}
-	return result
 }
 
 type responseStateStreamTool struct {

@@ -32,9 +32,9 @@ kokekokkor/
 ├── docs/                         # OpenAPI 3.1 contract (`openapi.yaml`) and Redocly config (`redocly.yaml`)
 ├── internal/
 │   ├── router/                   # Flat route tree only (Deps/New); imports handler + pkg/middleware only
-│   ├── handler/                  # Thin HTTP edge, 8 dotted files (protocol/admin/oauth/runtime/wire; see handler/doc.go)
+│   ├── handler/                  # Thin HTTP edge: one dotted file per surface per concern, 17 files (see handler/doc.go)
 │   ├── translate/                # Pure canonical IR mapping between protocol dialects (domain/llm only, net/http-free)
-│   ├── usecase/                  # Application services (catalog/credential/oauth/gateway contracts + services); domain + dto/entity only, no net/http, no handler
+│   ├── usecase/                  # Application services (catalog/credential/oauth/gateway/response-state contracts + services); domain + dto/entity only, no net/http, no handler
 │   ├── repository/               # Persistence contracts + SQLite store (catalog/credential/token/response_state); domain models + secretbox, no net/http/usecase/handler
 │   ├── domain/                   # Pure business domain (zero transport/app imports)
 │   │   ├── dto/                  # Application DTOs (`ExchangeRequest`, `UpstreamRequest`/`Response`, `GatewayAttempt`/`Result`, `BackgroundResponseState`, `ProfileOptions`)
@@ -44,7 +44,7 @@ kokekokkor/
 │   │   ├── llm/                  # Canonical LLM IR (Request, Response, StreamEvent, Blocks)
 │   │   ├── oauth/                # OAuth tokens and provider profiles
 │   │   ├── provider/             # Target, Protocol, Auth, and lock-free routing Table
-│   │   └── responsestate/        # Response state & conversation transcript models
+│   │   └── responsestate/        # Response state & conversation transcript models + clone helpers
 │   ├── archtest/                 # Parser-based layering guard (TestFlatCleanArch); run via go test
 │   ├── bootstrap/                # App wiring; uses flatrouter alias (*provider.Table var is named router)
 │   ├── config/                   # Configuration parsing (env vars & JSON payloads)
@@ -86,11 +86,11 @@ When implementing features or refactoring, strictly maintain the following invar
 
 ### 3.5. Flat Clean-Architecture Boundaries
 - Flow is strictly `router -> handler -> usecase -> repository -> domain/entity + domain/dto`; concrete services stay in `internal/usecase` / `internal/repository`; wire codecs + runtime stay in `internal/handler`; canonical IR mapping stays in `internal/translate` (leaf: `internal/domain/llm` plus stdlib only, no `net/http`).
-- Handler is thin by rule: validate the incoming request (wire decode, auth scope, bounded limits, compatibility check), send a `domain/dto` payload to `usecase`, then write the usecase result as the HTTP response only. Handler must not touch `repository`, `database/sql`, `modernc.org/sqlite`, or `secretbox` (archtest fails the build on violation); all persistence and sealing stay in `usecase`/`repository`.
+- Handler is thin by rule: validate the incoming request (wire decode, auth scope, bounded limits, compatibility check), send a `domain/dto` payload to `usecase`, then write the usecase result as the HTTP response only. Handler must not touch `repository`, `database/sql`, `modernc.org/sqlite`, or `secretbox` (archtest fails the build on violation); all persistence and sealing stay in `usecase`/`repository`. Stored-response persistence follows the same rule: the runtime holds a `usecase.ResponseStateService`, never the `responsestate.Store` behind it (archtest rejects a `responsestate.Store` reference in `internal/handler`; the `responsestate` data types, retention constants, and `ErrNotFound` stay importable because the handler builds the payload).
 - Gateway delegation: protocol handlers own route resolution, native fast-path proxy, SSE/stream framing, and pre-commit fallback iteration; cross-protocol buffered attempts delegate the single translate -> upstream -> translate-back step to `usecase.GatewayService.ExecuteAttempt` via `handler.GatewayServiceExecutor` (translator/upstream/state adapters in `routing.handler.go`).
 - Application DTOs live only in `internal/domain/dto`; usecases and entities must not declare new DTO structs or `json:`/`form:`/`query:` tags. Pure business objects are re-exported (alias-only) from `internal/domain/entity`.
 - **No data-only structs outside the domain layer**: `internal/usecase` and `internal/repository` must declare zero method-less structs. Data shapes belong in `internal/domain/dto` or the owning `internal/domain/<area>` package. Exempt, each for a concrete reason: structs with receiver methods (Go requires a method to be declared in its receiver type's package, so they cannot move); consumer-side interfaces (they carry `net/http` types the domain layer may not import); `internal/handler` wire codecs and HTML view models (per §5, provider wire payloads stay in handler wire codecs); `internal/config` (parsing only — the config *shapes* live in `internal/domain/config` with `Config.Validate()`, and `internal/config` re-exports them as type aliases beside its env loaders); `internal/router.Deps` (wiring node that carries `net/http` handlers).
-- `internal/archtest.TestFlatCleanArch` enforces package-level forbidden-import rules (`mustNotImport` and `handlerNoPersistence`), AST struct-tag checks across `internal/usecase` and `internal/domain/entity`, and the no-data-only-struct rule for `internal/usecase` + `internal/repository`. New flat-layer files must keep it green; do not weaken those checks to make code fit. (The 8-file grouping is an `internal/handler/doc.go` convention not checked per-file by `archtest`; `internal/translate` and `pkg/middleware` forbidden-import rules *are* checked) `internal/domain/responsestate`'s `json:` tags are intentional persistence encoding and are not scanned by the tag check.)
+- `internal/archtest.TestFlatCleanArch` enforces package-level forbidden-import rules (`mustNotImport` and `handlerNoPersistence`), AST struct-tag checks across `internal/usecase` and `internal/domain/entity`, the no-data-only-struct rule for `internal/usecase` + `internal/repository`, and the no-store-handle rule (no `responsestate.Store` selector may appear in `internal/handler`). New flat-layer files must keep it green; do not weaken those checks to make code fit. (The 17-file grouping is an `internal/handler/doc.go` convention not checked per-file by `archtest`; `internal/translate` and `pkg/middleware` forbidden-import rules *are* checked) `internal/domain/responsestate`'s `json:` tags are intentional persistence encoding and are not scanned by the tag check.)
 
 ### 3.6. Handler Constructor & Dispatch Style
 
