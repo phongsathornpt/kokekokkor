@@ -101,6 +101,30 @@ func TestFlatCleanArch(t *testing.T) {
 		}
 	}
 
+	// Handler may read and write stored responses only through the application
+	// service. Banning the import outright is wrong: the handler legitimately
+	// needs the data types (Record, Conversation, retention constants,
+	// ErrNotFound) to build a payload. What it must never hold is the store
+	// handle itself, because that is the persistence dependency the layering
+	// rule forbids at this layer.
+	for _, path := range files["internal/handler"] {
+		fset := token.NewFileSet()
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			selector, ok := node.(*ast.SelectorExpr)
+			if !ok || selector.Sel.Name != "Store" {
+				return true
+			}
+			if ident, ok := selector.X.(*ast.Ident); ok && ident.Name == "responsestate" {
+				t.Errorf("handler layer references responsestate.Store in %s; go through usecase.ResponseStateService instead of holding the store", filepath.Base(path))
+			}
+			return true
+		})
+	}
+
 	for _, dir := range []string{"internal/usecase", "internal/domain/entity"} {
 		for _, path := range files[dir] {
 			fset := token.NewFileSet()

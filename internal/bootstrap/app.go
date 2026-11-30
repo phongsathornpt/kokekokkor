@@ -89,7 +89,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
 
 	bufferedUpstream := handler.NewClientWithBearerTokenResolver(cfg.Anthropic.Version, oauth.bearerTokens)
-	crossProtocol := handler.New(logger, bufferedUpstream, catalogStore)
+	crossProtocol := handler.New(logger, bufferedUpstream, responseStateService(catalogStore))
 
 	openAIUpstream := handler.NewOpenAICompatProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
 	realtimeBridge := handler.NewGeminiBridge(oauth.bearerTokens)

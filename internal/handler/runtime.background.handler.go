@@ -49,7 +49,7 @@ func (r *Runtime) startBackgroundResponses(model string, plan responseStatePlan,
 		return provider.UpstreamCallResponse{}, err
 	}
 	if err := r.responseState.SaveResponse(context.Background(), id, responsestate.Record{
-		Messages:    cloneStateMessages(plan.history),
+		Messages:    responsestate.CloneMessages(plan.history),
 		Continuable: false,
 		Payload:     payload,
 		Status:      state.Status,

@@ -16,29 +16,37 @@ import (
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
-	"github.com/phongsathornpt/kokekokkor/internal/domain/responsestate"
 	"github.com/phongsathornpt/kokekokkor/internal/translate"
+	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
 type Runtime struct {
-	client        provider.UpstreamClient
-	responseState responsestate.Store
+	client provider.UpstreamClient
+	// responseState is the application service, not the store behind it: the
+	// handler decides what to keep, the service owns reading and writing it.
+	responseState *usecase.ResponseStateService
 	logger        *slog.Logger
 	backgroundMu  sync.Mutex
 	background    map[string]backgroundJob
 }
 
-func New(logger *slog.Logger, client provider.UpstreamClient, responseState ...responsestate.Store) *Runtime {
-	var store responsestate.Store = newMemoryResponseStateStore()
-	if len(responseState) != 0 && responseState[0] != nil {
-		store = responseState[0]
+// New builds the translation runtime. A nil state service selects the in-memory
+// fallback that a database-less deployment uses; the caller supplies the service
+// so this layer never holds the underlying store.
+func New(logger *slog.Logger, client provider.UpstreamClient, responseState ...*usecase.ResponseStateService) *Runtime {
+	var state *usecase.ResponseStateService
+	if len(responseState) != 0 {
+		state = responseState[0]
+	}
+	if state == nil {
+		state = usecase.NewResponseStateService(nil)
 	}
 	if logger == nil {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
 	return &Runtime{
 		client:        client,
-		responseState: store,
+		responseState: state,
 		logger:        logger,
 		background:    make(map[string]backgroundJob),
 	}
