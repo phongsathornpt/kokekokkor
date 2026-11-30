@@ -72,7 +72,7 @@ func resolveAdminHandler(cfg config.Config, snapshot domaincatalog.Snapshot, cre
 	protected.Handle("/admin", adminHandler)
 	protected.Handle("/admin/", adminHandler)
 	if oauth.handler != nil {
-		protected.Handle("GET /admin/oauth/{provider}/start", oauth.handler)
+		protected.Handle("POST /admin/oauth/{provider}/start", oauth.handler)
 	}
 	return handler.NewSessionAuth(adminConfig.Password, adminConfig.SessionTTL, protected), nil
 }
