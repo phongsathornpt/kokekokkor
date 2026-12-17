@@ -103,8 +103,13 @@ templ Page(data model.MITMData) {
 							}
 						</datalist>
 						<div>
-							<div class="flex items-center justify-between gap-2">
-								<strong class="text-sm font-semibold text-[var(--ctp-text)]">{ tool.Name }</strong>
+							<div class="flex items-start justify-between gap-2">
+								<div class="flex min-w-0 items-center gap-3">
+									@shared.IconTile(shared.Tone(tool.ID == "antigravity", "blue", shared.Tone(tool.ID == "kiro", "yellow", "green"))) {
+										@shared.IconMonitor("h-4 w-4")
+									}
+									<strong class="truncate text-sm font-semibold text-[var(--ctp-text)]">{ tool.Name }</strong>
+								</div>
 								@shared.Pill(shared.Tone(tool.DNSActive, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")) {
 									@shared.Dot(shared.Tone(tool.DNSActive, "ok", ""), "")
 									if tool.DNSActive {
@@ -114,7 +119,7 @@ templ Page(data model.MITMData) {
 									}
 								}
 							</div>
-							<p class="mt-2 text-xs leading-relaxed text-[var(--ctp-subtext0)]">{ tool.Description }</p>
+							<p class="mt-3 text-xs leading-relaxed text-[var(--ctp-subtext0)]">{ tool.Description }</p>
 							<div class="mt-3 flex flex-wrap gap-1.5">
 								for _, host := range tool.Hosts {
 									<code class={ shared.CodeChipClass }>{ host }</code>
