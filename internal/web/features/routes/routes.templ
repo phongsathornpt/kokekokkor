@@ -18,11 +18,11 @@ templ Page(data model.RoutesData) {
 				<div class={ shared.PanelClass(true, "card p-5") }>
 					<div class="mb-4 flex items-center justify-between gap-4">
 						@shared.Pill("uppercase tracking-[0.08em]") { { d.Protocol } }
-						<strong class="text-sm text-white">
+						<strong class="text-sm text-[#cdd6f4]">
 							if d.ProviderID != "" {
 								{ d.ProviderID }
 							} else {
-								<span class="text-neutral-500">none</span>
+								<span class="text-[#7f849c]">none</span>
 							}
 						</strong>
 					</div>
@@ -41,10 +41,10 @@ templ Page(data model.RoutesData) {
 		</div>
 	</section>
 
-	<section class="mt-10 border-t border-white/[.06] pt-9">
+	<section class="mt-10 border-t border-[#313244]/70 pt-9">
 		<div class="mb-6">
-			<h2 class="text-xl font-semibold tracking-tight text-white" id="routes">Model Routes</h2>
-			<p class="mt-1 text-sm text-neutral-400">Ordered failover chains and cross-protocol model aliases.</p>
+			<h2 class="text-xl font-semibold tracking-tight text-[#cdd6f4]" id="routes">Model Routes</h2>
+			<p class="mt-1 text-sm text-[#a6adc8]">Ordered failover chains and cross-protocol model aliases.</p>
 		</div>
 		<div class="grid gap-3">
 			if len(data.Routes) == 0 {
@@ -55,7 +55,7 @@ templ Page(data model.RoutesData) {
 				for _, r := range data.Routes {
 					<div class={ shared.PanelClass(true, "route p-5") }>
 						<div class="flex flex-wrap items-center justify-between gap-2">
-							<strong class="font-mono text-sm font-semibold text-white">{ r.Model }</strong>
+							<strong class="font-mono text-sm font-semibold text-[#cdd6f4]">{ r.Model }</strong>
 						</div>
 						<ul class="my-3.5 flex flex-wrap gap-1.5">
 							for _, target := range r.Targets {
@@ -88,10 +88,10 @@ templ Page(data model.RoutesData) {
 			<details class={ shared.PanelClass(false, "group mt-6 p-5") } open>
 				<summary class="flex items-center justify-between gap-4">
 					<span>
-						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-neutral-200">Add route</span>
-						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-neutral-500">Define a model alias with an ordered failover chain.</span>
+						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-[#bac2de]">Add route</span>
+						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#7f849c]">Define a model alias with an ordered failover chain.</span>
 					</span>
-					@shared.IconChevron("h-4 w-4 text-neutral-500 transition-transform group-open:rotate-180")
+					@shared.IconChevron("h-4 w-4 text-[#7f849c] transition-transform group-open:rotate-180")
 				</summary>
 				<form class="mt-5 grid gap-3 sm:grid-cols-3 lg:items-end" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
 					@shared.CSRF(data.CSRF)
@@ -108,7 +108,7 @@ templ Page(data model.RoutesData) {
 				</form>
 			</details>
 		} else {
-			<p class="mt-4 text-sm text-neutral-400">Catalog editing requires SQLite persistence.</p>
+			<p class="mt-4 text-sm text-[#a6adc8]">Catalog editing requires SQLite persistence.</p>
 		}
 	</section>
 }

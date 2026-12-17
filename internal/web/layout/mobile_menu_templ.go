@@ -34,7 +34,7 @@ func MobileHeader(chrome model.Chrome) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-40 border-b border-white/[.06] bg-[#06070a]/90 backdrop-blur-xl md:hidden\"><div class=\"flex h-14 items-center justify-between gap-3 px-4\"><div class=\"flex min-w-0 items-center gap-2.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-40 border-b border-[#313244]/70 bg-[#11111b]/90 backdrop-blur-xl md:hidden\"><div class=\"flex h-14 items-center justify-between gap-3 px-4\"><div class=\"flex min-w-0 items-center gap-2.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -64,7 +64,7 @@ func MobileHeader(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span> <span class=\"truncate text-sm font-semibold tracking-tight text-white\">kokekokkor</span> <span class=\"hidden truncate text-[11px] text-neutral-500 sm:inline\">Gateway administration</span></div><details class=\"group relative\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span> <span class=\"truncate text-sm font-semibold tracking-tight text-[#cdd6f4]\">kokekokkor</span> <span class=\"hidden truncate text-[11px] text-[#7f849c] sm:inline\">Gateway administration</span></div><details class=\"group relative\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -94,12 +94,12 @@ func MobileHeader(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</summary><div class=\"absolute right-0 mt-2 w-60 rounded-2xl border border-white/[.08] bg-[#0b0e13] p-1.5 shadow-2xl shadow-black/60\" hx-boost=\"true\" hx-push-url=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</summary><div class=\"absolute right-0 mt-2 w-60 rounded-2xl border border-[#313244] bg-[#1e1e2e] p-1.5 shadow-2xl shadow-[#11111b]/80\" hx-boost=\"true\" hx-push-url=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, group := range NavGroups(chrome) {
-			var templ_7745c5c3_Var6 = []any{"px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-600 " + shared.Tone(group.Label == "Workspace", "pt-1", "pt-2.5 border-t border-white/[.06]")}
+			var templ_7745c5c3_Var6 = []any{"px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6c7086] " + shared.Tone(group.Label == "Workspace", "pt-1", "pt-2.5 border-t border-[#313244]/70")}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var6...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -124,7 +124,7 @@ func MobileHeader(chrome model.Chrome) templ.Component {
 			var templ_7745c5c3_Var8 string
 			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(group.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/mobile_menu.templ`, Line: 25, Col: 210}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/mobile_menu.templ`, Line: 25, Col: 209}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 			if templ_7745c5c3_Err != nil {
@@ -195,7 +195,7 @@ func MobileHeader(chrome model.Chrome) templ.Component {
 				}
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<form method=\"post\" action=\"/admin/logout\" class=\"mt-2 border-t border-white/[.06] p-1.5 pt-2.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<form method=\"post\" action=\"/admin/logout\" class=\"mt-2 border-t border-[#313244]/70 p-1.5 pt-2.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
