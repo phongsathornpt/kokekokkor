@@ -24,6 +24,10 @@ templ CSRF(token string) {
 	<input type="hidden" name="csrf_token" value={ token }/>
 }
 
+templ CopyButton(value, label string) {
+	<button type="button" data-copy={ value } aria-label={ label } title={ label } class="shrink-0 rounded-md border border-[#313244] bg-[#181825] px-2 py-1 font-sans text-[10px] font-medium text-[#bac2de] transition-colors hover:border-[#45475a] hover:bg-[#313244] hover:text-[#cdd6f4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55">Copy</button>
+}
+
 templ PageHeader(eyebrow, title, description string) {
 	<div class="mb-6">
 		<div class={ EyebrowClass }>{ eyebrow }</div>

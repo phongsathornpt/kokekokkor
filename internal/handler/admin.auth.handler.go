@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"strconv"
@@ -295,7 +296,14 @@ func (a *SessionAuth) renderThrottled(w http.ResponseWriter, retryAfter time.Dur
 		seconds = 1
 	}
 	w.Header().Set("Retry-After", strconv.Itoa(seconds))
-	a.renderLogin(w, http.StatusTooManyRequests, "too many failed sign-in attempts; try again later")
+	wait := fmt.Sprintf("%d seconds", seconds)
+	switch {
+	case seconds == 1:
+		wait = "1 second"
+	case seconds >= 120:
+		wait = fmt.Sprintf("%d minutes", (seconds+59)/60)
+	}
+	a.renderLogin(w, http.StatusTooManyRequests, fmt.Sprintf("too many failed sign-in attempts; try again in %s", wait))
 }
 
 // clientAddress keys the login throttle. RemoteAddr is used as-is (host part

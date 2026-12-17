@@ -147,7 +147,7 @@ func Page(data model.RoutesData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"text-[#7f849c]\">none</span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"text-[#9399b2]\">none</span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -583,7 +583,7 @@ func Page(data model.RoutesData) templ.Component {
 						}
 						return nil
 					})
-					templ_7745c5c3_Err = shared.Button("danger", "px-3 py-2").Render(templ.WithChildren(ctx, templ_7745c5c3_Var33), templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = shared.Button("danger-ghost", "").Render(templ.WithChildren(ctx, templ_7745c5c3_Var33), templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -621,15 +621,15 @@ func Page(data model.RoutesData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "\" open><summary class=\"flex items-center justify-between gap-4\"><span><span class=\"block text-xs font-semibold uppercase tracking-[0.12em] text-[#bac2de]\">Add route</span> <span class=\"mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#7f849c]\">Define a model alias with an ordered failover chain.</span></span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "\" open><summary class=\"flex items-center justify-between gap-4\"><span><span class=\"block text-xs font-semibold uppercase tracking-[0.12em] text-[#bac2de]\">Add route</span> <span class=\"mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#9399b2]\">Define a model alias with an ordered failover chain.</span></span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shared.IconChevron("h-4 w-4 text-[#7f849c] transition-transform group-open:rotate-180").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.IconChevron("h-4 w-4 text-[#9399b2] transition-transform group-open:rotate-180").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</summary><form class=\"mt-5 grid gap-3 sm:grid-cols-3 lg:items-end\" hx-post=\"/admin/routes\" hx-target=\"#admin-alerts\" hx-swap=\"innerHTML\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</summary><p class=\"mt-3 text-[11px] text-[#9399b2]\">Format: <code class=\"font-mono text-[#bac2de]\">provider</code> or <code class=\"font-mono text-[#bac2de]\">provider:model</code>, ordered and separated by commas.</p><form class=\"mt-3 grid gap-3 sm:grid-cols-3 lg:items-end\" hx-post=\"/admin/routes\" hx-target=\"#admin-alerts\" hx-swap=\"innerHTML\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -39,6 +39,19 @@ func TestComponentsRenderUtilities(t *testing.T) {
 	}
 }
 
+func TestCopyButtonRendersDataAndLabel(t *testing.T) {
+	var buf bytes.Buffer
+	if err := CopyButton("https://api.example.com", "Copy base URL").Render(context.Background(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	got := buf.String()
+	for _, want := range []string{`type="button"`, `data-copy="https://api.example.com"`, `aria-label="Copy base URL"`, ">Copy</button>"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("copy button missing %q in %s", want, got)
+		}
+	}
+}
+
 func TestIconIsDecorative(t *testing.T) {
 	var buf bytes.Buffer
 	if err := IconLogo("h-5 w-5").Render(context.Background(), &buf); err != nil {

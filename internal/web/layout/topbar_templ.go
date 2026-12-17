@@ -34,7 +34,7 @@ func Topbar(chrome model.Chrome) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-30 hidden h-14 items-center justify-between gap-4 border-b border-[#313244]/70 bg-[#11111b]/80 px-8 backdrop-blur-xl md:flex\"><div class=\"flex items-center gap-2 text-xs\"><span class=\"text-[#7f849c]\">Gateway</span> <span class=\"text-[#585b70]\">/</span> <span class=\"font-medium text-[#bac2de]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-30 hidden h-14 items-center justify-between gap-4 border-b border-[#313244]/70 bg-[#11111b]/80 px-8 backdrop-blur-xl md:flex\"><div class=\"flex items-center gap-2 text-xs\"><span class=\"text-[#9399b2]\">Gateway</span> <span class=\"text-[#585b70]\">/</span> <span class=\"font-medium text-[#bac2de]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -63,11 +63,11 @@ func Topbar(chrome model.Chrome) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = shared.Dot("ok", "").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.Dot("", "").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span>Gateway online</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span>Local control plane</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

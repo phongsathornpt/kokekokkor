@@ -134,26 +134,26 @@ templ Page(data model.MITMData) {
 									<form class="flex items-center gap-2" hx-post="/admin/mitm/dns/disable" hx-target="#admin-alerts" hx-swap="innerHTML">
 										@shared.CSRF(data.CSRF)
 										<input type="hidden" name="tool" value={ tool.ID }/>
-										@shared.Button("danger", "flex-1") { Disable DNS }
+										@shared.Button("danger-soft", "flex-1") { Disable DNS }
 										@shared.Spinner("updating DNS")
 									</form>
 								}
 							</div>
 
 							<div class="mb-3 grid gap-1.5">
-								<div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#7f849c]">Active mappings</div>
+								<div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9399b2]">Active mappings</div>
 								if len(tool.Aliases) == 0 {
 									<div class={ shared.EmptyStateSmallClass }>No aliases configured (requests pass through).</div>
 								} else {
 									for _, alias := range tool.Aliases {
 										<div class="flex items-center justify-between gap-2 rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-1.5 text-xs">
-											<div class="min-w-0 truncate font-mono text-[11px] text-[#bac2de]">{ alias.Alias } <span class="text-[#7f849c]">-&gt;</span> <span class="text-[#89b4fa]">{ alias.Target }</span></div>
+											<div class="min-w-0 truncate font-mono text-[11px] text-[#bac2de]">{ alias.Alias } <span class="text-[#9399b2]">-&gt;</span> <span class="text-[#89b4fa]">{ alias.Target }</span></div>
 											<form class="flex items-center gap-1" hx-post="/admin/mitm/aliases/delete" hx-target="#admin-alerts" hx-swap="innerHTML">
 												@shared.CSRF(data.CSRF)
 												<input type="hidden" name="tool" value={ tool.ID }/>
 												<input type="hidden" name="alias" value={ alias.Alias }/>
 												@shared.Spinner("removing")
-												<button type="submit" class="rounded px-1.5 py-0.5 text-[11px] text-[#bac2de] transition-colors hover:bg-[#313244] hover:text-[#f38ba8]">Remove</button>
+												<button type="submit" class="rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[#f38ba8]/80 transition-colors hover:bg-[#f38ba8]/10 hover:text-[#f38ba8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55">Remove</button>
 											</form>
 										</div>
 									}

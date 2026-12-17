@@ -76,7 +76,7 @@ func Shell(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<main class=\"w-full flex-1 overflow-x-hidden px-4 pb-20 pt-6 md:px-8 md:pb-16 md:pt-8\"><div class=\"mx-auto max-w-6xl\"><div id=\"admin-alerts\" class=\"empty:hidden sticky top-[4.5rem] z-30 mb-6\" aria-live=\"polite\"></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<main class=\"w-full flex-1 overflow-x-hidden px-4 pb-20 pt-6 md:px-8 md:pb-16 md:pt-8\"><div class=\"mx-auto max-w-6xl\"><div id=\"admin-alerts\" class=\"empty:hidden pointer-events-auto fixed left-4 right-4 top-16 z-50 mx-auto max-w-md md:left-auto md:right-6 md:top-[4.75rem] md:mx-0 md:w-[26rem]\" aria-live=\"polite\"></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

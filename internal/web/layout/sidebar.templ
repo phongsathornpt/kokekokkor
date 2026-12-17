@@ -13,13 +13,13 @@ templ Sidebar(chrome model.Chrome) {
 			</span>
 			<span>
 				<span class="block text-[15px] font-semibold tracking-tight text-[#cdd6f4]">kokekokkor</span>
-				<span class="mt-0.5 block whitespace-nowrap text-[10px] uppercase tracking-[0.06em] text-[#7f849c]">Gateway administration</span>
+				<span class="mt-0.5 block whitespace-nowrap text-[11px] uppercase tracking-[0.06em] text-[#9399b2]">Gateway administration</span>
 			</span>
 		</a>
 
 		<nav class="flex-1 overflow-y-auto px-3 pb-3" hx-boost="true" hx-push-url="true" aria-label="Admin sections">
 			for idx, group := range NavGroups(chrome) {
-				<div class={ "px-[.65rem] pb-[.45rem] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6c7086] " + shared.Tone(idx == 0, "pt-2", "pt-5") }>{ group.Label }</div>
+				<div class={ "px-[.65rem] pb-[.45rem] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9399b2] " + shared.Tone(idx == 0, "pt-2", "pt-5") }>{ group.Label }</div>
 				<div class="grid gap-1">
 					for _, item := range group.Items {
 						<a href={ item.Href } class={ shared.NavLinkClass(item.Current) }
@@ -56,7 +56,7 @@ templ Sidebar(chrome model.Chrome) {
 				@shared.IconLock("mt-0.5 h-4 w-4 flex-none text-[#89b4fa]/80")
 				<div>
 					<div class="text-[11px] font-medium text-[#bac2de]">Secrets are never rendered</div>
-					<div class="mt-0.5 text-[10px] leading-relaxed text-[#7f849c]">Credentials stay sealed at rest.</div>
+					<div class="mt-0.5 text-[11px] leading-relaxed text-[#9399b2]">Credentials stay sealed at rest.</div>
 				</div>
 			</div>
 			<form method="post" action="/admin/logout">

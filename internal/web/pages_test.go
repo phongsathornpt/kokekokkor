@@ -41,7 +41,7 @@ func TestAdminOverviewComposesShellAndFeature(t *testing.T) {
 		`/admin/assets/admin.js`,
 		`data-provider-id="anthropic"`,
 		`name="csrf_token" value="csrf-token"`,
-		`Gateway online`,
+		`Local control plane`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("composed admin page missing %q", want)
