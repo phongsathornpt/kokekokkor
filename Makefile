@@ -2,7 +2,7 @@ APP := kokekokkor
 FUZZ_TIME ?= 10s
 TEMPL ?= $(shell which templ 2>/dev/null || echo $(HOME)/go/bin/templ)
 
-.PHONY: run dev test race fuzz modcheck vet lint build templ api-lint api-docs
+.PHONY: run dev test race fuzz modcheck vet lint build templ api-lint api-docs perf-admin
 
 templ:
 	$(TEMPL) generate -path ./internal/web
@@ -57,3 +57,6 @@ api-docs:
 build:
 	mkdir -p bin
 	go build -trimpath -o bin/$(APP) ./cmd/kokekokkor
+
+perf-admin:
+	./scripts/perf-admin.sh
