@@ -61,5 +61,30 @@ templ ThemeStyles() {
 		html[data-theme="latte"] body {
 			background-image: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(30,102,245,.10), transparent 62%);
 		}
+		@media (max-width: 767px) {
+			[data-responsive-table] { display: block; width: 100%; min-width: 0; }
+			[data-responsive-table] thead { display: none; }
+			[data-responsive-table] tbody { display: block; }
+			[data-responsive-table] tr[data-provider-row] > td { display: block; min-width: 0; padding: 0; }
+			[data-responsive-table] tr[data-provider-row]:not(.hidden) {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) auto;
+				gap: .55rem .75rem;
+				padding: .95rem 1rem;
+				border-bottom: 1px solid color-mix(in srgb, var(--ctp-surface0) 50%, transparent);
+			}
+			[data-responsive-table] tr[data-provider-row]:last-child {
+				border-bottom: 0;
+			}
+			[data-responsive-table] tr[data-provider-row] [data-cell="provider"] { grid-column: 1; grid-row: 1; min-width: 0; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="status"] { grid-column: 2; grid-row: 1; align-self: center; justify-self: end; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="endpoint"],
+			[data-responsive-table] tr[data-provider-row] [data-cell="credentials"],
+			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] { grid-column: 1 / -1; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="endpoint"] > div { max-width: none; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] > div { justify-content: flex-start; }
+			[data-responsive-table] tr[data-editor-row]:not(.hidden) { display: block; }
+			[data-responsive-table] tr[data-editor-row] > td { display: block; padding: .9rem 1rem; }
+		}
 	</style>
 }

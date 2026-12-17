@@ -34,20 +34,51 @@ func Topbar(chrome model.Chrome) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-30 hidden h-14 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/80 px-8 backdrop-blur-xl md:flex\"><div class=\"flex items-center gap-2 text-xs\"><span class=\"text-[var(--ctp-overlay2)]\">Gateway</span> <span class=\"text-[var(--ctp-surface2)]\">/</span> <span class=\"font-medium text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-30 hidden h-14 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/80 px-8 backdrop-blur-xl md:flex\"><div class=\"flex items-center gap-2.5 text-xs\"><span class=\"inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]\" aria-hidden=\"true\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		switch chrome.ActiveSection {
+		case "providers":
+			templ_7745c5c3_Err = shared.IconProviders("h-3.5 w-3.5").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		case "routes":
+			templ_7745c5c3_Err = shared.IconRoutes("h-3.5 w-3.5").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		case "mitm":
+			templ_7745c5c3_Err = shared.IconShieldCheck("h-3.5 w-3.5").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		case "diagnostics":
+			templ_7745c5c3_Err = shared.IconDiagnostics("h-3.5 w-3.5").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		default:
+			templ_7745c5c3_Err = shared.IconOverview("h-3.5 w-3.5").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span> <span class=\"text-[var(--ctp-overlay2)]\">Gateway</span> <span class=\"text-[var(--ctp-surface2)]\">/</span> <span class=\"font-medium text-[var(--ctp-subtext1)]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(SectionLabel(chrome.ActiveSection))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/topbar.templ`, Line: 13, Col: 92}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/topbar.templ`, Line: 27, Col: 92}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span></div><div class=\"flex items-center gap-2.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</span></div><div class=\"flex items-center gap-2.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -71,7 +102,7 @@ func Topbar(chrome model.Chrome) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span>Local control plane</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span>Local control plane</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -81,7 +112,7 @@ func Topbar(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div></header>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></header>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -110,7 +141,7 @@ func ThemeControls() templ.Component {
 			templ_7745c5c3_Var4 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"flex items-center gap-1.5\"><select data-theme-select aria-label=\"Theme\" class=\"w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\"><option value=\"mocha\">Mocha</option> <option value=\"macchiato\">Macchiato</option> <option value=\"frappe\">Frappé</option> <option value=\"latte\">Latte</option></select> <select data-density-select aria-label=\"Density\" class=\"w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\"><option value=\"comfortable\">Comfortable</option> <option value=\"compact\">Compact</option> <option value=\"spacious\">Spacious</option></select></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"flex items-center gap-1.5\"><select data-theme-select aria-label=\"Theme\" class=\"w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\"><option value=\"mocha\">Mocha</option> <option value=\"macchiato\">Macchiato</option> <option value=\"frappe\">Frappé</option> <option value=\"latte\">Latte</option></select> <select data-density-select aria-label=\"Density\" class=\"w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\"><option value=\"comfortable\">Comfortable</option> <option value=\"compact\">Compact</option> <option value=\"spacious\">Spacious</option></select></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

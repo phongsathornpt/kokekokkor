@@ -7,7 +7,21 @@ import (
 
 templ Topbar(chrome model.Chrome) {
 	<header class="sticky top-0 z-30 hidden h-14 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/80 px-8 backdrop-blur-xl md:flex">
-		<div class="flex items-center gap-2 text-xs">
+		<div class="flex items-center gap-2.5 text-xs">
+			<span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]" aria-hidden="true">
+				switch chrome.ActiveSection {
+					case "providers":
+						@shared.IconProviders("h-3.5 w-3.5")
+					case "routes":
+						@shared.IconRoutes("h-3.5 w-3.5")
+					case "mitm":
+						@shared.IconShieldCheck("h-3.5 w-3.5")
+					case "diagnostics":
+						@shared.IconDiagnostics("h-3.5 w-3.5")
+					default:
+						@shared.IconOverview("h-3.5 w-3.5")
+				}
+			</span>
 			<span class="text-[var(--ctp-overlay2)]">Gateway</span>
 			<span class="text-[var(--ctp-surface2)]">/</span>
 			<span class="font-medium text-[var(--ctp-subtext1)]">{ SectionLabel(chrome.ActiveSection) }</span>

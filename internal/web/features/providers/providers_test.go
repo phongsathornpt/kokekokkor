@@ -31,6 +31,9 @@ func TestProvidersPageRendersEditableCards(t *testing.T) {
 	})
 	for _, want := range []string{
 		`<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">Providers</h1>`,
+		`data-filter-search="providers"`,
+		`data-filter-protocol="openai"`,
+		`data-filter-status`,
 		`data-provider-id="anthropic"`,
 		`hx-post="/admin/providers/update"`,
 		`name="csrf_token" value="csrf-token"`,
@@ -45,8 +48,8 @@ func TestProvidersPageRendersEditableCards(t *testing.T) {
 			t.Errorf("providers page missing %q", want)
 		}
 	}
-	if !regexp.MustCompile(`(?s)<section class="[^"]*\bcard\b[^"]*" data-provider-id="anthropic"`).MatchString(html) {
-		t.Error("provider card must keep the semantic card class for the browser test selector")
+	if !strings.Contains(html, `<table`) || !strings.Contains(html, `data-provider-row="anthropic"`) {
+		t.Error("providers page should render the providers table row")
 	}
 	if strings.Contains(html, `selected="false"`) {
 		t.Error("boolean attributes must be omitted when false, not rendered as selected=false")

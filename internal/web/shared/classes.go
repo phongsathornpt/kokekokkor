@@ -97,11 +97,11 @@ func DotClass(tone, extra string) string {
 
 // NavLinkClass returns the sidebar/mobile navigation link style.
 func NavLinkClass(active bool) string {
-	base := "flex items-center gap-[.6rem] rounded-[10px] px-[.65rem] py-2 text-xs font-medium transition-colors duration-150"
+	base := "flex items-center gap-[.7rem] rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors duration-150"
 	if active {
-		return base + " bg-gradient-to-r from-[var(--ctp-blue)]/15 to-[var(--ctp-blue)]/5 text-[var(--ctp-text)] shadow-[inset_0_0_0_1px_rgba(137,180,250,0.25)]"
+		return base + " bg-[var(--ctp-blue)]/15 text-[var(--ctp-text)] shadow-[inset_3px_0_0_var(--ctp-blue)]"
 	}
-	return base + " text-[var(--ctp-subtext0)] hover:bg-[var(--ctp-surface0)]/60 hover:text-[var(--ctp-text)]"
+	return base + " text-[var(--ctp-subtext0)] hover:bg-[var(--ctp-surface0)]/55 hover:text-[var(--ctp-text)]"
 }
 
 // NavIconClass returns the nav icon color/opacity for active state.
@@ -118,6 +118,24 @@ func NavCountClass(active bool) string {
 		return "ml-auto font-mono text-[11px] text-[var(--ctp-lavender)]"
 	}
 	return "ml-auto font-mono text-[11px] text-[var(--ctp-overlay2)]"
+}
+
+// IconTileClass returns a soft tinted icon tile background/foreground pair.
+func IconTileClass(tone string) string {
+	switch tone {
+	case "green":
+		return "bg-[var(--ctp-green)]/10 text-[var(--ctp-green)]"
+	case "yellow":
+		return "bg-[var(--ctp-yellow)]/10 text-[var(--ctp-yellow)]"
+	case "red":
+		return "bg-[var(--ctp-red)]/10 text-[var(--ctp-red)]"
+	case "purple":
+		return "bg-[var(--ctp-lavender)]/10 text-[var(--ctp-lavender)]"
+	case "neutral":
+		return "bg-[var(--ctp-surface0)]/60 text-[var(--ctp-subtext1)]"
+	default:
+		return "bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]"
+	}
 }
 
 // PageBodyClass is used by the full-page login layout as well.

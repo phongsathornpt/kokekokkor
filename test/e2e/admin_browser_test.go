@@ -136,8 +136,12 @@ func TestAdminDashboardInBrowser(t *testing.T) {
 		if _, err := page.WaitForFunction("() => window.htmx !== undefined", nil); err != nil {
 			t.Fatalf("htmx did not load: %v", err)
 		}
-		card := page.Locator("section.card[data-provider-id='anthropic']")
-		form := card.Locator("form[hx-post='/admin/providers/update']")
+		row := page.Locator("tr[data-provider-row='anthropic']")
+		if err := row.GetByRole(*playwright.AriaRoleButton, playwright.LocatorGetByRoleOptions{Name: "Edit"}).Click(); err != nil {
+			t.Fatalf("click Edit provider error = %v", err)
+		}
+		editor := page.Locator("tr[data-editor-row='anthropic']")
+		form := editor.Locator("form[hx-post='/admin/providers/update']")
 		if err := form.GetByLabel("base URL").Fill("not-a-valid-url"); err != nil {
 			t.Fatalf("fill base URL error = %v", err)
 		}

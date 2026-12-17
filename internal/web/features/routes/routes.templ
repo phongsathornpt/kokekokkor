@@ -16,15 +16,36 @@ templ Page(data model.RoutesData) {
 		<div class="grid gap-[var(--space-card-sm)] lg:grid-cols-3">
 			for _, d := range data.Defaults {
 				<div class={ shared.PanelClass(true, "card p-[var(--space-card)]") }>
-					<div class="mb-4 flex items-center justify-between gap-[var(--space-card-sm)]">
-						@shared.Pill("uppercase tracking-[0.08em]") { { d.Protocol } }
-						<strong class="text-sm text-[var(--ctp-text)]">
-							if d.ProviderID != "" {
-								{ d.ProviderID }
-							} else {
-								<span class="text-[var(--ctp-overlay2)]">none</span>
+					<div class="mb-4 flex items-start justify-between gap-[var(--gap-grid-sm)]">
+						<div class="flex items-center gap-3">
+							switch d.Protocol {
+								case "anthropic":
+									@shared.IconTile("yellow") {
+										@shared.IconShieldCheck("h-4 w-4")
+									}
+								case "gemini":
+									@shared.IconTile("purple") {
+										@shared.IconRoutes("h-4 w-4")
+									}
+								default:
+									@shared.IconTile("blue") {
+										@shared.IconProviders("h-4 w-4")
+									}
 							}
-						</strong>
+							<div>
+								<div class="text-[11px] text-[var(--ctp-overlay2)]">Default provider</div>
+								<div class="mt-0.5 flex items-center gap-2">
+									@shared.Pill("uppercase tracking-[0.08em]") { { d.Protocol } }
+									<strong class="text-sm text-[var(--ctp-text)]">
+										if d.ProviderID != "" {
+											{ d.ProviderID }
+										} else {
+											<span class="text-[var(--ctp-overlay2)]">none</span>
+										}
+									</strong>
+								</div>
+							</div>
+						</div>
 					</div>
 					if data.Editable {
 						<form class="flex flex-wrap items-center gap-2" hx-post="/admin/defaults" hx-target="#admin-alerts" hx-swap="innerHTML">
@@ -42,9 +63,16 @@ templ Page(data model.RoutesData) {
 	</section>
 
 	<section class="mt-10 border-t border-[var(--ctp-surface0)]/70 pt-9">
-		<div class="mb-6">
-			<h2 class="text-xl font-semibold tracking-tight text-[var(--ctp-text)]" id="routes">Model Routes</h2>
-			<p class="mt-1 text-sm text-[var(--ctp-subtext0)]">Ordered failover chains and cross-protocol model aliases.</p>
+		<div class="mb-4 flex flex-wrap items-end justify-between gap-[var(--gap-grid-sm)]">
+			<div>
+				<h2 class="text-xl font-semibold tracking-tight text-[var(--ctp-text)]" id="routes">Model Routes</h2>
+				<p class="mt-1 text-sm text-[var(--ctp-subtext0)]">Ordered failover chains and cross-protocol model aliases.</p>
+			</div>
+			<div class="flex w-full items-center gap-2 sm:w-auto">
+				<label class="sr-only" for="route-search">Search model routes</label>
+				<input id="route-search" type="search" data-filter-search="routes" placeholder="Search routes..." class={ shared.FieldInputClass("w-full sm:w-[200px]") }/>
+				<span class="shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-overlay2)]" data-filter-count="routes">{ len(data.Routes) } routes</span>
+			</div>
 		</div>
 		<div class="grid gap-[var(--gap-grid-sm)]">
 			if len(data.Routes) == 0 {
@@ -53,9 +81,17 @@ templ Page(data model.RoutesData) {
 				}
 			} else {
 				for _, r := range data.Routes {
-					<div class={ shared.PanelClass(true, "route p-[var(--space-card)]") }>
+					<div class={ shared.PanelClass(true, "route p-[var(--space-card)]") } data-route-row={ r.Model }>
 						<div class="flex flex-wrap items-center justify-between gap-2">
-							<strong class="font-mono text-sm font-semibold text-[var(--ctp-text)]">{ r.Model }</strong>
+							<div class="flex items-center gap-3">
+								@shared.IconTile("green") {
+									@shared.IconRoutes("h-4 w-4")
+								}
+								<div>
+									<div class="text-[11px] text-[var(--ctp-overlay2)]">Model route</div>
+									<strong class="font-mono text-sm font-semibold text-[var(--ctp-text)]">{ r.Model }</strong>
+								</div>
+							</div>
 						</div>
 						<ul class="my-3.5 flex flex-wrap gap-1.5">
 							for _, target := range r.Targets {

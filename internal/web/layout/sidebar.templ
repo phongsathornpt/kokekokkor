@@ -7,65 +7,74 @@ import (
 
 templ Sidebar(chrome model.Chrome) {
 	<aside class="fixed inset-y-0 left-0 z-40 hidden w-[var(--sidebar-width)] flex-col border-r border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/95 backdrop-blur-xl md:flex" aria-label="Primary sidebar">
-		<a href="/admin" hx-boost="true" hx-push-url="true" class="flex items-center gap-[var(--gap-grid-sm)] px-5 pb-5 pt-5">
-			<span class={ shared.BrandMarkClass + " h-8 w-8 rounded-[10px]" } aria-hidden="true">
-				@shared.IconLogo("h-[17px] w-[17px]")
+		<a href="/admin" hx-boost="true" hx-push-url="true" class="flex h-[72px] items-center gap-[var(--gap-grid-sm)] border-b border-[var(--ctp-surface0)]/50 px-5">
+			<span class={ shared.BrandMarkClass + " h-9 w-9 rounded-xl" } aria-hidden="true">
+				@shared.IconLogo("h-[18px] w-[18px]")
 			</span>
-			<span>
+			<span class="min-w-0">
 				<span class="block text-[15px] font-semibold tracking-tight text-[var(--ctp-text)]">kokekokkor</span>
-				<span class="mt-0.5 block whitespace-nowrap text-[11px] uppercase tracking-[0.06em] text-[var(--ctp-overlay2)]">Gateway administration</span>
+				<span class="mt-0.5 block whitespace-nowrap text-[10px] uppercase tracking-[0.12em] text-[var(--ctp-overlay2)]">Gateway administration</span>
 			</span>
 		</a>
 
-		<nav class="flex-1 overflow-y-auto px-3 pb-3" hx-boost="true" hx-push-url="true" aria-label="Admin sections">
-			for idx, group := range NavGroups(chrome) {
-				<div class={ "px-[.65rem] pb-[.45rem] text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ctp-overlay2)] " + shared.Tone(idx == 0, "pt-2", "pt-5") }>{ group.Label }</div>
-				<div class="grid gap-1">
-					for _, item := range group.Items {
-						<a href={ item.Href } class={ shared.NavLinkClass(item.Current) }
-							if item.Current {
-								aria-current="page"
-							}
-						>
-							switch item.ID {
-								case "overview":
-									@shared.IconOverview(shared.NavIconClass(item.Current))
-								case "providers":
-									@shared.IconProviders(shared.NavIconClass(item.Current))
-								case "routes":
-									@shared.IconRoutes(shared.NavIconClass(item.Current))
-								case "mitm":
-									@shared.IconShieldCheck(shared.NavIconClass(item.Current))
-								case "diagnostics":
-									@shared.IconDiagnostics(shared.NavIconClass(item.Current))
-							}
-							<span>{ item.Label }</span>
-							if item.ShowBadge {
-								<span class={ shared.NavCountClass(item.Current) + shared.Tone(item.BadgeAccent, " text-[var(--ctp-green)]", "") }>{ item.Badge }</span>
-							} else if item.DotTone != "" {
-								@shared.Dot(item.DotTone, "ml-auto")
-							}
-						</a>
-					}
-				</div>
-			}
-		</nav>
-
-		<div class="border-t border-[var(--ctp-surface0)]/70 p-3">
-			<div class="mb-3 flex items-start gap-2.5 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/70 px-3 py-2.5">
-				@shared.IconLock("mt-0.5 h-4 w-4 flex-none text-[var(--ctp-blue)]/80")
-				<div>
-					<div class="text-[11px] font-medium text-[var(--ctp-subtext1)]">Secrets are never rendered</div>
-					<div class="mt-0.5 text-[11px] leading-relaxed text-[var(--ctp-overlay2)]">Credentials stay sealed at rest.</div>
-				</div>
-			</div>
-			<form method="post" action="/admin/logout">
-				@shared.CSRF(chrome.CSRF)
-				@shared.Button("", "w-full") {
-					@shared.IconSignOut("h-3.5 w-3.5")
-					<span>Sign out</span>
-				}
-			</form>
-		</div>
+		@SidebarNav(chrome)
+		@SidebarFooter(chrome)
 	</aside>
+}
+
+templ SidebarNav(chrome model.Chrome) {
+	<nav class="flex-1 overflow-y-auto px-3 pb-3" hx-boost="true" hx-push-url="true" aria-label="Admin sections">
+		for idx, group := range NavGroups(chrome) {
+			<div class={ "px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ctp-overlay2)] " + shared.Tone(idx == 0, "pt-5", "pt-6") }>{ group.Label }</div>
+			<div class="grid gap-1.5">
+				for _, item := range group.Items {
+					<a href={ item.Href } class={ shared.NavLinkClass(item.Current) }
+						if item.Current {
+							aria-current="page"
+						}
+					>
+						switch item.ID {
+							case "overview":
+								@shared.IconOverview(shared.NavIconClass(item.Current))
+							case "providers":
+								@shared.IconProviders(shared.NavIconClass(item.Current))
+							case "routes":
+								@shared.IconRoutes(shared.NavIconClass(item.Current))
+							case "mitm":
+								@shared.IconShieldCheck(shared.NavIconClass(item.Current))
+							case "diagnostics":
+								@shared.IconDiagnostics(shared.NavIconClass(item.Current))
+						}
+						<span>{ item.Label }</span>
+						if item.ShowBadge {
+							<span class={ shared.NavCountClass(item.Current) + shared.Tone(item.BadgeAccent, " text-[var(--ctp-green)]", "") }>{ item.Badge }</span>
+						} else if item.DotTone != "" {
+							@shared.Dot(item.DotTone, "ml-auto")
+						}
+					</a>
+				}
+			</div>
+		}
+	</nav>
+}
+
+templ SidebarFooter(chrome model.Chrome) {
+	<div class="border-t border-[var(--ctp-surface0)]/70 p-3">
+		<div class="mb-3 flex items-start gap-2.5 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-3">
+			<span class="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]" aria-hidden="true">
+				@shared.IconLock("h-4 w-4")
+			</span>
+			<div>
+				<div class="text-[11px] font-medium text-[var(--ctp-subtext1)]">Secrets are never rendered</div>
+				<div class="mt-0.5 text-[10px] leading-relaxed text-[var(--ctp-overlay2)]">Credentials stay sealed at rest.</div>
+			</div>
+		</div>
+		<form method="post" action="/admin/logout">
+			@shared.CSRF(chrome.CSRF)
+			@shared.Button("", "w-full") {
+				@shared.IconSignOut("h-3.5 w-3.5")
+				<span>Sign out</span>
+			}
+		</form>
+	</div>
 }

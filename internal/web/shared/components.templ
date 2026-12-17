@@ -24,6 +24,10 @@ templ CSRF(token string) {
 	<input type="hidden" name="csrf_token" value={ token }/>
 }
 
+templ IconTile(tone string) {
+	<span class={ "inline-flex h-9 w-9 flex-none items-center justify-center rounded-xl " + IconTileClass(tone) } aria-hidden="true">{ children... }</span>
+}
+
 templ CopyButton(value, label string) {
 	<button type="button" data-copy={ value } aria-label={ label } title={ label } class="shrink-0 rounded-md border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 font-sans text-[10px] font-medium text-[var(--ctp-subtext1)] transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-surface0)] hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Copy</button>
 }
