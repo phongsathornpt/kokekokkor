@@ -35,6 +35,24 @@ kokekokkor currently includes:
 
 Unsupported cross-protocol semantics fail explicitly rather than being silently discarded. Cross-protocol support is treated as complete when a semantic is either losslessly mapped or deliberately rejected. Translated Responses state is gateway-hosted for portable transcript state; opaque provider continuation material, provider-local files, provider UI payloads, and incompatible Realtime controls remain native-passthrough territory.
 
+## API reference
+
+[docs/openapi.yaml](docs/openapi.yaml) is an OpenAPI 3.1 description of the whole listener. It separates two kinds of contract:
+
+- **The gateway's own surface** — `/health/*`, `/oauth/*`, `/admin/*` — specified in full, including the session cookie, CSRF token, form fields and status codes each mutation can return.
+- **The protocol facades** — `/v1/*`, `/v1beta/*` — documented as transparent pass-through. Their bodies belong to the upstream provider, so the spec records the routing, authentication and pre-flight rejection behaviour the gateway adds rather than the vendor payloads themselves.
+
+Because the facades are transparent, the three error envelopes differ on purpose: an OpenAI SDK must receive the OpenAI shape, an Anthropic SDK the Anthropic shape. Making them uniform would break drop-in compatibility.
+
+The listener is server-to-server: it emits no `Access-Control-Allow-*` headers and does not answer `OPTIONS` preflight requests, so a browser page served from another origin cannot call it directly. That is deliberate — the gateway authenticates with a long-lived bearer key, and permissive CORS would let any page in a browser that holds the key spend it. If a browser origin really is needed, terminate CORS in a reverse proxy in front of the gateway for that one allow-listed origin.
+
+```bash
+make api-lint   # validate the spec (Redocly, via npx)
+make api-docs   # render docs/api.html
+```
+
+The spec also carries an `x-known-gaps` extension listing contract defects found while writing it, alongside behaviours that are deliberate and will not change (for example `no-cors-headers`).
+
 ## Quick start
 
 OpenAI-compatible upstream:
@@ -104,7 +122,7 @@ OpenAI Realtime keeps native OpenAI-compatible WebSocket traffic transparent. Wh
 
 ## Persistence, admin, and credentials
 
-Set `KOKEKOKKOR_DATABASE_DSN` to enable SQLite-backed runtime catalog persistence. Encrypted provider credentials require both:
+Set `KOKEKOKKOR_DATABASE_DSN` to enable SQLite-backed runtime catalog persistence. On first boot an empty database is seeded once from the environment catalog; on later boots the persisted catalog is authoritative and environment catalog variables are ignored. When both exist and disagree, the gateway logs which providers, defaults, and routes differ and keeps serving the persisted snapshot. Clearing or restoring an environment value does not overwrite runtime edits made through the admin API. Encrypted provider credentials require both:
 
 ```text
 KOKEKOKKOR_CREDENTIAL_KEYS_JSON
@@ -157,21 +175,52 @@ Provider IDs must be unique across protocols. `/health/live` reflects process li
 ## Development
 
 ```bash
+make dev
 make test
 make race
 make fuzz
 make vet
 make build
 ```
+`make dev` starts Air live reload (`air -c .air.toml`): edit any non-test Go file and the gateway rebuilds into `./tmp/kokekokkor` and restarts with `SIGINT`, honoring graceful shutdown. Test files are excluded from rebuilds; run `make test` separately. Since `config.Load()` reads process env only, export variables first (e.g. `set -a; source .env; set +a; make dev`). With no `KOKEKOKKOR_DATABASE_DSN` the catalog is in-memory and admin edits reset on each rebuild; point it at a file (e.g. `dev.db`, gitignored via `dev*.db`) to keep catalog edits across reloads.
+
+The checked-in `.env` binds `127.0.0.1` and leaves OAuth off. Both are deliberate:
+the built-in fallback admin password (`admin`) is refused when the listen
+address is reachable from other hosts, and enabling OAuth also requires a real
+client (`KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID` or `KOKEKOKKOR_OAUTH_PROFILES_JSON`)
+plus credential encryption keys. Set `KOKEKOKKOR_ADMIN_PASSWORD` (or
+`KOKEKOKKOR_API_KEY`) before binding any other address.
 
 `make fuzz` runs each protocol request decoder fuzz target for 10 seconds by default; override with `FUZZ_TIME=30s make fuzz` for a longer local pass. CI enforces `gofmt`, `go vet ./...`, `go test -race ./...`, a short mutation-based fuzz smoke pass, and `go build ./...` on pull requests.
 
 ## Architecture
 
+Strict flat clean architecture (one package per layer):
+
+```text
+router -> handler -> usecase -> repository -> domain/entity + domain/dto
+```
+
+`internal/router` owns only the HTTP route tree (`Deps`/`New`, stdlib
+`net/http` mux behind `pkg/middleware` auth/correlation/logging).
+`internal/handler` owns the thin wire edge as a single package in 9 dotted files (validate -> usecase -> respond only, no repository/SQL/secretbox; see `handler/doc.go`):
+`openai/anthropic/gemini/health/translate/runtime/routing/admin/wire.handler.go`, pure translation
+(`translate_*`, net/http-free), runtime orchestration (`runtime_*`), routing/upstream/
+forward helpers, native proxies, admin/OAuth/server/auth surfaces, and shared
+wire/transport (SSE/wireutil/WS/realtime bridge). `internal/usecase` owns application services
+(`CatalogService`, `CredentialService`, `OAuthService`, token resolver,
+OAuth memory store) on `entity`/`dto` types only. `internal/repository`
+owns persistence contracts (`Catalog`, `Credential`, `Token`,
+`ResponseState`) plus the SQLite store on `entity` types. `internal/domain/dto` owns application DTOs and converters
+(`ExchangeRequest`, `TokenSet`, `UpstreamRequest/Response`);
+`internal/domain/entity` is alias-only over the pure domain packages.
+`internal/archtest.TestFlatCleanArch` enforces the layering with a
+parser-based import/tag guard; keep its allow-lists narrow rather than widening them to fit new code.
+
 ```text
 client
-  -> HTTP / WebSocket transport / protocol auth
-  -> request correlation / access logging
+  -> stdlib net/http (listener timeouts + route tree) / WebSocket transport
+  -> router route tree (gateway auth, request correlation, access logging)
   -> protocol handler
   -> immutable routing plan
        same protocol
@@ -190,4 +239,13 @@ client
   -> client
 ```
 
-Native passthrough is the fidelity path. Cross-protocol translation is intentionally conservative: exact semantics are preserved where a real mapping exists, and everything else is rejected rather than approximated invisibly.
+Native passthrough is the fidelity path. Cross-protocol translation is
+intentionally conservative: exact semantics are preserved where a real
+mapping exists, and everything else is rejected rather than approximated
+invisibly.
+
+The HTTP edge is the Go standard library `net/http` only: `internal/router`
+mounts the flat route tree, and `internal/handler.NewServer` sets the
+listener timeouts. The admin dashboard pins
+`@tailwindcss/browser@4.1.18` and `htmx.org@4.0.2` via CDN with an SRI
+hash; `make dev` (`air -c .air.toml`) rebuilds into `./tmp/kokekokkor`.

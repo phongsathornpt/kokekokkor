@@ -1,80 +1,55 @@
 package bootstrap
 
 import (
-	"context"
-	"path/filepath"
-	"reflect"
 	"testing"
 
-	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 )
 
-func TestResolveCatalogSeedsThenPrefersPersistence(t *testing.T) {
-	ctx := context.Background()
-	cfg := config.Config{
-		DatabaseDSN:       filepath.Join(t.TempDir(), "catalog.db"),
-		Providers:         []config.OpenAICompatible{{ID: "openai", BaseURL: "https://api.openai.com", APIKey: "secret"}},
-		DefaultProviderID: "openai",
-		ModelRoutes: map[string][]config.ModelRouteTarget{
-			"portable": {{ProviderID: "openai", Model: "gpt-upstream"}},
+func catalogFixture() domaincatalog.Snapshot {
+	return domaincatalog.Snapshot{
+		Providers: []domaincatalog.Provider{
+			{ID: "primary", Protocol: provider.ProtocolOpenAI, BaseURL: "https://primary.example.com", Enabled: true},
+			{ID: "anthropic", Protocol: provider.ProtocolAnthropic, BaseURL: "https://anthropic.example.com", Enabled: true},
 		},
-		Anthropic: config.Anthropic{ID: "anthropic", Version: "2023-06-01"},
-		Gemini:    config.Gemini{ID: "gemini"},
-	}
-
-	first, store, err := resolveCatalog(ctx, cfg)
-	if err != nil {
-		t.Fatalf("resolveCatalog(first) error = %v", err)
-	}
-	if store == nil {
-		t.Fatal("resolveCatalog(first) store = nil")
-	}
-	if got := first.Defaults[provider.ProtocolOpenAI]; got != "openai" {
-		t.Fatalf("seeded OpenAI default = %q", got)
-	}
-
-	persisted := domaincatalog.Snapshot{
-		Providers: []domaincatalog.Provider{{ID: "persisted", Protocol: provider.ProtocolOpenAI, BaseURL: "https://persisted.example", Enabled: true}},
-		Defaults:  map[provider.Protocol]string{provider.ProtocolOpenAI: "persisted"},
-		Routes:    map[string][]domaincatalog.RouteTarget{"portable": {{ProviderID: "persisted", Model: "persisted-model"}}},
-	}
-	if err := store.Replace(ctx, persisted); err != nil {
-		t.Fatalf("Replace(persisted) error = %v", err)
-	}
-	if err := store.Close(); err != nil {
-		t.Fatalf("Close(first store) error = %v", err)
-	}
-
-	second, secondStore, err := resolveCatalog(ctx, cfg)
-	if err != nil {
-		t.Fatalf("resolveCatalog(second) error = %v", err)
-	}
-	defer secondStore.Close()
-	if !reflect.DeepEqual(second, persisted) {
-		t.Fatalf("second snapshot = %#v, want %#v", second, persisted)
+		Defaults: map[provider.Protocol]string{
+			provider.ProtocolOpenAI:    "primary",
+			provider.ProtocolAnthropic: "anthropic",
+		},
+		Routes: map[string][]domaincatalog.RouteTarget{
+			"smart": {{ProviderID: "primary", Model: "gpt-primary"}},
+		},
 	}
 }
 
-func TestRoutingInputsKeepSecretsOutOfCatalog(t *testing.T) {
-	snapshot := domaincatalog.Snapshot{
-		Providers: []domaincatalog.Provider{{ID: "openai", Protocol: provider.ProtocolOpenAI, BaseURL: "https://persisted.example", Enabled: true}},
-		Defaults:  map[provider.Protocol]string{provider.ProtocolOpenAI: "openai"},
-		Routes:    map[string][]domaincatalog.RouteTarget{"portable": {{ProviderID: "openai", Model: "gpt-upstream"}}},
+func TestCatalogDivergenceEmpty(t *testing.T) {
+	if diffs := catalogDivergence(catalogFixture(), catalogFixture()); len(diffs) != 0 {
+		t.Fatalf("catalogDivergence() = %v, want empty", diffs)
 	}
-	credentials := map[string]string{"openai": "resolved-secret"}
-	targets, defaults, routes := routingInputs(snapshot, credentials)
-	if len(targets) != 1 {
-		t.Fatalf("targets = %#v", targets)
+}
+
+func TestCatalogDivergenceReportsDrift(t *testing.T) {
+	configured := catalogFixture()
+	persisted := catalogFixture()
+	persisted.Providers[0].BaseURL = "https://changed.example.com"
+	persisted.Defaults[provider.ProtocolOpenAI] = "other"
+	persisted.Routes["smart"] = []domaincatalog.RouteTarget{{ProviderID: "primary", Model: "gpt-changed"}}
+
+	diffs := catalogDivergence(configured, persisted)
+	if len(diffs) != 3 {
+		t.Fatalf("catalogDivergence() = %v, want 3 differences", diffs)
 	}
-	if targets[0].BaseURL != "https://persisted.example" || targets[0].APIKey != "resolved-secret" {
-		t.Fatalf("target = %#v", targets[0])
-	}
-	if defaults[provider.ProtocolOpenAI] != "openai" || routes["portable"][0].Model != "gpt-upstream" {
-		t.Fatalf("defaults=%#v routes=%#v", defaults, routes)
-	}
-	if snapshot.Providers[0].BaseURL != "https://persisted.example" {
-		t.Fatalf("snapshot mutated: %#v", snapshot)
+}
+
+func TestCatalogDivergenceReportsMissingProviders(t *testing.T) {
+	configured := catalogFixture()
+	persisted := catalogFixture()
+	persisted.Providers = persisted.Providers[:1]
+	delete(persisted.Defaults, provider.ProtocolAnthropic)
+
+	diffs := catalogDivergence(configured, persisted)
+	if len(diffs) == 0 {
+		t.Fatal("catalogDivergence() = empty, want missing-provider differences")
 	}
 }

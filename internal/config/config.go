@@ -1,55 +1,31 @@
+// Package config parses gateway configuration from the environment. The
+// resolved shapes and their validation live in internal/domain/config; the
+// aliases below keep wiring code able to reference them through this package.
 package config
 
 import (
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
 	"strings"
+	"time"
+
+	domainconfig "github.com/phongsathornpt/kokekokkor/internal/domain/config"
 )
 
-type Config struct {
-	HTTP              HTTP
-	GatewayAPIKey     string
-	DatabaseDSN       string
-	Providers         []OpenAICompatible
-	DefaultProviderID string
-	ModelRoutes       map[string][]ModelRouteTarget
-	Anthropic         Anthropic
-	Gemini            Gemini
-}
-
-type HTTP struct {
-	Addr string
-}
-
-type OpenAICompatible struct {
-	ID      string `json:"id"`
-	BaseURL string `json:"base_url"`
-	APIKey  string `json:"api_key"`
-}
-
-type Anthropic struct {
-	ID      string
-	BaseURL string
-	APIKey  string
-	Version string
-}
-
-type Gemini struct {
-	ID      string
-	BaseURL string
-	APIKey  string
-}
-
-type ModelRouteTarget struct {
-	ProviderID string `json:"provider"`
-	Model      string `json:"model,omitempty"`
-}
+type (
+	Config           = domainconfig.Config
+	HTTP             = domainconfig.HTTP
+	OpenAICompatible = domainconfig.OpenAICompatible
+	Anthropic        = domainconfig.Anthropic
+	Gemini           = domainconfig.Gemini
+	ModelRouteTarget = domainconfig.ModelRouteTarget
+	MITM             = domainconfig.MITM
+)
 
 func Load() (Config, error) {
 	cfg := Config{
-		HTTP:              HTTP{Addr: envOr("KOKEKOKKOR_ADDR", ":8080")},
+		HTTP:              HTTP{Addr: envOr("KOKEKOKKOR_ADDR", ":8080"), ShutdownTimeout: loadDurationEnv("KOKEKOKKOR_SHUTDOWN_TIMEOUT", 15*time.Second)},
 		GatewayAPIKey:     os.Getenv("KOKEKOKKOR_API_KEY"),
 		DatabaseDSN:       os.Getenv("KOKEKOKKOR_DATABASE_DSN"),
 		DefaultProviderID: os.Getenv("KOKEKOKKOR_DEFAULT_PROVIDER_ID"),
@@ -64,6 +40,13 @@ func Load() (Config, error) {
 			ID:      envOr("KOKEKOKKOR_GEMINI_PROVIDER_ID", "gemini"),
 			BaseURL: os.Getenv("KOKEKOKKOR_GEMINI_BASE_URL"),
 			APIKey:  os.Getenv("KOKEKOKKOR_GEMINI_API_KEY"),
+		},
+		MITM: MITM{
+			Enabled:     strings.EqualFold(os.Getenv("KOKEKOKKOR_MITM_ENABLED"), "true") || os.Getenv("KOKEKOKKOR_MITM_ENABLED") == "1",
+			ListenAddr:  envOr("KOKEKOKKOR_MITM_ADDR", "127.0.0.1:443"),
+			DataDir:     os.Getenv("KOKEKOKKOR_MITM_DATA_DIR"),
+			UpstreamDNS: envOr("KOKEKOKKOR_MITM_UPSTREAM_DNS", "8.8.8.8:53"),
+			DebugDump:   strings.EqualFold(os.Getenv("KOKEKOKKOR_MITM_DEBUG_DUMP"), "true") || os.Getenv("KOKEKOKKOR_MITM_DEBUG_DUMP") == "1",
 		},
 	}
 
@@ -98,83 +81,6 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
-}
-
-func (c Config) Validate() error {
-	if c.HTTP.Addr == "" {
-		return fmt.Errorf("http address must not be empty")
-	}
-
-	providers := make(map[string]string, len(c.Providers)+2)
-	for _, configured := range c.Providers {
-		if strings.TrimSpace(configured.ID) == "" {
-			return fmt.Errorf("provider ID must not be empty")
-		}
-		if previous, exists := providers[configured.ID]; exists {
-			return fmt.Errorf("duplicate provider ID %q already used by %s", configured.ID, previous)
-		}
-		if err := validateBaseURL(configured.BaseURL); err != nil {
-			return fmt.Errorf("provider %q: %w", configured.ID, err)
-		}
-		providers[configured.ID] = "OpenAI-compatible provider"
-	}
-
-	if c.Anthropic.BaseURL != "" {
-		if strings.TrimSpace(c.Anthropic.ID) == "" {
-			return fmt.Errorf("Anthropic provider ID must not be empty")
-		}
-		if previous, exists := providers[c.Anthropic.ID]; exists {
-			return fmt.Errorf("duplicate provider ID %q already used by %s", c.Anthropic.ID, previous)
-		}
-		if strings.TrimSpace(c.Anthropic.Version) == "" {
-			return fmt.Errorf("Anthropic version must not be empty")
-		}
-		if err := validateBaseURL(c.Anthropic.BaseURL); err != nil {
-			return fmt.Errorf("Anthropic provider %q: %w", c.Anthropic.ID, err)
-		}
-		providers[c.Anthropic.ID] = "Anthropic provider"
-	}
-
-	if c.Gemini.BaseURL != "" {
-		if strings.TrimSpace(c.Gemini.ID) == "" {
-			return fmt.Errorf("Gemini provider ID must not be empty")
-		}
-		if previous, exists := providers[c.Gemini.ID]; exists {
-			return fmt.Errorf("duplicate provider ID %q already used by %s", c.Gemini.ID, previous)
-		}
-		if err := validateBaseURL(c.Gemini.BaseURL); err != nil {
-			return fmt.Errorf("Gemini provider %q: %w", c.Gemini.ID, err)
-		}
-		providers[c.Gemini.ID] = "Gemini provider"
-	}
-
-	if c.DefaultProviderID != "" {
-		found := false
-		for _, configured := range c.Providers {
-			if configured.ID == c.DefaultProviderID {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return fmt.Errorf("default provider %q is not a configured OpenAI-compatible provider", c.DefaultProviderID)
-		}
-	}
-
-	for model, route := range c.ModelRoutes {
-		if strings.TrimSpace(model) == "" {
-			return fmt.Errorf("model route name must not be empty")
-		}
-		if len(route) == 0 {
-			return fmt.Errorf("model route %q must have at least one target", model)
-		}
-		for _, target := range route {
-			if _, ok := providers[target.ProviderID]; !ok {
-				return fmt.Errorf("model route %q references unknown provider %q", model, target.ProviderID)
-			}
-		}
-	}
-	return nil
 }
 
 func parseModelRoutes(raw string) (map[string][]ModelRouteTarget, error) {
@@ -216,21 +122,13 @@ func parseModelRoutes(raw string) (map[string][]ModelRouteTarget, error) {
 	return routes, nil
 }
 
-func validateBaseURL(raw string) error {
-	if raw == "" {
-		return fmt.Errorf("base URL must not be empty")
+func loadDurationEnv(key string, fallback time.Duration) time.Duration {
+	if raw := strings.TrimSpace(os.Getenv(key)); raw != "" {
+		if parsed, err := time.ParseDuration(raw); err == nil && parsed > 0 {
+			return parsed
+		}
 	}
-	u, err := url.Parse(raw)
-	if err != nil {
-		return fmt.Errorf("parse base URL: %w", err)
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("base URL must use http or https")
-	}
-	if u.Host == "" {
-		return fmt.Errorf("base URL must include a host")
-	}
-	return nil
+	return fallback
 }
 
 func envOr(key, fallback string) string {

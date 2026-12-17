@@ -6,35 +6,36 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
-	"github.com/phongsathornpt/kokekokkor/internal/application/routing"
 	"github.com/phongsathornpt/kokekokkor/internal/config"
-	anthropicProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/anthropic"
-	geminiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/gemini"
-	openaiProtocol "github.com/phongsathornpt/kokekokkor/internal/protocol/openai"
-	anthropicProvider "github.com/phongsathornpt/kokekokkor/internal/provider/anthropic"
-	geminiProvider "github.com/phongsathornpt/kokekokkor/internal/provider/gemini"
-	"github.com/phongsathornpt/kokekokkor/internal/provider/openaicompat"
-	"github.com/phongsathornpt/kokekokkor/internal/translator"
-	"github.com/phongsathornpt/kokekokkor/internal/transport/httpserver"
-	realtimeTransport "github.com/phongsathornpt/kokekokkor/internal/transport/realtime"
-	"github.com/phongsathornpt/kokekokkor/internal/transport/upstreamhttp"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/handler"
+	flatrouter "github.com/phongsathornpt/kokekokkor/internal/router"
+	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
 type closer interface{ Close() error }
 
 type App struct {
-	server       *http.Server
-	logger       *slog.Logger
+	server          *http.Server
+	logger          *slog.Logger
+	shutdownTimeout time.Duration
+	// closeMu guards catalogStore and mitmService: RunListener's deferred Close
+	// races a caller that closes the app itself (tests do this).
+	closeMu      sync.Mutex
 	catalogStore closer
+	mitmService  *usecase.MITMService
 }
+
+const defaultShutdownTimeout = 15 * time.Second
 
 func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	snapshot, catalogStore, err := resolveCatalog(context.Background(), cfg)
+	snapshot, catalogStore, err := resolveCatalog(context.Background(), cfg, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +53,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	targets, defaults, modelRoutes := routingInputs(snapshot, credentials.Snapshot())
-	router, err := routing.NewProtocolTable(targets, defaults, modelRoutes)
+	router, err := provider.NewProtocolTable(targets, defaults, modelRoutes)
 	if err != nil {
 		if catalogStore != nil {
 			_ = catalogStore.Close()
@@ -77,42 +78,72 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}
 		return nil, err
 	}
-	admin, err := resolveAdminHandler(cfg, snapshot, credentials, oauth, catalogStore, router)
+
+	anthropicTarget := protocolDefaultTarget(targets, defaults, "anthropic")
+	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
+
+	bufferedUpstream := handler.NewClientWithBearerTokenResolver(cfg.Anthropic.Version, oauth.bearerTokens)
+	crossProtocol := handler.New(logger, bufferedUpstream, responseStateService(catalogStore))
+
+	openAIUpstream := handler.NewOpenAICompatProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
+	realtimeBridge := handler.NewGeminiBridge(oauth.bearerTokens)
+	gatewayService := usecase.NewGatewayService(
+		handler.NewRuntimeTranslator(crossProtocol),
+		handler.NewClientUpstream(bufferedUpstream),
+	)
+	openAI := handler.NewOpenAIHandler(router, openAIUpstream, realtimeBridge, crossProtocol).
+		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+
+	anthropicUpstream := handler.NewAnthropicProxyWithBearerTokenResolver(logger, cfg.Anthropic.Version, oauth.bearerTokens)
+	anthropicAPI := handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol).
+		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+
+	geminiUpstream := handler.NewGeminiProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
+	geminiAPI := handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol).
+		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+
+	mitmService, err := resolveMITMService(context.Background(), cfg, catalogStore, logger, openAI, anthropicAPI, geminiAPI)
 	if err != nil {
 		if catalogStore != nil {
 			_ = catalogStore.Close()
 		}
 		return nil, err
 	}
-
-	anthropicTarget := protocolDefaultTarget(targets, defaults, "anthropic")
-	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
-
-	bufferedUpstream := upstreamhttp.NewWithBearerTokenResolver(cfg.Anthropic.Version, oauth.bearerTokens)
-	crossProtocol := translator.New(bufferedUpstream)
-	if catalogStore != nil {
-		crossProtocol = translator.NewWithResponseStateStore(bufferedUpstream, catalogStore)
+	if cfg.MITM.Enabled {
+		if err := mitmService.Start(context.Background()); err != nil {
+			if catalogStore != nil {
+				_ = catalogStore.Close()
+			}
+			return nil, err
+		}
 	}
 
-	openAIUpstream := openaicompat.NewWithBearerTokenResolver(logger, oauth.bearerTokens)
-	realtimeBridge := realtimeTransport.NewGeminiBridge(oauth.bearerTokens)
-	openAI := openaiProtocol.NewHandlerWithRealtime(router, openAIUpstream, realtimeBridge, crossProtocol)
-
-	anthropicUpstream := anthropicProvider.NewWithBearerTokenResolver(logger, cfg.Anthropic.Version, oauth.bearerTokens)
-	anthropicAPI := anthropicProtocol.NewRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol)
-
-	geminiUpstream := geminiProvider.NewWithBearerTokenResolver(logger, oauth.bearerTokens)
-	geminiAPI := geminiProtocol.NewRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol)
-
-	server := httpserver.NewWithAdmin(cfg.HTTP.Addr, cfg.GatewayAPIKey, router.Ready, openAI, anthropicAPI, geminiAPI, oauth.handler, admin, logger)
-	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore}, nil
-}
-
-func (a *App) Handler() http.Handler {
-	if a == nil || a.server == nil {
-		return nil
+	admin, err := resolveAdminHandler(cfg, snapshot, credentials, oauth, catalogStore, router, mitmService)
+	if err != nil {
+		_ = mitmService.Stop(context.Background())
+		if catalogStore != nil {
+			_ = catalogStore.Close()
+		}
+		return nil, err
 	}
-	return a.server.Handler
+
+	mux := flatrouter.New(flatrouter.Deps{
+		GatewayAPIKey: cfg.GatewayAPIKey,
+		Ready:         router.Ready,
+		OpenAI:        openAI,
+		Anthropic:     anthropicAPI,
+		Gemini:        geminiAPI,
+		OAuth:         oauth.handler,
+		Admin:         admin,
+		Auth:          nil,
+		Logger:        slogLogger{logger: logger},
+	})
+	server := handler.NewServer(cfg.HTTP.Addr, mux)
+	shutdownTimeout := cfg.HTTP.ShutdownTimeout
+	if shutdownTimeout <= 0 {
+		shutdownTimeout = defaultShutdownTimeout
+	}
+	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, mitmService: mitmService, shutdownTimeout: shutdownTimeout}, nil
 }
 
 func (a *App) Run(ctx context.Context) (err error) {
@@ -139,7 +170,12 @@ func (a *App) RunListener(ctx context.Context, listener net.Listener) (err error
 		}
 		return err
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		timeout := a.shutdownTimeout
+		if timeout <= 0 {
+			timeout = defaultShutdownTimeout
+		}
+		a.logger.Info("gateway shutting down", "timeout", timeout)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		if err := a.server.Shutdown(shutdownCtx); err != nil {
 			_ = a.server.Close()
@@ -150,10 +186,29 @@ func (a *App) RunListener(ctx context.Context, listener net.Listener) (err error
 }
 
 func (a *App) Close() error {
-	if a == nil || a.catalogStore == nil {
+	if a == nil {
 		return nil
 	}
-	err := a.catalogStore.Close()
+	a.closeMu.Lock()
+	store := a.catalogStore
+	mitmSvc := a.mitmService
 	a.catalogStore = nil
-	return err
+	a.mitmService = nil
+	a.closeMu.Unlock()
+	if mitmSvc != nil {
+		_ = mitmSvc.Stop(context.Background())
+	}
+	if store == nil {
+		return nil
+	}
+	return store.Close()
+}
+
+type slogLogger struct{ logger *slog.Logger }
+
+func (l slogLogger) Slog() *slog.Logger {
+	if l.logger == nil {
+		return slog.Default()
+	}
+	return l.logger
 }

@@ -10,12 +10,6 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/credential"
 )
 
-type Encrypted struct {
-	KeyVersion string
-	Nonce      []byte
-	Ciphertext []byte
-}
-
 type Keyring struct {
 	active string
 	keys   map[string]cipher.AEAD
@@ -52,20 +46,21 @@ func NewKeyring(active string, keys map[string][]byte) (*Keyring, error) {
 	return ring, nil
 }
 
-func (k *Keyring) Seal(ref credential.Ref, plaintext []byte) (Encrypted, error) {
+// Seal encrypts plaintext into a credential.Envelope bound to ref.
+func (k *Keyring) Seal(ref credential.Ref, plaintext []byte) (credential.Envelope, error) {
 	if err := ref.Validate(); err != nil {
-		return Encrypted{}, err
+		return credential.Envelope{}, err
 	}
 	aead := k.keys[k.active]
 	nonce := make([]byte, aead.NonceSize())
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return Encrypted{}, fmt.Errorf("generate credential nonce: %w", err)
+		return credential.Envelope{}, fmt.Errorf("generate credential nonce: %w", err)
 	}
 	ciphertext := aead.Seal(nil, nonce, plaintext, aad(ref, k.active))
-	return Encrypted{KeyVersion: k.active, Nonce: nonce, Ciphertext: ciphertext}, nil
+	return credential.Envelope{KeyVersion: k.active, Nonce: nonce, Ciphertext: ciphertext}, nil
 }
 
-func (k *Keyring) Open(ref credential.Ref, encrypted Encrypted) ([]byte, error) {
+func (k *Keyring) Open(ref credential.Ref, encrypted credential.Envelope) ([]byte, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
 	}

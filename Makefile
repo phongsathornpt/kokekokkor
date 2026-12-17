@@ -1,10 +1,13 @@
 APP := kokekokkor
 FUZZ_TIME ?= 10s
 
-.PHONY: run test race fuzz modcheck vet build
+.PHONY: run dev test race fuzz modcheck vet lint build api-lint api-docs
 
 run:
 	go run ./cmd/kokekokkor
+
+dev:
+	air -c .air.toml
 
 test:
 	go test ./...
@@ -12,12 +15,16 @@ test:
 race:
 	go test -race ./...
 
+# Wire decoders live in internal/handler; Go runs one fuzz target per package
+# per invocation, so each target gets its own go test call.
+FUZZ_PKG := ./internal/handler
+
 fuzz:
-	go test ./internal/protocol/anthropic -run='^$$' -fuzz='^FuzzDecodeMessagesRequest$$' -fuzztime=$(FUZZ_TIME)
-	go test ./internal/protocol/gemini -run='^$$' -fuzz='^FuzzDecodeGenerateContentRequest$$' -fuzztime=$(FUZZ_TIME)
-	go test ./internal/protocol/openai -run='^$$' -fuzz='^FuzzDecodeChatRequest$$' -fuzztime=$(FUZZ_TIME)
-	go test ./internal/protocol/openai -run='^$$' -fuzz='^FuzzDecodeResponsesRequest$$' -fuzztime=$(FUZZ_TIME)
-	go test ./internal/protocol/sse -run='^$$' -fuzz='^FuzzDecode$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecode$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeChatRequest$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeMessagesRequest$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeGenerateContentRequest$$' -fuzztime=$(FUZZ_TIME)
+	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeResponsesRequest$$' -fuzztime=$(FUZZ_TIME)
 
 modcheck:
 	go mod tidy -diff
@@ -25,6 +32,23 @@ modcheck:
 
 vet:
 	go vet ./...
+
+# staticcheck is pinned so a release cannot start failing CI on its own. The
+# tool is installed outside the module graph; staticcheck.conf owns the check
+# set. See the ST1005 note in that file for the one exemption.
+STATICCHECK_VERSION := 2026.2.2
+
+lint:
+	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
+
+# docs/openapi.yaml is the source of truth for the gateway's own surface plus
+# the facade contracts. Lint runs through npx so there is no new Go or Node
+# dependency in the module graph.
+api-lint:
+	npx --yes @redocly/cli@latest lint docs/openapi.yaml --config docs/redocly.yaml
+
+api-docs:
+	npx --yes @redocly/cli@latest build-docs docs/openapi.yaml -o docs/api.html
 
 build:
 	mkdir -p bin

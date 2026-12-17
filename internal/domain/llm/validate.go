@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 )
 
 var (
@@ -52,9 +53,32 @@ func (r Request) Validate() error {
 			if r.ToolChoice.Name == "" {
 				return fmt.Errorf("tool choice: named tool must not be empty")
 			}
+			if _, ok := seenTools[r.ToolChoice.Name]; !ok {
+				return fmt.Errorf("tool choice: named tool %q is not declared", r.ToolChoice.Name)
+			}
 		default:
 			return fmt.Errorf("tool choice: unsupported mode %q", r.ToolChoice.Mode)
 		}
+	}
+
+	if r.MaxOutputTokens != nil && *r.MaxOutputTokens <= 0 {
+		return fmt.Errorf("max output tokens must be positive, got %d", *r.MaxOutputTokens)
+	}
+	if r.Temperature != nil {
+		if math.IsNaN(*r.Temperature) || math.IsInf(*r.Temperature, 0) {
+			return fmt.Errorf("temperature must be a finite number")
+		}
+		if *r.Temperature < 0 {
+			return fmt.Errorf("temperature must not be negative, got %v", *r.Temperature)
+		}
+	}
+	if r.TopP != nil {
+		if math.IsNaN(*r.TopP) || *r.TopP <= 0 || *r.TopP > 1 {
+			return fmt.Errorf("top_p must be in (0, 1], got %v", *r.TopP)
+		}
+	}
+	if r.Reasoning != nil && r.Reasoning.BudgetTokens < 0 {
+		return fmt.Errorf("reasoning budget must not be negative, got %d", r.Reasoning.BudgetTokens)
 	}
 
 	if r.ResponseFormat != nil && (len(r.ResponseFormat.JSONSchema) == 0 || !json.Valid(r.ResponseFormat.JSONSchema)) {
@@ -83,8 +107,9 @@ func validateRole(role Role) error {
 func validateContent(block ContentBlock) error {
 	switch value := block.(type) {
 	case TextBlock:
+		runeLen := len([]rune(value.Text))
 		for _, citation := range value.Citations {
-			if citation.StartIndex < 0 || citation.EndIndex < citation.StartIndex || citation.EndIndex > len([]rune(value.Text)) || citation.URL == "" {
+			if citation.StartIndex < 0 || citation.EndIndex < citation.StartIndex || citation.EndIndex > runeLen || citation.URL == "" {
 				return ErrInvalidContent
 			}
 		}
@@ -116,6 +141,11 @@ func validateContent(block ContentBlock) error {
 		}
 		return nil
 	case ReasoningBlock:
+		return nil
+	case AudioBlock:
+		if value.MediaType == "" {
+			return ErrInvalidContent
+		}
 		return nil
 	case nil:
 		return ErrInvalidContent

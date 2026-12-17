@@ -12,8 +12,10 @@ type Provider struct {
 	AuthorizationURL    string
 	TokenURL            string
 	ClientID            string
+	ClientSecret        string
 	Scopes              []string
 	AuthorizationParams map[string]string
+	PostExchangeKind    string
 }
 
 func (p Provider) Validate() error {
@@ -23,10 +25,13 @@ func (p Provider) Validate() error {
 	if strings.TrimSpace(p.ClientID) == "" {
 		return fmt.Errorf("OAuth provider %q client ID must not be empty", p.ID)
 	}
-	for name, raw := range map[string]string{"authorization URL": p.AuthorizationURL, "token URL": p.TokenURL} {
-		u, err := url.Parse(raw)
+	for _, candidate := range []struct{ name, raw string }{
+		{"authorization URL", p.AuthorizationURL},
+		{"token URL", p.TokenURL},
+	} {
+		u, err := url.Parse(candidate.raw)
 		if err != nil || u.Scheme != "https" || u.Host == "" {
-			return fmt.Errorf("OAuth provider %q %s must be an absolute HTTPS URL", p.ID, name)
+			return fmt.Errorf("OAuth provider %q %s must be an absolute HTTPS URL", p.ID, candidate.name)
 		}
 	}
 	return nil
@@ -51,5 +56,7 @@ type TokenSet struct {
 	RefreshToken string
 	TokenType    string
 	Scope        string
+	Email        string
+	ProjectID    string
 	ExpiresAt    time.Time
 }

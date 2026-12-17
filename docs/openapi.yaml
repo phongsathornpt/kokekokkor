@@ -1,0 +1,1528 @@
+openapi: 3.1.0
+
+info:
+  title: kokekokkor gateway
+  version: 1.0.0
+  summary: LLM gateway and reverse proxy — own surface plus protocol facades.
+  description: |
+    kokekokkor fronts OpenAI, Anthropic and Google Gemini behind one listener.
+
+    This document describes two distinct halves of that listener.
+
+    **1. The gateway's own surface** (`/health/*`, `/oauth/*`, `/admin/*`).
+    These endpoints are defined by this project and their contracts are
+    specified here in full.
+
+    **2. Protocol facades** (`/v1/*`, `/v1beta/*`). These are intentionally
+    *transparent*: the gateway forwards the request to an upstream provider and
+    relays the response, so their bodies belong to the vendor, not to this
+    project. They are documented as opaque pass-through, together with the
+    routing, authentication and pre-flight rejection behaviour the gateway adds
+    around them. See the `x-passthrough` extension on each facade operation.
+
+    Because the facades are transparent, **error envelopes differ per egress**.
+    That is deliberate, not an oversight: a client using the official OpenAI SDK
+    must receive the OpenAI error shape, and likewise for Anthropic and Gemini.
+    Standardising them across facades would break drop-in compatibility.
+
+    The listener speaks server-to-server: it emits no `Access-Control-Allow-*`
+    headers and does not answer `OPTIONS` preflight, so a browser page served
+    from another origin cannot call it directly. That is deliberate; see the
+    `no-cors-headers` entry in `x-known-gaps`.
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development. The checked-in .env binds loopback.
+
+tags:
+  - name: Health
+    description: |
+      Liveness and readiness probes. Unauthenticated, because an orchestrator
+      has no gateway credential.
+  - name: OAuth
+    description: |
+      Provider authorization flows. Browser-facing: the responses are redirects
+      to and from the identity provider.
+  - name: Admin - Session
+    description: Operator authentication for the HTML dashboard.
+  - name: Admin - Catalog
+    description: |
+      Provider catalog mutations. Every response is an HTML fragment swapped
+      into the dashboard by htmx, not JSON.
+  - name: Admin - Credentials
+    description: |
+      Provider secret mutations. Plaintext keys are write-only: the dashboard
+      only ever renders whether one is configured.
+  - name: Admin - Routing
+    description: Default-provider and model-route mutations.
+  - name: Passthrough - OpenAI
+    description: |
+      Transparent OpenAI-compatible egress. Request and response bodies belong
+      to the upstream provider.
+  - name: Passthrough - Anthropic
+    description: |
+      Transparent Anthropic Messages egress. Request and response bodies belong
+      to the upstream provider.
+  - name: Passthrough - Gemini
+    description: |
+      Transparent Gemini egress. Request and response bodies belong to the
+      upstream provider.
+
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      tags: [Health]
+      summary: Report that the process is running.
+      description: |
+        Always returns 200 while the HTTP listener accepts connections. It
+        consults neither the catalog, the credential store, nor any upstream, so
+        a dead database does not fail the liveness probe.
+      security: []
+      responses:
+        '200':
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: ok
+
+  /health/ready:
+    get:
+      operationId: getReadiness
+      tags: [Health]
+      summary: Report whether the gateway can serve traffic.
+      description: |
+        Ready means the routing table holds a usable snapshot. Returns 503 when
+        that predicate fails, so a load balancer drains the instance instead of
+        sending it traffic it cannot route.
+      security: []
+      responses:
+        '200':
+          description: Ready to serve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: ready
+        '503':
+          description: Not ready. The routing table has no usable snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: not_ready
+
+  /health/version:
+    get:
+      operationId: getVersion
+      tags: [Health]
+      summary: Report build version, Go toolchain, and VCS commit metadata.
+      description: |
+        Returns build identity extracted from `runtime/debug.ReadBuildInfo`,
+        never cached.
+      security: []
+      responses:
+        '200':
+          description: Build version metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthVersion'
+              example:
+                version: v1.0.0
+                go_version: go1.27.0
+
+  /oauth/{provider}/start:
+    get:
+      operationId: startOAuthPublic
+      tags: [OAuth]
+      summary: Redirect a browser to the admin providers section.
+      description: |
+        Convenience entry point that 303-redirects to `/admin#providers`,
+        where the operator can initiate the CSRF-protected OAuth start form.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/OAuthProviderPath'
+      responses:
+        '303':
+          description: Redirect to the admin providers section.
+          headers:
+            Location:
+              description: Always `/admin#providers`.
+              schema:
+                type: string
+                const: /admin#providers
+
+  /oauth/{provider}/callback:
+    get:
+      operationId: oauthCallback
+      tags: [OAuth]
+      summary: Receive the authorization response from the provider.
+      description: |
+        Exchanges the authorization code for tokens, seals them, and confirms to
+        the browser. `state` is validated against the pending authorization
+        recorded during start; an unknown, replayed or expired state fails the
+        exchange.
+
+        This route carries no session authentication and no CSRF token. The
+        `state` parameter is the sole binding, which is the correct design for an
+        OAuth redirect target: the request arrives from the identity provider,
+        not from the operator's own page.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/OAuthProviderPath'
+        - name: code
+          in: query
+          required: false
+          description: Authorization code issued by the provider.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: Opaque value tying this callback to a pending authorization.
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          description: |
+            Present when the provider rejected the request, for example
+            `access_denied`. When non-empty the exchange is skipped and 400 is
+            returned.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tokens stored for the provider.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthConnected'
+              example:
+                status: connected
+                provider: gemini
+        '400':
+          description: |
+            The provider rejected the request, or the code and state exchange
+            failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+              example:
+                error: OAuth authorization could not be completed
+        '404':
+          description: No OAuth profile is configured for this provider id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+              example:
+                error: unknown OAuth provider
+
+  /admin/login:
+    get:
+      operationId: renderLogin
+      tags: [Admin - Session]
+      summary: Render the sign-in form.
+      security: []
+      responses:
+        '200':
+          description: Login page.
+          headers:
+            Cache-Control:
+              description: The login page is never cached.
+              schema:
+                type: string
+                const: no-store
+          content:
+            text/html:
+              schema:
+                type: string
+        '429':
+          $ref: '#/components/responses/AdminThrottled'
+    post:
+      operationId: submitLogin
+      tags: [Admin - Session]
+      summary: Exchange the operator password for a session cookie.
+      description: |
+        No CSRF token is required here. There is no session yet to bind one to,
+        which is standard for a login form.
+
+        Failed attempts are counted per client address. After 5 failures inside a
+        15-minute window the address receives 429 with `Retry-After` until the
+        window lapses, so password guessing cannot proceed at full request rate.
+        The bucket is keyed on the TCP peer address (`RemoteAddr`) only.
+        `X-Forwarded-For` is deliberately ignored, so a client cannot choose its
+        own bucket.
+
+        On success the response is a 303 to `/admin` and the session cookie is
+        set with `HttpOnly`, `SameSite=Strict` and `Path=/admin`, plus `Secure`
+        whenever the request arrived over TLS.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  writeOnly: true
+      responses:
+        '303':
+          description: Authenticated. The browser is sent to the dashboard.
+          headers:
+            Location:
+              description: Always the dashboard.
+              schema:
+                type: string
+                const: /admin
+            Set-Cookie:
+              description: |
+                `kokekokkor_admin_session=<opaque>; Path=/admin; HttpOnly;
+                SameSite=Strict; Max-Age=28800`, plus `Secure` over TLS.
+              schema:
+                type: string
+        '400':
+          description: The body was not a parseable form.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: |
+            Wrong password, and the throttle allowance is not yet exhausted. The
+            login page is re-rendered with an inline error.
+          content:
+            text/html:
+              schema:
+                type: string
+        '413':
+          description: The form body exceeded 1 MiB.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '429':
+          $ref: '#/components/responses/AdminThrottled'
+
+  /admin/logout:
+    post:
+      operationId: logout
+      tags: [Admin - Session]
+      summary: Destroy the current session and clear the cookie.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      responses:
+        '303':
+          description: Session destroyed. The browser is sent to the login page.
+          headers:
+            Location:
+              description: Always the login page.
+              schema:
+                type: string
+                const: /admin/login
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/AdminCSRFRejected'
+
+  /admin:
+    get:
+      operationId: renderDashboard
+      tags: [Admin - Session]
+      summary: Render the operator dashboard.
+      description: |
+        A server-rendered HTML page driven by htmx. All state changes are issued
+        as form posts to the sibling endpoints below and swapped into the
+        `#admin-alerts` region.
+
+        Every response from the admin surface carries `Content-Security-Policy`,
+        `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
+        `Referrer-Policy: no-referrer`.
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: Dashboard HTML.
+          content:
+            text/html:
+              schema:
+                type: string
+        '303':
+          description: Not authenticated, so the browser is sent to the login page.
+          headers:
+            Location:
+              description: Always the login page.
+              schema:
+                type: string
+                const: /admin/login
+
+  /admin/providers:
+    post:
+      operationId: createProvider
+      tags: [Admin - Catalog]
+      summary: Add a provider to the catalog.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/ProviderForm'
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          $ref: '#/components/responses/AdminReadOnly'
+
+  /admin/providers/update:
+    post:
+      operationId: updateProvider
+      tags: [Admin - Catalog]
+      summary: Replace a provider's protocol, base URL and enabled flag.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/ProviderForm'
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          $ref: '#/components/responses/AdminReadOnly'
+
+  /admin/providers/delete:
+    post:
+      operationId: deleteProvider
+      tags: [Admin - Catalog]
+      summary: Delete a provider.
+      description: |
+        Fails while any default or model route still references the provider,
+        so clear those first. Deleting a provider also forgets its cached
+        credential.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [provider_id]
+              properties:
+                provider_id:
+                  type: string
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          $ref: '#/components/responses/AdminReadOnly'
+
+  /admin/providers/toggle:
+    post:
+      operationId: toggleProvider
+      tags: [Admin - Catalog]
+      summary: Enable or disable a provider without editing it.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [provider_id, enabled]
+              properties:
+                provider_id:
+                  type: string
+                enabled:
+                  type: string
+                  enum: ['true', 'false']
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          $ref: '#/components/responses/AdminReadOnly'
+
+  /admin/credentials/api-key:
+    post:
+      operationId: setAPIKey
+      tags: [Admin - Credentials]
+      summary: Store or replace a provider's API key.
+      description: |
+        The key is sealed with AES-GCM before it reaches SQLite, with AAD binding
+        the ciphertext to the provider id, credential kind and key version. The
+        plaintext is never read back: the dashboard only ever renders whether a
+        key is configured.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [provider_id, api_key]
+              properties:
+                provider_id:
+                  type: string
+                api_key:
+                  type: string
+                  writeOnly: true
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          description: |
+            No credential encryption is configured, so keys cannot be stored.
+            Warning text: `KOKEKOKKOR_CREDENTIAL_KEYS_JSON` is absent.
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /admin/credentials/api-key/delete:
+    post:
+      operationId: deleteAPIKey
+      tags: [Admin - Credentials]
+      summary: Remove a provider's stored API key.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [provider_id]
+              properties:
+                provider_id:
+                  type: string
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          description: Credential encryption is not configured.
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /admin/defaults:
+    post:
+      operationId: setDefaultProvider
+      tags: [Admin - Routing]
+      summary: Set the default provider for one protocol.
+      description: |
+        Defaults are per protocol. A request whose model matches no explicit
+        route uses the default recorded for its ingress protocol.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [protocol, provider_id]
+              properties:
+                protocol:
+                  $ref: '#/components/schemas/Protocol'
+                provider_id:
+                  type: string
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          $ref: '#/components/responses/AdminReadOnly'
+
+  /admin/routes:
+    post:
+      operationId: setModelRoute
+      tags: [Admin - Routing]
+      summary: Define the ordered fallback chain for a model name.
+      description: |
+        `targets` is a comma-separated list of `provider_id` or
+        `provider_id:model` entries in fallback order. Once a provider id is
+        given without a model, the requested model name is passed through
+        unchanged.
+
+        Fallback is attempted only for pre-commit failures: connection errors,
+        timeouts, retryable statuses, and compatibility rejections detected
+        before the upstream call. Once response bytes have been committed to the
+        client the chain is abandoned, because retrying could duplicate a
+        generation.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [model, targets]
+              properties:
+                model:
+                  type: string
+                targets:
+                  type: string
+                  description: Comma-separated fallback chain.
+                  examples:
+                    - anthropic:claude-sonnet-4-5, gemini:gemini-2.5-pro
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          $ref: '#/components/responses/AdminReadOnly'
+
+  /admin/routes/delete:
+    post:
+      operationId: deleteModelRoute
+      tags: [Admin - Routing]
+      summary: Remove a model route.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [model]
+              properties:
+                model:
+                  type: string
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '409':
+          $ref: '#/components/responses/AdminReadOnly'
+
+  /admin/oauth/{provider}/start:
+    post:
+      operationId: startOAuthAdmin
+      tags: [OAuth]
+      summary: Begin an OAuth authorization for a provider.
+      description: |
+        Mounted inside the session-protected subtree, so it requires a valid
+        admin session and a matching `csrf_token`. Responds 303 See Other to the
+        provider's authorization URL.
+
+        The pending authorization, including the state value, is recorded
+        server-side; the callback must present the matching `state`.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/OAuthProviderPath'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [csrf_token]
+              properties:
+                csrf_token:
+                  type: string
+      responses:
+        '303':
+          description: Redirect to the provider authorization endpoint.
+          headers:
+            Location:
+              description: Provider authorization URL, including client id and state.
+              schema:
+                type: string
+                format: uri
+        '400':
+          description: The authorization request could not be constructed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/AdminCSRFRejected'
+        '404':
+          description: No profile is configured for this provider id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+
+  /admin/oauth/{provider}:
+    delete:
+      operationId: disconnectOAuth
+      tags: [Admin - Credentials]
+      summary: Delete stored OAuth tokens for a provider.
+      description: |
+        Issued by htmx as `hx-delete`. htmx encodes form values for `GET` and
+        `DELETE` into query parameters rather than a request body, so the CSRF
+        token arrives either in the `X-CSRF-Token` header or as a `csrf_token`
+        query parameter. A `csrf_token` form field in the body is never read and
+        is answered `403`.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/OAuthProviderPath'
+        - $ref: '#/components/parameters/CSRFHeader'
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/AdminCSRFRejected'
+        '404':
+          description: |
+            The provider is not OAuth-capable, or no token store exists. Go's
+            standard not-found page is text/plain.
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /v1/{path}:
+    description: |
+      OpenAI-compatible facade. Requests are forwarded to an OpenAI-protocol
+      upstream resolved from the request model, except for the paths the gateway
+      answers itself: stored responses, conversations, and realtime.
+    parameters:
+      - $ref: '#/components/parameters/OpenAIPath'
+    get:
+      operationId: openAIPassthroughGet
+      tags: [Passthrough - OpenAI]
+      security:
+        - GatewayBearer: []
+      summary: Proxy a GET to the resolved OpenAI upstream.
+      description: |
+        `GET /v1/responses/{id}` is answered by the gateway's transcript store,
+        not proxied.
+
+        `GET /v1/realtime` is a WebSocket upgrade answered by the gateway's own
+        RFC 6455 implementation. Its frames are outside the scope of an HTTP
+        body description, so it appears here only as an upgrade on this path.
+      x-passthrough:
+        egress: openai
+        errorEnvelope: OpenAIError
+      responses:
+        '200':
+          description: Upstream body, relayed byte for byte on the native path.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedOpenAI'
+        '404':
+          description: Upstream reported the resource as missing, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '502':
+          $ref: '#/components/responses/GatewayUpstreamOpenAI'
+        '503':
+          $ref: '#/components/responses/GatewayNoRouteOpenAI'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+    put:
+      operationId: openAIPassthroughPut
+      tags: [Passthrough - OpenAI]
+      security:
+        - GatewayBearer: []
+      summary: Proxy a PUT to the resolved OpenAI upstream.
+      x-passthrough:
+        egress: openai
+        errorEnvelope: OpenAIError
+      responses:
+        '200':
+          description: Upstream body, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedOpenAI'
+        '502':
+          $ref: '#/components/responses/GatewayUpstreamOpenAI'
+        '503':
+          $ref: '#/components/responses/GatewayNoRouteOpenAI'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: openAIPassthroughPatch
+      tags: [Passthrough - OpenAI]
+      security:
+        - GatewayBearer: []
+      summary: Proxy a PATCH to the resolved OpenAI upstream.
+      x-passthrough:
+        egress: openai
+        errorEnvelope: OpenAIError
+      responses:
+        '200':
+          description: Upstream body, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedOpenAI'
+        '502':
+          $ref: '#/components/responses/GatewayUpstreamOpenAI'
+        '503':
+          $ref: '#/components/responses/GatewayNoRouteOpenAI'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: openAIPassthroughDelete
+      tags: [Passthrough - OpenAI]
+      security:
+        - GatewayBearer: []
+      summary: Proxy a DELETE to the resolved OpenAI upstream.
+      description: |
+        `DELETE /v1/responses/{id}` and `DELETE /v1/conversations/{id}` are
+        answered by the transcript store with a local deleted tombstone.
+      x-passthrough:
+        egress: openai
+        errorEnvelope: OpenAIError
+      responses:
+        '200':
+          description: Upstream body, or a local deleted tombstone.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedOpenAI'
+        '502':
+          $ref: '#/components/responses/GatewayUpstreamOpenAI'
+        '503':
+          $ref: '#/components/responses/GatewayNoRouteOpenAI'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: openAIPassthroughPost
+      tags: [Passthrough - OpenAI]
+      security:
+        - GatewayBearer: []
+      summary: Proxy a POST to the resolved OpenAI upstream.
+      description: |
+        Covers `POST /v1/chat/completions` and `POST /v1/responses`, buffered or
+        streamed according to the body's `stream` flag.
+
+        When the resolved route points at a non-OpenAI provider the attempt
+        crosses protocols. The body is decoded to the canonical IR, encoded for
+        the target, and the response translated back. A feature with no lossless
+        mapping is rejected with 400 and a compatibility error before the
+        upstream call, so the route chain can still fall through to the next
+        candidate.
+
+        `POST /v1/conversations` and `POST /v1/conversations/{id}` are answered
+        by the transcript store, not proxied. `POST /v1/responses/{id}/cancel`
+        cancels a background response.
+      x-passthrough:
+        egress: openai
+        errorEnvelope: OpenAIError
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: |
+            Buffered JSON, or an SSE stream when the body sets `stream`. On the
+            native path the bytes are relayed without decoding.
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: |
+            Malformed body, or a cross-protocol feature with no lossless
+            mapping. The latter fails before any upstream call is made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedOpenAI'
+        '413':
+          description: The request body exceeded the 64 MiB replay limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '502':
+          $ref: '#/components/responses/GatewayUpstreamOpenAI'
+        '503':
+          $ref: '#/components/responses/GatewayNoRouteOpenAI'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /v1/messages:
+    post:
+      operationId: anthropicPassthrough
+      tags: [Passthrough - Anthropic]
+      summary: Anthropic Messages API.
+      description: |
+        Registered as the exact path `/v1/messages`, without a method
+        qualifier, so it takes precedence over the `/v1/` prefix for every
+        method. The handler accepts POST only: any other method is rejected
+        inline with `405` and `Allow: POST`, in the Anthropic error envelope.
+      security:
+        - AnthropicKey: []
+        - GatewayBearer: []
+      x-passthrough:
+        egress: anthropic
+        errorEnvelope: AnthropicError
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Message, or an SSE stream when the body sets `stream`.
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: Malformed body, or an unmappable cross-protocol feature.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnthropicError'
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedAnthropic'
+        '405':
+          description: |
+            Non-POST request. Answered by the gateway, not relayed, with
+            `Allow: POST` and the Anthropic error envelope.
+          headers:
+            Allow:
+              schema:
+                type: string
+              description: Always `POST`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnthropicError'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /v1/messages/count_tokens:
+    post:
+      operationId: anthropicCountTokens
+      tags: [Passthrough - Anthropic]
+      summary: Anthropic token counting.
+      description: |
+        Registered as the exact path `/v1/messages/count_tokens`, without a
+        method qualifier, so it takes precedence over the `/v1/` prefix for
+        every method. POST only; other methods get `405` with `Allow: POST`.
+      security:
+        - AnthropicKey: []
+        - GatewayBearer: []
+      x-passthrough:
+        egress: anthropic
+        errorEnvelope: AnthropicError
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Token count for the supplied messages.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedAnthropic'
+        '405':
+          description: |
+            Non-POST request. Answered by the gateway, not relayed, with
+            `Allow: POST` and the Anthropic error envelope.
+          headers:
+            Allow:
+              schema:
+                type: string
+              description: Always `POST`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnthropicError'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /v1beta/{path}:
+    description: |
+      Gemini-compatible facade. Paths follow the Google shape, including the
+      `:generateContent` and `:streamGenerateContent` method suffixes.
+    parameters:
+      - $ref: '#/components/parameters/GeminiPath'
+    post:
+      operationId: geminiPassthroughPost
+      tags: [Passthrough - Gemini]
+      summary: Proxy a Gemini generate call to the resolved upstream.
+      description: |
+        The model is parsed out of the path, for example
+        `/v1beta/models/{model}:{action}`, and used for route resolution.
+        Cross-protocol attempts are translated only for `:generateContent` and
+        `:streamGenerateContent`. Any other action is rejected as a
+        compatibility error rather than approximated.
+      security:
+        - GeminiKey: []
+        - GatewayBearer: []
+      x-passthrough:
+        egress: gemini
+        errorEnvelope: GeminiError
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: GenerateContent response, or an SSE stream.
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: Malformed body, or an unmappable operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeminiError'
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedGemini'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+    get:
+      operationId: geminiPassthroughGet
+      tags: [Passthrough - Gemini]
+      summary: Proxy a GET, such as a model listing, to the resolved upstream.
+      security:
+        - GeminiKey: []
+        - GatewayBearer: []
+      x-passthrough:
+        egress: gemini
+        errorEnvelope: GeminiError
+      responses:
+        '200':
+          description: Upstream body, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/GatewayUnauthorizedGemini'
+        '4XX':
+          description: Any other upstream client error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+        '5XX':
+          description: Any other upstream server error, relayed unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+
+components:
+  securitySchemes:
+    GatewayBearer:
+      type: http
+      scheme: bearer
+      description: |
+        `Authorization: Bearer <KOKEKOKKOR_API_KEY>`. Guards the OpenAI facade.
+    AnthropicKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: |
+        Anthropic's own header, accepted for drop-in SDK compatibility. A bearer
+        value in `Authorization` is also accepted as a fallback.
+    GeminiKey:
+      type: apiKey
+      in: header
+      name: X-Goog-Api-Key
+      description: |
+        Google's own header, accepted for drop-in SDK compatibility. The `key`
+        query parameter is accepted too, as is a bearer value in `Authorization`.
+    AdminSession:
+      type: apiKey
+      in: cookie
+      name: kokekokkor_admin_session
+      description: |
+        Opaque session cookie issued by `POST /admin/login`, scoped to
+        `Path=/admin`, `HttpOnly`, `SameSite=Strict`.
+
+  parameters:
+    OAuthProviderPath:
+      name: provider
+      in: path
+      required: true
+      description: Provider id as configured in `KOKEKOKKOR_OAUTH_PROFILES_JSON`.
+      schema:
+        type: string
+    OpenAIPath:
+      name: path
+      in: path
+      required: true
+      description: Remaining OpenAI path segments, for example `chat/completions`.
+      schema:
+        type: string
+    GeminiPath:
+      name: path
+      in: path
+      required: true
+      description: |
+        Remaining Gemini path segments, for example
+        `models/gemini-2.5-pro:generateContent`.
+      schema:
+        type: string
+    CSRFHeader:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: |
+        Required on every mutating admin request. The value is rendered into the
+        page and normally travels in the form body as `csrf_token`; this header
+        is the alternative for non-form clients. A missing or mismatched value
+        yields 403.
+      schema:
+        type: string
+
+  schemas:
+    Protocol:
+      type: string
+      enum: [openai, anthropic, gemini]
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, ready, not_ready]
+    HealthVersion:
+      type: object
+      required: [version, go_version]
+      properties:
+        version:
+          type: string
+        go_version:
+          type: string
+        commit:
+          type: string
+        modified:
+          type: boolean
+    OAuthConnected:
+      type: object
+      required: [status, provider]
+      properties:
+        status:
+          type: string
+          const: connected
+        provider:
+          type: string
+    OAuthError:
+      type: object
+      required: [error]
+      description: |
+        The gateway's generic error shape, used only by the OAuth routes. The
+        message is nested so the shape stays an object, matching how the three
+        vendor envelopes nest their message, rather than a bare string.
+      properties:
+        error:
+          type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+      examples:
+        - error:
+            message: unknown OAuth provider
+    OpenAIError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message, type, code]
+          properties:
+            message:
+              type: string
+            type:
+              type: string
+              description: Machine-readable error class.
+            code:
+              type: string
+              description: Machine-readable error code.
+      examples:
+        - error:
+            message: no route configured
+            type: no_route
+            code: no_route
+    AnthropicError:
+      type: object
+      required: [type, error]
+      properties:
+        type:
+          type: string
+          const: error
+        error:
+          type: object
+          required: [type, message]
+          properties:
+            type:
+              type: string
+            message:
+              type: string
+      examples:
+        - type: error
+          error:
+            type: authentication_error
+            message: invalid x-api-key
+    GeminiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, status]
+          properties:
+            code:
+              type: integer
+              description: Mirrors the HTTP status code.
+            message:
+              type: string
+            status:
+              type: string
+              description: Google canonical status name.
+      examples:
+        - error:
+            code: 400
+            message: bad request
+            status: INVALID_ARGUMENT
+
+  requestBodies:
+    ProviderForm:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            required: [provider_id, protocol, enabled]
+            properties:
+              provider_id:
+                type: string
+              protocol:
+                $ref: '#/components/schemas/Protocol'
+              base_url:
+                type: string
+                format: uri
+              enabled:
+                type: string
+                description: |
+                  Parsed as a boolean. `strconv.ParseBool` accepts 1, 0, t, f,
+                  true and false.
+                enum: ['true', 'false']
+
+  responses:
+    AdminMutationOK:
+      description: Mutation applied, and htmx is told to reload the dashboard.
+      headers:
+        HX-Refresh:
+          description: Instructs the client to perform a full page reload.
+          schema:
+            type: string
+            const: 'true'
+    AdminMutationError:
+      description: |
+        Validation or persistence failure, rendered as an HTML alert fragment
+        carrying a stable `data-error-code` attribute and swapped into the
+        alerts region.
+      content:
+        text/html:
+          schema:
+            type: string
+    AdminReadOnly:
+      description: |
+        The mutation requires persistence that is not configured. Either SQLite
+        is absent, so the catalog is read-only (`catalog_read_only`), or
+        credential encryption is unset for key operations
+        (`credentials_read_only`). Rendered as an HTML alert fragment with
+        `data-error-code`.
+      content:
+        text/html:
+          schema:
+            type: string
+    AdminUnauthenticated:
+      description: |
+        The request carried no session cookie, or the session expired. Mutating
+        admin requests answer 401; navigational GETs answer 303 to the login
+        page instead.
+      content:
+        text/plain:
+          schema:
+            type: string
+    AdminCSRFRejected:
+      description: The CSRF token is missing or does not match the session.
+      content:
+        text/plain:
+          schema:
+            type: string
+    AdminThrottled:
+      description: |
+        Too many failed sign-in attempts from this address inside the 15-minute
+        window. The login page is re-rendered with the throttle message.
+      headers:
+        Retry-After:
+          description: Whole seconds until the window lapses.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        text/html:
+          schema:
+            type: string
+    GatewayUnauthorizedOpenAI:
+      description: |
+        Missing or wrong gateway API key. Emitted by the facade's own auth
+        wrapper, not by the upstream.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OpenAIError'
+          example:
+            error:
+              message: invalid API key
+              type: authentication_error
+              code: invalid_api_key
+    GatewayUnauthorizedAnthropic:
+      description: |
+        Missing or wrong gateway API key. Emitted by the facade's own auth
+        wrapper, not by the upstream.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AnthropicError'
+          example:
+            type: error
+            error:
+              type: authentication_error
+              message: invalid x-api-key
+    GatewayUnauthorizedGemini:
+      description: |
+        Missing or wrong gateway API key. Emitted by the facade's own auth
+        wrapper, not by the upstream.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GeminiError'
+          example:
+            error:
+              code: 401
+              message: invalid x-goog-api-key
+              status: UNAUTHENTICATED
+    GatewayUpstreamOpenAI:
+      description: |
+        The upstream could not be reached, or the request failed before any
+        response bytes were committed downstream.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OpenAIError'
+          example:
+            error:
+              message: upstream request failed
+              type: upstream_error
+              code: upstream_error
+    GatewayNoRouteOpenAI:
+      description: |
+        No provider matched the requested model, or every candidate on the route
+        was disabled.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OpenAIError'
+          example:
+            error:
+              message: no route configured
+              type: no_route
+              code: no_route
+
+x-known-gaps:
+  - id: no-cors-headers
+    severity: by-design
+    summary: |
+      The listener emits no `Access-Control-Allow-*` headers and does not answer
+      `OPTIONS` preflight requests. Browser clients on another origin cannot call
+      it directly. This is intentional: the gateway authenticates with a
+      long-lived bearer key, and permissive CORS would let any page in a
+      browser holding that key spend it. Callers are expected to be servers or
+      local tools, where CORS does not apply.
+    suggestedFix: |
+      None planned. An integrator who genuinely needs a browser origin should
+      put a reverse proxy in front that terminates CORS for the specific
+      allow-listed origin, rather than opening the gateway to all origins.

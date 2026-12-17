@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	domainconfig "github.com/phongsathornpt/kokekokkor/internal/domain/config"
 )
 
 const (
@@ -11,11 +13,7 @@ const (
 	defaultAdminSessionTTL = 8 * time.Hour
 )
 
-type Admin struct {
-	Enabled    bool
-	Password   string
-	SessionTTL time.Duration
-}
+type Admin = domainconfig.Admin
 
 func LoadAdmin(gatewayAPIKey string) Admin {
 	enabled := true

@@ -88,6 +88,10 @@ func setupE2E(t *testing.T, enableOAuth bool) *e2eEnv {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/messages":
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("RateLimit-Remaining", "42")
+			if rid := r.Header.Get("X-Request-ID"); rid != "" {
+				w.Header().Set("X-Request-ID", rid)
+			}
 			w.WriteHeader(http.StatusOK)
 			_, _ = io.WriteString(w, `{"id":"msg-e2e","type":"message","role":"assistant","model":"claude-3-5-sonnet","content":[{"type":"text","text":"hello from anthropic"}],"stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":15}}`)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/messages/count_tokens":
@@ -145,7 +149,7 @@ func setupE2E(t *testing.T, enableOAuth bool) *e2eEnv {
 	}
 
 	cfg := config.Config{
-		HTTP:              config.HTTP{Addr: "127.0.0.1:0"},
+		HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
 		GatewayAPIKey:     gatewayKey,
 		DatabaseDSN:       dbPath,
 		DefaultProviderID: "openai",
@@ -366,6 +370,25 @@ func TestE2E_HealthURLs(t *testing.T) {
 			t.Fatalf("status body = %q, want %q", body["status"], "ready")
 		}
 	})
+
+	t.Run("GET /health/version returns 200 with version metadata", func(t *testing.T) {
+		resp, err := env.client.Get(env.serverURL + "/health/version")
+		if err != nil {
+			t.Fatalf("Get() error = %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatalf("Decode() error = %v", err)
+		}
+		if body["version"] == "" || body["go_version"] == "" {
+			t.Fatalf("version body missing fields: %v", body)
+		}
+	})
 }
 
 // -----------------------------------------------------------------------------
@@ -417,7 +440,7 @@ func TestE2E_AdminURLs(t *testing.T) {
 		}
 		body, _ := io.ReadAll(resp.Body)
 		bodyStr := string(body)
-		if !strings.Contains(bodyStr, `<form method="post" action="/admin/login">`) {
+		if !strings.Contains(bodyStr, `<form method="post" action="/admin/login"`) {
 			t.Fatalf("body does not contain login form: %s", bodyStr)
 		}
 		if !strings.Contains(bodyStr, `type="password"`) {
@@ -548,7 +571,7 @@ func TestE2E_AdminURLs(t *testing.T) {
 		t.Setenv("KOKEKOKKOR_ADMIN_ENABLED", "")
 
 		cfg := config.Config{
-			HTTP:              config.HTTP{Addr: "127.0.0.1:0"},
+			HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
 			DefaultProviderID: "openai",
 			Providers: []config.OpenAICompatible{
 				{ID: "openai", BaseURL: env.mockOpenAI.URL, APIKey: "test"},
@@ -599,7 +622,7 @@ func TestE2E_AdminURLs(t *testing.T) {
 		t.Setenv("KOKEKOKKOR_ADMIN_ENABLED", "false")
 
 		cfg := config.Config{
-			HTTP:              config.HTTP{Addr: "127.0.0.1:0"},
+			HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
 			DefaultProviderID: "openai",
 			Providers: []config.OpenAICompatible{
 				{ID: "openai", BaseURL: env.mockOpenAI.URL, APIKey: "test"},
@@ -772,6 +795,37 @@ func TestE2E_AnthropicURLs(t *testing.T) {
 		}
 	})
 
+	t.Run("GET /v1/messages returns 405 in the Anthropic envelope", func(t *testing.T) {
+		req, _ := http.NewRequest(http.MethodGet, env.serverURL+"/v1/messages", nil)
+		req.Header.Set("X-Api-Key", env.gatewayKey)
+		resp, err := env.client.Do(req)
+		if err != nil {
+			t.Fatalf("Do() error = %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusMethodNotAllowed {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusMethodNotAllowed)
+		}
+		if got := resp.Header.Get("Allow"); got != http.MethodPost {
+			t.Fatalf("Allow = %q, want %q", got, http.MethodPost)
+		}
+		var payload struct {
+			Type  string `json:"type"`
+			Error struct {
+				Type string `json:"type"`
+			} `json:"error"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+			t.Fatalf("decode error envelope: %v", err)
+		}
+		// The OpenAI facade would answer {"error":{"message":...}} with no
+		// top-level "type", which is exactly the mix-up this guards.
+		if payload.Type != "error" || payload.Error.Type == "" {
+			t.Fatalf("envelope = %+v, want an Anthropic error envelope", payload)
+		}
+	})
+
 	t.Run("POST /v1/messages authenticated with X-Api-Key proxies to Anthropic upstream", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, env.serverURL+"/v1/messages", strings.NewReader(`{"model":"claude-3-5-sonnet","max_tokens":100,"messages":[{"role":"user","content":"hi"}]}`))
 		req.Header.Set("Content-Type", "application/json")
@@ -941,6 +995,7 @@ func TestE2E_CrossProtocolTranslationURLs(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, env.serverURL+"/v1/chat/completions", strings.NewReader(reqBody))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+env.gatewayKey)
+		req.Header.Set("X-Request-ID", "e2e-translated-req")
 
 		resp, err := env.client.Do(req)
 		if err != nil {
@@ -951,6 +1006,12 @@ func TestE2E_CrossProtocolTranslationURLs(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			body, _ := io.ReadAll(resp.Body)
 			t.Fatalf("status = %d, want %d, body=%s", resp.StatusCode, http.StatusOK, string(body))
+		}
+		if got := resp.Header.Get("X-Request-ID"); got == "" {
+			t.Fatal("translated response missing X-Request-ID propagation")
+		}
+		if got := resp.Header.Get("RateLimit-Remaining"); got != "42" {
+			t.Fatalf("RateLimit-Remaining = %q, want 42", got)
 		}
 
 		var payload struct {
@@ -1012,7 +1073,7 @@ func TestE2E_OAuthURLs(t *testing.T) {
 	t.Run("OAuth URLs when OAuth is enabled", func(t *testing.T) {
 		env := setupE2E(t, true)
 
-		// GET /oauth/openai/start -> redirects to /admin/oauth/openai/start
+		// GET /oauth/openai/start -> redirects to /admin#providers
 		resp, err := env.client.Get(env.serverURL + "/oauth/openai/start")
 		if err != nil {
 			t.Fatalf("Get() error = %v", err)
@@ -1022,8 +1083,18 @@ func TestE2E_OAuthURLs(t *testing.T) {
 		if resp.StatusCode != http.StatusSeeOther {
 			t.Fatalf("GET /oauth/openai/start status = %d, want %d", resp.StatusCode, http.StatusSeeOther)
 		}
-		if loc := resp.Header.Get("Location"); loc != "/admin/oauth/openai/start" {
-			t.Fatalf("Location = %q, want /admin/oauth/openai/start", loc)
+		if loc := resp.Header.Get("Location"); loc != "/admin#providers" {
+			t.Fatalf("Location = %q, want /admin#providers", loc)
+		}
+
+		// POST /admin/oauth/openai/start without session is rejected
+		unauthPost, err := env.client.Post(env.serverURL+"/admin/oauth/openai/start", "application/x-www-form-urlencoded", nil)
+		if err != nil {
+			t.Fatalf("Post() error = %v", err)
+		}
+		defer unauthPost.Body.Close()
+		if unauthPost.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("POST /admin/oauth/openai/start unauthenticated status = %d, want %d", unauthPost.StatusCode, http.StatusUnauthorized)
 		}
 
 		// GET /oauth/openai/callback with missing params returns client error

@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>kokekokkor admin</title>
+<script src="/admin/assets/tailwind.browser.min.js"></script>
+<script src="/admin/assets/htmx.min.js"></script>
+<script src="/admin/assets/admin.js" defer></script>
+<style>
+:root{color-scheme:dark}
+body{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#07080a}
+.ambient-mesh{background-image:radial-gradient(ellipse 75% 45% at 15% -5%,rgba(56,189,248,.10),transparent 65%)}
+button,input,select,textarea{font:inherit;background:#0c0e12;border:1px solid #262a33;border-radius:8px;padding:8px 12px;color:#f3f4f6;transition:border-color .15s,background-color .15s,transform .1s}
+button:active{transform:scale(.98)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#38bdf8}
+input::placeholder,textarea::placeholder{color:#6b7280}
+code{word-break:break-all}
+.dot{width:8px;height:8px;border-radius:50%;background:#3f4451;flex:none}
+.dot.ok{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.45)}
+.dot.warn{background:#fbbf24;box-shadow:0 0 8px rgba(251,191,36,.4)}
+.ok{color:#6ee7b7}.off{color:#9ca3af}
+.alerts:empty{display:none}
+.htmx-indicator{display:none}.htmx-request.htmx-indicator,.htmx-request .htmx-indicator{display:inline-flex}
+.spinner{width:12px;height:12px;border:2px solid #333;border-top-color:#38bdf8;border-radius:50%;animation:admin-spin .6s linear infinite}
+@keyframes admin-spin{to{transform:rotate(360deg)}}
+details>summary{list-style:none;cursor:pointer}
+details>summary::-webkit-details-marker{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body class="ambient-mesh min-h-[100dvh] bg-[#07080a] text-neutral-100 antialiased selection:bg-sky-500/30 selection:text-sky-100">
+<datalist id="provider-id-options">{{range .Providers}}<option value="{{.ID}}">{{.Protocol}}</option>{{end}}</datalist>
+<datalist id="route-model-options">{{range .Routes}}<option value="{{.Model}}">{{.TargetSpec}}</option>{{end}}</datalist>
+
+<div class="flex min-h-[100dvh] flex-col lg:flex-row">
+<aside class="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col lg:justify-between lg:border-r lg:border-neutral-800/90 lg:bg-neutral-950/90 lg:p-4" aria-label="Primary sidebar">
+  <div>
+    <div class="flex items-center gap-2.5 px-2 py-2">
+      <span class="dot ok"></span>
+      <div>
+        <div class="text-sm font-semibold tracking-tight text-white">kokekokkor</div>
+        <div class="text-[11px] text-neutral-400">Gateway administration</div>
+      </div>
+    </div>
+    <nav class="mt-6 grid gap-1 text-xs font-medium" hx-boost="true" hx-push-url="true">
+      <a href="/admin" class="flex items-center justify-between rounded-lg px-3 py-2 transition {{if eq .ActiveSection "overview"}}bg-neutral-800/90 text-white{{else}}text-neutral-400 hover:bg-neutral-900 hover:text-neutral-100{{end}}"><span>Overview</span><span class="font-mono text-[11px] text-neutral-500">{{.ProviderEnabled}}/{{.ProviderTotal}}</span></a>
+      <a href="/admin/providers" class="flex items-center justify-between rounded-lg px-3 py-2 transition {{if eq .ActiveSection "providers"}}bg-neutral-800/90 text-white{{else}}text-neutral-400 hover:bg-neutral-900 hover:text-neutral-100{{end}}"><span>Providers</span><span class="font-mono text-[11px] text-neutral-500">{{.ProviderTotal}}</span></a>
+      <a href="/admin/routes" class="flex items-center justify-between rounded-lg px-3 py-2 transition {{if eq .ActiveSection "routes"}}bg-neutral-800/90 text-white{{else}}text-neutral-400 hover:bg-neutral-900 hover:text-neutral-100{{end}}"><span>Routes &amp; Defaults</span><span class="font-mono text-[11px] text-neutral-500">{{.RouteTotal}}</span></a>
+      {{if .MITMConfigured}}<a href="/admin/mitm" class="flex items-center justify-between rounded-lg px-3 py-2 transition {{if eq .ActiveSection "mitm"}}bg-neutral-800/90 text-white{{else}}text-neutral-400 hover:bg-neutral-900 hover:text-neutral-100{{end}}"><span>MITM Proxy</span><span class="font-mono text-[11px] {{if .MITM.Running}}text-emerald-300{{else}}text-neutral-500{{end}}">{{if .MITM.Running}}On{{else}}Off{{end}}</span></a>{{end}}
+      <a href="/admin/diagnostics" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 transition {{if eq .ActiveSection "diagnostics"}}bg-neutral-800/90 text-white{{else}}text-neutral-400 hover:bg-neutral-900 hover:text-neutral-100{{end}}"><span>Diagnostics</span><span class="dot ok"></span></a>
+    </nav>
+  </div>
+  <div class="border-t border-neutral-800/80 pt-4">
+    <div class="mb-3 px-2 text-[11px] text-neutral-500">Secrets are never rendered</div>
+    <form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit" class="w-full rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-200 transition hover:border-neutral-600 hover:bg-neutral-800">Sign out</button></form>
+  </div>
+</aside>
+
+<header class="sticky top-0 z-40 border-b border-neutral-800/90 bg-neutral-950/90 px-4 py-3 backdrop-blur-xl lg:hidden">
+  <div class="flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2"><span class="dot ok"></span><span class="text-sm font-semibold text-white">kokekokkor</span><span class="text-xs text-neutral-400">Gateway administration</span></div>
+    <details class="relative">
+      <summary class="rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs font-medium text-neutral-200">Menu</summary>
+      <div class="absolute right-0 mt-2 w-56 rounded-xl border border-neutral-800 bg-neutral-950 p-2 shadow-2xl" hx-boost="true" hx-push-url="true">
+        <a href="/admin" class="block rounded-lg px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-900">Overview</a>
+        <a href="/admin/providers" class="block rounded-lg px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-900">Providers</a>
+        <a href="/admin/routes" class="block rounded-lg px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-900">Routes &amp; Defaults</a>
+        {{if .MITMConfigured}}<a href="/admin/mitm" class="block rounded-lg px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-900">MITM Proxy</a>{{end}}
+        <a href="/admin/diagnostics" class="block rounded-lg px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-900">Diagnostics</a>
+        <form method="post" action="/admin/logout" class="mt-2 border-t border-neutral-800 pt-2"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit" class="w-full rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-neutral-200">Sign out</button></form>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main class="w-full flex-1 overflow-x-hidden px-4 pb-20 pt-8 md:px-8 lg:pl-68">
+  <div class="mx-auto max-w-6xl">
+    <div id="admin-alerts" class="alerts sticky top-4 z-30 mb-6" aria-live="polite"></div>
+
+    {{if eq .ActiveSection "overview"}}
+    <section class="grid gap-8 border-b border-neutral-800/80 pb-8 lg:grid-cols-12 lg:items-end">
+      <div class="lg:col-span-7">
+        <h1 class="text-3xl font-semibold leading-[1.1] tracking-tight text-white md:text-4xl">Control plane for model routing and local interception.</h1>
+        <p class="mt-3 max-w-[65ch] text-sm leading-relaxed text-neutral-400">Configure upstream providers, ordered fallback routes, and IDE MITM interception without exposing stored credentials.</p>
+        <div class="mt-4 flex flex-wrap items-center gap-2 font-mono text-[11px] text-neutral-300">
+          <span class="rounded-md border border-neutral-800 bg-neutral-900/70 px-2 py-1">/v1/chat/completions</span>
+          <span class="rounded-md border border-neutral-800 bg-neutral-900/70 px-2 py-1">/v1/messages</span>
+          <span class="rounded-md border border-neutral-800 bg-neutral-900/70 px-2 py-1">/v1beta</span>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3 lg:col-span-5">
+        <a href="/admin/providers" hx-boost="true" hx-push-url="true" class="rounded-xl border border-neutral-800/90 bg-neutral-900/60 p-4 transition hover:border-neutral-700">
+          <div class="flex items-center justify-between text-xs text-neutral-400"><span>Providers</span><span class="dot {{if .Providers}}ok{{end}}"></span></div>
+          <div class="mt-2 font-mono text-2xl font-semibold text-white">{{.ProviderEnabled}}<span class="text-sm font-normal text-neutral-500">/{{.ProviderTotal}}</span></div>
+          <p class="mt-1 text-[11px] text-neutral-400">{{.KeyConfigured}} keys · {{.OAuthConnected}} OAuth</p>
+        </a>
+        <a href="/admin/routes" hx-boost="true" hx-push-url="true" class="rounded-xl border border-neutral-800/90 bg-neutral-900/60 p-4 transition hover:border-neutral-700">
+          <div class="flex items-center justify-between text-xs text-neutral-400"><span>Defaults</span><span class="dot {{if eq .DefaultSet .DefaultTotal}}ok{{else}}warn{{end}}"></span></div>
+          <div class="mt-2 font-mono text-2xl font-semibold text-white">{{.DefaultSet}}<span class="text-sm font-normal text-neutral-500">/{{.DefaultTotal}}</span></div>
+          <p class="mt-1 text-[11px] text-neutral-400">Protocol targets</p>
+        </a>
+        <a href="/admin/routes#routes" hx-boost="true" hx-push-url="true" class="rounded-xl border border-neutral-800/90 bg-neutral-900/60 p-4 transition hover:border-neutral-700">
+          <div class="flex items-center justify-between text-xs text-neutral-400"><span>Routes</span><span class="dot {{if .Routes}}ok{{end}}"></span></div>
+          <div class="mt-2 font-mono text-2xl font-semibold text-white">{{.RouteTotal}}</div>
+          <p class="mt-1 text-[11px] text-neutral-400">Failover chains</p>
+        </a>
+        {{if .MITMConfigured}}
+        <a href="/admin/mitm" hx-boost="true" hx-push-url="true" class="rounded-xl border border-neutral-800/90 bg-neutral-900/60 p-4 transition hover:border-neutral-700">
+          <div class="flex items-center justify-between text-xs text-neutral-400"><span>MITM</span><span class="dot {{if .MITM.Running}}ok{{else if .MITM.CertExists}}warn{{end}}"></span></div>
+          <div class="mt-2 font-mono text-2xl font-semibold text-white">{{if .MITM.Running}}Active{{else}}Idle{{end}}</div>
+          <p class="mt-1 text-[11px] text-neutral-400">{{if .MITM.CertTrusted}}CA trusted{{else if .MITM.CertExists}}CA untrusted{{else}}CA not minted{{end}}</p>
+        </a>
+        {{else}}
+        <div class="rounded-xl border border-neutral-800/90 bg-neutral-900/60 p-4">
+          <div class="flex items-center justify-between text-xs text-neutral-400"><span>MITM</span><span class="dot"></span></div>
+          <div class="mt-2 font-mono text-2xl font-semibold text-neutral-400">Disabled</div>
+          <p class="mt-1 text-[11px] text-neutral-500">Not configured</p>
+        </div>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="py-8">
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold text-white" id="providers">Configured Providers</h2>
+          <p class="text-xs text-neutral-400">Live status overview. Open Providers to edit endpoints, credentials, or run reachability checks.</p>
+        </div>
+        <a href="/admin/providers" hx-boost="true" hx-push-url="true" class="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Manage Providers</a>
+      </div>
+      <div class="grid grid-flow-dense gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {{range .Providers}}
+        <section class="card overflow-hidden rounded-xl border border-neutral-800/90 bg-neutral-900/70 p-5 transition hover:border-neutral-700" data-provider-id="{{.ID}}">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2"><span class="dot {{if .Enabled}}ok{{end}}"></span><strong class="text-sm font-semibold text-white">{{.ID}}</strong></div>
+            <span class="tag rounded-full border border-neutral-700 bg-neutral-950 px-2.5 py-0.5 font-mono text-[11px] text-neutral-300">{{.Protocol}}</span>
+          </div>
+          <div class="mt-3 grid gap-1.5 border-y border-neutral-800/80 py-2.5 text-xs">
+            <div class="flex items-center justify-between"><span class="text-neutral-400">Status</span><span class="{{if .Enabled}}ok font-medium text-emerald-300{{else}}off text-neutral-400{{end}}">{{if .Enabled}}enabled{{else}}disabled{{end}}</span></div>
+            <div class="flex items-center justify-between"><span class="text-neutral-400">API key</span><span class="text-neutral-200">{{if .APIKey}}configured{{else}}not configured{{end}}</span></div>
+            <div class="flex items-center justify-between"><span class="text-neutral-400">OAuth</span><span class="text-neutral-200">{{if .OAuthConnected}}connected{{else if .OAuthAvailable}}not connected{{else}}unavailable{{end}}</span></div>
+          </div>
+          <div class="mt-3"><code class="block truncate rounded-lg bg-neutral-950 px-2.5 py-1.5 font-mono text-xs text-neutral-300">{{.BaseURL}}</code></div>
+        </section>
+        {{else}}
+        <div class="col-span-full rounded-xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-400">No providers configured yet. Open <a href="/admin/providers" hx-boost="true" hx-push-url="true" class="text-sky-400 underline">Providers</a> to add one.</div>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="border-t border-neutral-800/80 py-8">
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Protocol Defaults &amp; Failover</h2>
+          <p class="text-xs text-neutral-400">Default target per wire protocol when no explicit model route matches.</p>
+        </div>
+        <a href="/admin/routes" hx-boost="true" hx-push-url="true" class="rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs font-medium text-neutral-200 transition hover:border-neutral-600">Configure Routes</a>
+      </div>
+      <div class="grid gap-4 md:grid-cols-3">
+        {{range .Defaults}}
+        <div class="rounded-xl border border-neutral-800/90 bg-neutral-900/60 p-4">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs uppercase tracking-wider text-neutral-400">{{.Protocol}}</span>
+            <span class="dot {{if .ProviderID}}ok{{else}}warn{{end}}"></span>
+          </div>
+          <div class="mt-2 font-mono text-sm font-semibold text-white">{{if .ProviderID}}{{.ProviderID}}{{else}}unassigned{{end}}</div>
+        </div>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+
+    {{if eq .ActiveSection "providers"}}
+    <section>
+      <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-white">Providers</h1>
+          <p class="mt-1 text-sm text-neutral-400">Manage upstream endpoints, sealed API keys, OAuth connections, and live reachability checks.</p>
+        </div>
+      </div>
+      <div class="grid grid-flow-dense gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {{range .Providers}}
+        <section class="card group overflow-hidden rounded-xl border border-neutral-800/90 bg-neutral-900/70 p-5 transition hover:border-neutral-700" data-provider-id="{{.ID}}">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2"><span class="dot {{if .Enabled}}ok{{end}}"></span><strong class="text-sm font-semibold text-white">{{.ID}}</strong></div>
+            <span class="tag rounded-full border border-neutral-700 bg-neutral-950 px-2.5 py-0.5 font-mono text-[11px] text-neutral-300">{{.Protocol}}</span>
+          </div>
+          <div class="mt-4 grid gap-1.5 border-y border-neutral-800/80 py-3 text-xs">
+            <div class="flex items-center justify-between"><span class="text-neutral-400">Status</span><span class="{{if .Enabled}}ok font-medium text-emerald-300{{else}}off text-neutral-400{{end}}">{{if .Enabled}}enabled{{else}}disabled{{end}}</span></div>
+            <div class="flex items-center justify-between"><span class="text-neutral-400">API key</span><span class="text-neutral-200">{{if .APIKey}}configured{{else}}not configured{{end}}</span></div>
+            <div class="flex items-center justify-between"><span class="text-neutral-400">OAuth</span><span class="text-neutral-200">{{if .OAuthConnected}}connected{{else if .OAuthAvailable}}not connected{{else}}unavailable{{end}}</span></div>
+          </div>
+          <div class="mt-3 flex items-center gap-2">
+            <code class="block flex-1 truncate rounded-lg bg-neutral-950 px-2.5 py-1.5 font-mono text-xs text-neutral-300">{{.BaseURL}}</code>
+            <form class="flex items-center gap-1.5" hx-post="/admin/providers/test" hx-target="#admin-alerts" hx-swap="innerHTML">
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+              <input type="hidden" name="provider_id" value="{{.ID}}">
+              <span class="htmx-indicator spinner" role="status" aria-label="testing connection"></span>
+              <button type="submit" class="whitespace-nowrap rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-[11px] font-medium text-neutral-200 hover:border-sky-500 hover:text-sky-300">Test</button>
+            </form>
+          </div>
+          {{if $.Editable}}
+          <form class="stack mt-4 grid gap-2" hx-post="/admin/providers/update" hx-target="#admin-alerts" hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <input type="hidden" name="provider_id" value="{{.ID}}">
+            <label class="grid gap-1 text-[11px] text-neutral-400">Protocol
+              <select name="protocol" aria-label="protocol" required>
+                <option value="openai" {{if eq .Protocol "openai"}}selected{{end}}>openai</option>
+                <option value="anthropic" {{if eq .Protocol "anthropic"}}selected{{end}}>anthropic</option>
+                <option value="gemini" {{if eq .Protocol "gemini"}}selected{{end}}>gemini</option>
+              </select>
+            </label>
+            <label class="grid gap-1 text-[11px] text-neutral-400">Base URL
+              <input name="base_url" value="{{.BaseURL}}" aria-label="base URL" required>
+            </label>
+            <label class="grid gap-1 text-[11px] text-neutral-400">State
+              <select name="enabled" aria-label="enabled">
+                <option value="true" {{if .Enabled}}selected{{end}}>enabled</option>
+                <option value="false" {{if not .Enabled}}selected{{end}}>disabled</option>
+              </select>
+            </label>
+            <div class="mt-1 flex items-center gap-2">
+              <button type="submit" class="flex-1 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Save provider</button>
+              <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+            </div>
+          </form>
+          <form class="mt-2 flex items-center gap-2" hx-post="/admin/providers/delete" hx-confirm="Delete provider {{.ID}}? Defaults and routes must be cleared first." hx-target="#admin-alerts" hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <input type="hidden" name="provider_id" value="{{.ID}}">
+            <button type="submit" class="danger flex-1 rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900">Delete provider</button>
+            <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+          </form>
+          {{end}}
+          {{if $.CredentialEditable}}
+          <form class="inline mt-3 flex flex-wrap items-center gap-2" hx-post="/admin/credentials/api-key" hx-target="#admin-alerts" hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <input type="hidden" name="provider_id" value="{{.ID}}">
+            <label class="sr-only" for="api-key-{{.ID}}">API key for {{.ID}}</label>
+            <input id="api-key-{{.ID}}" class="min-w-[160px] flex-1 text-xs" type="password" name="api_key" placeholder="replace API key" autocomplete="new-password" required>
+            <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+            <button type="submit" class="rounded-lg bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-white">Save key</button>
+          </form>
+          {{if .APIKey}}
+          <form class="mt-2 flex items-center gap-2" hx-post="/admin/credentials/api-key/delete" hx-confirm="Remove API key for {{.ID}}?" hx-target="#admin-alerts" hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <input type="hidden" name="provider_id" value="{{.ID}}">
+            <button type="submit" class="danger flex-1 rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900">Remove API key</button>
+            <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+          </form>
+          {{end}}
+          {{end}}
+          {{if .OAuthAvailable}}
+          <div class="mt-3">
+            {{if .OAuthConnected}}
+            <form class="flex items-center gap-2" hx-delete="/admin/oauth/{{.ID}}" hx-confirm="Disconnect OAuth for {{.ID}}?" hx-target="#admin-alerts" hx-swap="innerHTML">
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+              <button type="submit" class="danger flex-1 rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900">Disconnect OAuth</button>
+              <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+            </form>
+            {{else}}
+            <form method="post" action="/admin/oauth/{{.ID}}/start">
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+              <button type="submit" class="w-full rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Connect OAuth</button>
+            </form>
+            {{end}}
+          </div>
+          {{end}}
+        </section>
+        {{else}}
+        <div class="col-span-full rounded-xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-400">No providers configured yet. Add one below.</div>
+        {{end}}
+      </div>
+      {{if .Editable}}
+      <details class="mt-6 rounded-xl border border-neutral-800/80 bg-neutral-900/50 p-5" open>
+        <summary class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-neutral-300">
+          <span>Add provider</span>
+          <span class="text-neutral-500">expand / collapse</span>
+        </summary>
+        <form class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <label class="grid gap-1 text-[11px] text-neutral-400">Provider ID
+            <input name="provider_id" placeholder="e.g. openai-backup" required>
+          </label>
+          <label class="grid gap-1 text-[11px] text-neutral-400">Protocol
+            <select name="protocol" required>
+              <option value="openai">openai</option>
+              <option value="anthropic">anthropic</option>
+              <option value="gemini">gemini</option>
+            </select>
+          </label>
+          <label class="grid gap-1 text-[11px] text-neutral-400 sm:col-span-2 lg:col-span-1">Base URL
+            <input name="base_url" placeholder="https://api.example.com" required>
+          </label>
+          <label class="grid gap-1 text-[11px] text-neutral-400">State
+            <select name="enabled">
+              <option value="true" selected>enabled</option>
+              <option value="false">disabled</option>
+            </select>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="submit" class="w-full whitespace-nowrap rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Add provider</button>
+            <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+          </div>
+        </form>
+      </details>
+      {{end}}
+    </section>
+    {{end}}
+
+    {{if eq .ActiveSection "routes"}}
+    <section>
+      <div class="mb-6">
+        <h1 class="text-2xl font-semibold tracking-tight text-white">Protocol Defaults</h1>
+        <p class="mt-1 text-sm text-neutral-400">Fallback provider per protocol when no explicit model route matches.</p>
+      </div>
+      <div class="grid gap-4 md:grid-cols-3">
+        {{range .Defaults}}
+        <div class="card rounded-xl border border-neutral-800/90 bg-neutral-900/70 p-5 transition hover:border-neutral-700">
+          <div class="mb-3 flex items-center justify-between gap-4">
+            <span class="font-mono text-xs uppercase tracking-wider text-neutral-400">{{.Protocol}}</span>
+            <strong class="text-sm text-white">{{if .ProviderID}}{{.ProviderID}}{{else}}none{{end}}</strong>
+          </div>
+          {{if $.Editable}}
+          <form class="flex flex-wrap items-center gap-2" hx-post="/admin/defaults" hx-target="#admin-alerts" hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <input type="hidden" name="protocol" value="{{.Protocol}}">
+            <label class="sr-only" for="default-{{.Protocol}}">Default provider for {{.Protocol}}</label>
+            <input id="default-{{.Protocol}}" list="provider-id-options" class="min-w-[160px] flex-1 text-xs" name="provider_id" value="{{.ProviderID}}" placeholder="provider id (blank clears)">
+            <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+            <button type="submit" class="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Apply</button>
+          </form>
+          {{end}}
+        </div>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="mt-10 border-t border-neutral-800/80 pt-10">
+      <div class="mb-6">
+        <h2 class="text-xl font-semibold tracking-tight text-white" id="routes">Model Routes</h2>
+        <p class="mt-1 text-sm text-neutral-400">Ordered failover chains and cross-protocol model aliases.</p>
+      </div>
+      <div class="grid gap-3">
+        {{range .Routes}}
+        <div class="route rounded-xl border border-neutral-800/90 bg-neutral-900/60 p-5 transition hover:border-neutral-700">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <strong class="font-mono text-sm font-semibold text-white">{{.Model}}</strong>
+          </div>
+          <ul class="my-3 flex flex-wrap gap-2">
+            {{range .Targets}}<li class="rounded-full border border-neutral-700/80 bg-neutral-950 px-3 py-1 font-mono text-xs text-neutral-300">{{.}}</li>{{end}}
+          </ul>
+          {{if $.Editable}}
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            <form class="flex flex-1 flex-wrap items-center gap-2" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+              <input type="hidden" name="model" value="{{.Model}}">
+              <label class="sr-only" for="route-targets-{{.Model}}">Targets for {{.Model}}</label>
+              <input id="route-targets-{{.Model}}" class="min-w-[200px] flex-1 text-xs" name="targets" value="{{.TargetSpec}}" aria-label="route targets">
+              <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+              <button type="submit" class="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Apply</button>
+            </form>
+            <form class="flex items-center gap-1.5" hx-post="/admin/routes/delete" hx-confirm="Delete route {{.Model}}?" hx-target="#admin-alerts" hx-swap="innerHTML">
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+              <input type="hidden" name="model" value="{{.Model}}">
+              <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+              <button type="submit" class="danger rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900">Delete</button>
+            </form>
+          </div>
+          {{end}}
+        </div>
+        {{else}}
+        <div class="rounded-xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-400">No model-specific routes configured.</div>
+        {{end}}
+      </div>
+      {{if .Editable}}
+      <details class="mt-6 rounded-xl border border-neutral-800/80 bg-neutral-900/50 p-5" open>
+        <summary class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-neutral-300">
+          <span>Add route</span>
+          <span class="text-neutral-500">expand / collapse</span>
+        </summary>
+        <form class="mt-4 grid gap-3 sm:grid-cols-3 lg:items-end" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <label class="grid gap-1 text-[11px] text-neutral-400">Model alias
+            <input name="model" placeholder="e.g. gpt-4o" required>
+          </label>
+          <label class="grid gap-1 text-[11px] text-neutral-400">Failover targets
+            <input name="targets" placeholder="provider[:upstream-model], ..." required>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="submit" class="w-full whitespace-nowrap rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Add route</button>
+            <span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+          </div>
+        </form>
+      </details>
+      {{else}}
+      <p class="mt-4 text-sm text-neutral-400">Catalog editing requires SQLite persistence.</p>
+      {{end}}
+    </section>
+    {{end}}
+
+    {{if eq .ActiveSection "mitm"}}
+    {{if .MITMConfigured}}
+    <section>
+      <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-white" id="mitm">MITM Interception</h1>
+          <p class="mt-1 max-w-[65ch] text-sm text-neutral-400">Intercept IDE HTTPS traffic on <code class="rounded bg-neutral-900 px-1.5 py-0.5 font-mono text-xs text-neutral-200">{{if .MITM.ListenAddr}}{{.MITM.ListenAddr}}{{else}}127.0.0.1:443{{end}}</code> via local Root CA and hosts overrides.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-900 px-2.5 py-1 {{if .MITM.CertExists}}text-emerald-300{{else}}text-neutral-400{{end}}"><span class="dot {{if .MITM.CertExists}}ok{{end}}"></span>Cert: {{if .MITM.CertExists}}ready{{else}}missing{{end}}</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-900 px-2.5 py-1 {{if .MITM.CertTrusted}}text-emerald-300{{else}}text-amber-300{{end}}"><span class="dot {{if .MITM.CertTrusted}}ok{{else}}warn{{end}}"></span>Trust: {{if .MITM.CertTrusted}}trusted{{else}}untrusted{{end}}</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-900 px-2.5 py-1 {{if .MITM.Running}}text-emerald-300{{else}}text-neutral-400{{end}}"><span class="dot {{if .MITM.Running}}ok{{end}}"></span>Server: {{if .MITM.Running}}running{{else}}stopped{{end}}</span>
+        </div>
+      </div>
+
+      <div class="mb-6 flex flex-col gap-3 rounded-xl border border-neutral-800/90 bg-neutral-900/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="text-xs leading-relaxed text-neutral-300">Intercepting IDE traffic may violate provider terms of service; use at your own risk.{{if not .MITM.IsAdmin}} Binding :443, trusting the Root CA, and editing hosts require elevated privileges or <code class="font-mono text-neutral-200">setcap</code>.{{end}}</div>
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          {{if not .MITM.Running}}
+          <form class="flex items-center gap-1.5" hx-post="/admin/mitm/start" hx-target="#admin-alerts" hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <span class="htmx-indicator spinner" role="status" aria-label="starting server"></span>
+            <button type="submit" class="whitespace-nowrap rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Start MITM Server</button>
+          </form>
+          {{else}}
+          <form class="flex items-center gap-1.5" hx-post="/admin/mitm/stop" hx-target="#admin-alerts" hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <span class="htmx-indicator spinner" role="status" aria-label="stopping server"></span>
+            <button type="submit" class="whitespace-nowrap rounded-lg border border-red-900/80 bg-red-950/60 px-3.5 py-2 text-xs font-medium text-red-200 transition hover:bg-red-900">Stop MITM Server</button>
+          </form>
+          {{end}}
+          {{if not .MITM.CertTrusted}}
+          <form class="flex items-center gap-1.5" hx-post="/admin/mitm/trust-cert" hx-target="#admin-alerts" hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <span class="htmx-indicator spinner" role="status" aria-label="trusting certificate"></span>
+            <button type="submit" class="whitespace-nowrap rounded-lg border border-neutral-700 bg-neutral-950 px-3.5 py-2 text-xs font-semibold text-neutral-100 transition hover:border-neutral-500 hover:bg-neutral-800">Trust Root CA</button>
+          </form>
+          {{end}}
+          {{if .MITM.CertExists}}<a href="/admin/mitm/root-ca.crt" class="whitespace-nowrap rounded-lg border border-neutral-700 bg-neutral-950 px-3.5 py-2 text-xs font-semibold text-neutral-100 transition hover:border-neutral-500 hover:bg-neutral-800">Download Root CA</a>{{end}}
+        </div>
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-3">
+        {{range .MITM.Tools}}
+        <section class="flex flex-col justify-between rounded-xl border border-neutral-800/90 bg-neutral-900/70 p-5 transition hover:border-neutral-700">
+          <datalist id="mitm-models-{{.ID}}">{{range .DefaultModels}}<option value="{{.}}"></option>{{end}}</datalist>
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-sm font-semibold text-white">{{.Name}}</strong>
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-950 px-2.5 py-0.5 font-mono text-[11px] {{if .DNSActive}}text-emerald-300{{else}}text-neutral-400{{end}}"><span class="dot {{if .DNSActive}}ok{{end}}"></span>{{if .DNSActive}}DNS active{{else}}DNS off{{end}}</span>
+            </div>
+            <p class="mt-1.5 text-xs leading-relaxed text-neutral-400">{{.Description}}</p>
+            <div class="mt-3 flex flex-wrap gap-1.5">{{range .Hosts}}<code class="rounded bg-neutral-950 px-2 py-0.5 font-mono text-[11px] text-neutral-300">{{.}}</code>{{end}}</div>
+          </div>
+          <div class="mt-4 border-t border-neutral-800/80 pt-4">
+            <div class="mb-4">
+              {{if not .DNSActive}}
+              <form class="flex items-center gap-2" hx-post="/admin/mitm/dns/enable" hx-target="#admin-alerts" hx-swap="innerHTML">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <input type="hidden" name="tool" value="{{.ID}}">
+                <button type="submit" class="flex-1 whitespace-nowrap rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Enable DNS</button>
+                <span class="htmx-indicator spinner" role="status" aria-label="updating DNS"></span>
+              </form>
+              {{else}}
+              <form class="flex items-center gap-2" hx-post="/admin/mitm/dns/disable" hx-target="#admin-alerts" hx-swap="innerHTML">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <input type="hidden" name="tool" value="{{.ID}}">
+                <button type="submit" class="flex-1 whitespace-nowrap rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900">Disable DNS</button>
+                <span class="htmx-indicator spinner" role="status" aria-label="updating DNS"></span>
+              </form>
+              {{end}}
+            </div>
+
+            <div class="mb-3 grid gap-1.5">
+              <div class="text-xs font-medium text-neutral-300">Active mappings</div>
+              {{$toolID := .ID}}
+              {{range .Aliases}}
+              <div class="flex items-center justify-between gap-2 rounded-lg border border-neutral-800/80 bg-neutral-950 px-2.5 py-1.5 text-xs">
+                <div class="min-w-0 truncate font-mono text-[11px] text-neutral-200">{{.Alias}} <span class="text-neutral-500">-&gt;</span> <span class="text-sky-300">{{.Target}}</span></div>
+                <form class="flex items-center gap-1" hx-post="/admin/mitm/aliases/delete" hx-target="#admin-alerts" hx-swap="innerHTML">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <input type="hidden" name="tool" value="{{$toolID}}">
+                  <input type="hidden" name="alias" value="{{.Alias}}">
+                  <span class="htmx-indicator spinner" role="status" aria-label="removing"></span>
+                  <button type="submit" class="rounded px-1.5 py-0.5 text-[11px] text-neutral-400 hover:bg-neutral-800 hover:text-red-300">Remove</button>
+                </form>
+              </div>
+              {{else}}
+              <div class="rounded-lg border border-dashed border-neutral-800 px-2.5 py-2 text-[11px] text-neutral-500">No aliases configured (requests pass through).</div>
+              {{end}}
+            </div>
+
+            <form class="grid gap-2" hx-post="/admin/mitm/aliases/add" hx-target="#admin-alerts" hx-swap="innerHTML">
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+              <input type="hidden" name="tool" value="{{.ID}}">
+              <label class="grid gap-1 text-[11px] text-neutral-400">IDE model
+                <input list="mitm-models-{{.ID}}" name="alias" placeholder="e.g. gemini-3.8-flash-medium" class="font-mono text-xs" required>
+              </label>
+              <label class="grid gap-1 text-[11px] text-neutral-400">Target route
+                <input list="route-model-options" name="target" placeholder="e.g. my-route" class="font-mono text-xs" required>
+              </label>
+              <div class="flex items-center gap-2">
+                <button type="submit" class="flex-1 whitespace-nowrap rounded-lg bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-white">Add Mapping</button>
+                <span class="htmx-indicator spinner" role="status" aria-label="saving"></span>
+              </div>
+            </form>
+
+            <details class="mt-3 border-t border-neutral-800/60 pt-3">
+              <summary class="text-[11px] font-medium text-neutral-400 hover:text-neutral-200">Bulk edit aliases</summary>
+              <form class="mt-2 grid gap-2" hx-post="/admin/mitm/aliases" hx-target="#admin-alerts" hx-swap="innerHTML">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <input type="hidden" name="tool" value="{{.ID}}">
+                <label class="sr-only" for="aliases-{{.ID}}">Bulk aliases</label>
+                <textarea id="aliases-{{.ID}}" name="aliases" rows="3" class="w-full rounded-lg border border-neutral-800 bg-neutral-950 p-2 font-mono text-xs text-neutral-200" placeholder="ide_model=route_model">{{.AliasSpec}}</textarea>
+                <div class="flex items-center gap-2">
+                  <button type="submit" class="flex-1 whitespace-nowrap rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs font-semibold text-neutral-200 transition hover:border-neutral-500 hover:bg-neutral-800">Save Bulk Aliases</button>
+                  <span class="htmx-indicator spinner" role="status" aria-label="saving"></span>
+                </div>
+              </form>
+            </details>
+          </div>
+        </section>
+        {{end}}
+      </div>
+    </section>
+    {{else}}
+    <div class="rounded-xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-400">MITM subsystem is not configured.</div>
+    {{end}}
+    {{end}}
+
+    {{if eq .ActiveSection "diagnostics"}}
+    <section>
+      <div class="mb-6">
+        <h1 class="text-2xl font-semibold tracking-tight text-white">Diagnostics</h1>
+        <p class="mt-1 text-sm text-neutral-400">Gateway runtime metadata, MITM certificate fingerprint, and debug dump inspection.</p>
+      </div>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div class="rounded-xl border border-neutral-800/90 bg-neutral-900/70 p-5">
+          <h2 class="text-sm font-semibold text-white">Gateway Runtime</h2>
+          <dl class="mt-4 grid gap-2 text-xs">
+            <div class="flex justify-between gap-4 border-b border-neutral-800/60 pb-2"><dt class="text-neutral-400">Build version</dt><dd class="font-mono text-neutral-200">{{.BuildVersion}}</dd></div>
+            <div class="flex justify-between gap-4 border-b border-neutral-800/60 pb-2"><dt class="text-neutral-400">Go toolchain</dt><dd class="font-mono text-neutral-200">{{.GoVersion}}</dd></div>
+            <div class="flex justify-between gap-4 border-b border-neutral-800/60 pb-2"><dt class="text-neutral-400">Catalog mode</dt><dd class="font-mono text-neutral-200">{{if .Editable}}SQLite writable{{else}}Read-only env{{end}}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-neutral-400">Credential sealing</dt><dd class="font-mono text-neutral-200">{{if .CredentialEditable}}AES-GCM-256 enabled{{else}}Read-only{{end}}</dd></div>
+          </dl>
+        </div>
+        <div class="rounded-xl border border-neutral-800/90 bg-neutral-900/70 p-5">
+          <h2 class="text-sm font-semibold text-white">MITM Certificate &amp; Privilege</h2>
+          <dl class="mt-4 grid gap-2 text-xs">
+            <div class="flex justify-between gap-4 border-b border-neutral-800/60 pb-2"><dt class="text-neutral-400">Listener</dt><dd class="font-mono text-neutral-200">{{if .MITM.ListenAddr}}{{.MITM.ListenAddr}}{{else}}not configured{{end}}</dd></div>
+            <div class="flex justify-between gap-4 border-b border-neutral-800/60 pb-2"><dt class="text-neutral-400">Elevated privilege</dt><dd class="font-mono text-neutral-200">{{if .MITM.IsAdmin}}yes{{else}}no{{end}}</dd></div>
+            <div class="flex justify-between gap-4 border-b border-neutral-800/60 pb-2"><dt class="text-neutral-400">Root CA path</dt><dd class="truncate font-mono text-neutral-200">{{if .MITM.CertPath}}{{.MITM.CertPath}}{{else}}n/a{{end}}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-neutral-400">SHA-1 fingerprint</dt><dd class="truncate font-mono text-neutral-200">{{if .MITM.CertFingerprint}}{{.MITM.CertFingerprint}}{{else}}not generated{{end}}</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="mt-6 rounded-xl border border-neutral-800/90 bg-neutral-900/70 p-5">
+        <h2 class="text-sm font-semibold text-white">Recent MITM Debug Dumps</h2>
+        <p class="mt-1 text-xs text-neutral-400">Populated when <code class="font-mono text-neutral-300">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p>
+        <div class="mt-4 grid gap-2">
+          {{range .MITM.Dumps}}
+          <details class="rounded-lg border border-neutral-800 bg-neutral-950 p-3">
+            <summary class="flex items-center justify-between font-mono text-xs text-neutral-200"><span>{{.Name}}</span><span class="text-neutral-500">{{.Size}} B</span></summary>
+            <pre class="mt-2 overflow-x-auto text-[11px] text-neutral-400">{{.Preview}}</pre>
+          </details>
+          {{else}}
+          <div class="rounded-lg border border-dashed border-neutral-800 p-4 text-center text-xs text-neutral-500">No MITM debug dump files found.</div>
+          {{end}}
+        </div>
+      </div>
+    </section>
+    {{end}}
+
+    <footer class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-neutral-800/80 pt-8 text-xs text-neutral-500">
+      <span>kokekokkor · transparent LLM gateway</span>
+      <span>HTMX v4 · Tailwind v4 · offline embedded assets</span>
+    </footer>
+  </div>
+</main>
+</div>
+</body>
+</html>

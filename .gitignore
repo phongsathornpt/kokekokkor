@@ -6,3 +6,7 @@ bin/
 dist/
 coverage.out
 *.test
+tmp/
+build-errors.log
+dev*.db
+docs/api.html
