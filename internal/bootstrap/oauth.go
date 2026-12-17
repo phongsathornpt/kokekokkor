@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
-	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
 	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
 	"github.com/phongsathornpt/kokekokkor/internal/handler"
@@ -23,13 +22,13 @@ type oauthRuntime struct {
 	providerIDs  []string
 }
 
-func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domaincatalog.Snapshot, store *repository.Store, logger *slog.Logger) (oauthRuntime, error) {
+func resolveOAuthRuntime(ctx context.Context, cfg config.Config, store *repository.Store, logger *slog.Logger) (oauthRuntime, error) {
 	oauthConfig, enabled, err := config.LoadOAuth()
 	if err != nil || !enabled {
 		return oauthRuntime{}, err
 	}
 	if store == nil {
-		return oauthRuntime{}, fmt.Errorf("OAuth requires KOKEKOKKOR_DATABASE_DSN")
+		return oauthRuntime{}, fmt.Errorf("OAuth requires SQLite persistence")
 	}
 
 	encryption, encryptionEnabled, err := resolveCredentialEncryption(cfg, store != nil)
@@ -50,16 +49,9 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 	tokens := usecase.NewCredentialTokenRepository(credentials)
 	exchanger := handler.NewExchanger(nil)
 
-	configured := make(map[string]struct{}, len(snapshot.Providers))
-	for _, item := range snapshot.Providers {
-		configured[item.ID] = struct{}{}
-	}
 	profiles := make(map[string]domainoauth.Provider)
 	providerIDs := make([]string, 0, len(oauthConfig.Profiles)+1)
 	addProfile := func(profile domainoauth.Provider) error {
-		if _, ok := configured[profile.ID]; !ok {
-			return fmt.Errorf("OAuth profile %q does not match a configured provider", profile.ID)
-		}
 		if _, exists := profiles[profile.ID]; exists {
 			return fmt.Errorf("duplicate OAuth profile %q", profile.ID)
 		}
@@ -70,7 +62,7 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 
 	if oauthConfig.GeminiClientID != "" {
 		profile, err := handler.GeminiProfile(dto.ProfileOptions{
-			ProviderID: cfg.Gemini.ID,
+			ProviderID: "gemini",
 			ClientID:   oauthConfig.GeminiClientID,
 		})
 		if err != nil {

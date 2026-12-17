@@ -7,7 +7,7 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/responsestate"
 )
 
-// A database-less deployment gets a nil *repository.Store from resolveCatalog.
+// Programmatic callers without a store pass nil to responseStateService.
 // Wrapping it without unwrapping the pointer would store a non-nil interface
 // around a nil pointer, defeating the in-memory fallback and dereferencing nil
 // on the first stored-response call.
