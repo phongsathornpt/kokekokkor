@@ -1,0 +1,36 @@
+package layout
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Shell(chrome model.Chrome) {
+	<!DOCTYPE html>
+	<html lang="en" class="dark scroll-smooth [scrollbar-color:#45475a_transparent] [scrollbar-width:thin]">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width,initial-scale=1"/>
+			<title>kokekokkor admin</title>
+			<script src="/admin/assets/tailwind.browser.min.js"></script>
+			<script src="/admin/assets/htmx.min.js"></script>
+			<script src="/admin/assets/admin.js" defer></script>
+		</head>
+		<body class={ shared.BodyClass }>
+			<div class="flex min-h-[100dvh]">
+				@Sidebar(chrome)
+				<div class="flex min-w-0 flex-1 flex-col md:pl-60">
+					@MobileHeader(chrome)
+					@Topbar(chrome)
+					<main class="w-full flex-1 overflow-x-hidden px-4 pb-20 pt-6 md:px-8 md:pb-16 md:pt-8">
+						<div class="mx-auto max-w-6xl">
+							<div id="admin-alerts" class="empty:hidden pointer-events-auto fixed left-4 right-4 top-16 z-50 mx-auto max-w-md md:left-auto md:right-6 md:top-[4.75rem] md:mx-0 md:w-[26rem]" aria-live="polite"></div>
+							{ children... }
+							@Footer()
+						</div>
+					</main>
+				</div>
+			</div>
+		</body>
+	</html>
+}

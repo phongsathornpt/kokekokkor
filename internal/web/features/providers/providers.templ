@@ -1,0 +1,186 @@
+package providers
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Page(data model.ProvidersData) {
+	<section>
+		@shared.PageHeader("Workspace", "Providers", "Manage upstream endpoints, sealed API keys, OAuth connections, and live reachability checks.")
+		<div class="grid gap-4 xl:grid-cols-2">
+			if len(data.Providers) == 0 {
+				@shared.EmptyState("col-span-full") {
+					No providers configured yet. Add one below.
+				}
+			} else {
+				for _, p := range data.Providers {
+					<section class={ shared.PanelClass(true, "card p-5") } data-provider-id={ p.ID }>
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<div class="flex items-center gap-2.5">
+								@shared.Dot(shared.Tone(p.Enabled, "ok", ""), "")
+								<strong class="text-sm font-semibold text-[#cdd6f4]">{ p.ID }</strong>
+								@shared.Pill("") { { p.Protocol } }
+							</div>
+							@shared.Pill(shared.Tone(p.Enabled, "text-[#a6e3a1]", "text-[#a6adc8]")) {
+								if p.Enabled {
+									enabled
+								} else {
+									disabled
+								}
+							}
+						</div>
+
+						<div class="mt-4 grid grid-cols-2 gap-2 text-[11px]">
+							<div class="rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-2">
+								<div class="text-[#9399b2]">API key</div>
+								<div class="mt-0.5 font-medium text-[#bac2de]">
+									if p.APIKey {
+										configured
+									} else {
+										not configured
+									}
+								</div>
+							</div>
+							<div class="rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-2">
+								<div class="text-[#9399b2]">OAuth</div>
+								<div class="mt-0.5 font-medium text-[#bac2de]">
+									if p.OAuthConnected {
+										connected
+									} else if p.OAuthAvailable {
+										not connected
+									} else {
+										unavailable
+									}
+								</div>
+							</div>
+						</div>
+
+						<div class="mt-3 flex min-w-0 items-center gap-2">
+							<code class="block min-w-0 flex-1 truncate rounded-lg border border-[#313244]/50 bg-[#11111b]/60 px-2.5 py-2 font-mono text-[11px] text-[#bac2de]" title={ p.BaseURL }>{ p.BaseURL }</code>
+							@shared.CopyButton(p.BaseURL, "Copy base URL for "+p.ID)
+							<form class="flex shrink-0 items-center gap-1.5" hx-post="/admin/providers/test" hx-target="#admin-alerts" hx-swap="innerHTML">
+								@shared.CSRF(data.CSRF)
+								<input type="hidden" name="provider_id" value={ p.ID }/>
+								@shared.Spinner("testing connection")
+								@shared.Button("", "px-3 py-2") { Test }
+							</form>
+						</div>
+
+						if data.Editable {
+							<form class="mt-4 grid gap-3 border-t border-[#313244]/50 pt-4" hx-post="/admin/providers/update" hx-target="#admin-alerts" hx-swap="innerHTML">
+								@shared.CSRF(data.CSRF)
+								<input type="hidden" name="provider_id" value={ p.ID }/>
+								<div class="grid gap-3 sm:grid-cols-2">
+									<label class={ shared.FieldLabelClass }>Protocol
+										<select name="protocol" aria-label="protocol" required class={ shared.InputClass }>
+											<option value="openai" selected?={ p.Protocol == "openai" }>openai</option>
+											<option value="anthropic" selected?={ p.Protocol == "anthropic" }>anthropic</option>
+											<option value="gemini" selected?={ p.Protocol == "gemini" }>gemini</option>
+										</select>
+									</label>
+									<label class={ shared.FieldLabelClass }>Status
+										<select name="enabled" aria-label="enabled" class={ shared.InputClass }>
+											<option value="true" selected?={ p.Enabled }>enabled</option>
+											<option value="false" selected?={ !p.Enabled }>disabled</option>
+										</select>
+									</label>
+									<label class={ shared.FieldLabelClass + " sm:col-span-2" }>Base URL
+										<input name="base_url" value={ p.BaseURL } aria-label="base URL" required class={ shared.InputClass }/>
+									</label>
+								</div>
+								<div class="flex items-center gap-2">
+									@shared.Button("primary", "flex-1") { Save provider }
+									@shared.Spinner("working")
+								</div>
+							</form>
+						}
+
+						if data.CredentialEditable {
+							<form class="mt-3 flex flex-wrap items-center gap-2" hx-post="/admin/credentials/api-key" hx-target="#admin-alerts" hx-swap="innerHTML">
+								@shared.CSRF(data.CSRF)
+								<input type="hidden" name="provider_id" value={ p.ID }/>
+								<label class="sr-only" for={ "api-key-" + p.ID }>API key for { p.ID }</label>
+								<input id={ "api-key-" + p.ID } class={ shared.FieldInputClass("min-w-[160px] flex-1") } type="password" name="api_key" placeholder="replace API key" autocomplete="new-password" required/>
+								@shared.Spinner("working")
+								@shared.Button("light", "") { Save key }
+							</form>
+							if p.APIKey {
+								<form class="mt-2 flex items-center justify-end gap-2" hx-post="/admin/credentials/api-key/delete" hx-confirm={ "Remove API key for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
+									@shared.CSRF(data.CSRF)
+									<input type="hidden" name="provider_id" value={ p.ID }/>
+									@shared.Button("danger-ghost", "") { Remove API key }
+									@shared.Spinner("working")
+								</form>
+							}
+						}
+
+						if p.OAuthAvailable {
+							<div class="mt-3">
+								if p.OAuthConnected {
+									<form class="flex items-center justify-end gap-2" hx-delete={ "/admin/oauth/" + p.ID } hx-confirm={ "Disconnect OAuth for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
+										@shared.CSRF(data.CSRF)
+										@shared.Button("danger-ghost", "") { Disconnect OAuth }
+										@shared.Spinner("working")
+									</form>
+								} else {
+									<form method="post" action={ "/admin/oauth/" + p.ID + "/start" }>
+										@shared.CSRF(data.CSRF)
+										@shared.Button("primary", "w-full") { Connect OAuth }
+									</form>
+								}
+							</div>
+						}
+
+						if data.Editable {
+							<form class="mt-4 flex items-center justify-end gap-2 border-t border-[#313244]/50 pt-3" hx-post="/admin/providers/delete" hx-confirm={ "Delete provider " + p.ID + "? Defaults and routes must be cleared first." } hx-target="#admin-alerts" hx-swap="innerHTML">
+								@shared.CSRF(data.CSRF)
+								<input type="hidden" name="provider_id" value={ p.ID }/>
+								@shared.Button("danger-ghost", "") { Delete provider }
+								@shared.Spinner("working")
+							</form>
+						}
+					</section>
+				}
+			}
+		</div>
+
+		if data.Editable {
+			<details class={ shared.PanelClass(false, "group mt-6 p-5") } open>
+				<summary class="flex items-center justify-between gap-4">
+					<span>
+						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-[#bac2de]">Add provider</span>
+						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#9399b2]">Register a new upstream endpoint and protocol.</span>
+					</span>
+					@shared.IconChevron("h-4 w-4 text-[#9399b2] transition-transform group-open:rotate-180")
+				</summary>
+				<form class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5 xl:items-end" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
+					@shared.CSRF(data.CSRF)
+					<label class={ shared.FieldLabelClass }>Provider ID
+						<input name="provider_id" placeholder="e.g. openai-backup" required class={ shared.InputClass }/>
+					</label>
+					<label class={ shared.FieldLabelClass }>Protocol
+						<select name="protocol" required class={ shared.InputClass }>
+							<option value="openai">openai</option>
+							<option value="anthropic">anthropic</option>
+							<option value="gemini">gemini</option>
+						</select>
+					</label>
+					<label class={ shared.FieldLabelClass }>Base URL
+						<input name="base_url" placeholder="https://api.example.com" required class={ shared.InputClass }/>
+					</label>
+					<label class={ shared.FieldLabelClass }>State
+						<select name="enabled" class={ shared.InputClass }>
+							<option value="true" selected>enabled</option>
+							<option value="false">disabled</option>
+						</select>
+					</label>
+					<div class="flex items-center gap-2 sm:col-span-2 xl:col-span-1">
+						@shared.Button("primary", "w-full") { Add provider }
+						@shared.Spinner("working")
+					</div>
+				</form>
+			</details>
+		}
+	</section>
+}

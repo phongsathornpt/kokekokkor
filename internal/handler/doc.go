@@ -34,8 +34,12 @@
 //
 // Single-package rule: handler stays one Go package. Do not introduce handler
 // subpackages; runtime needs codecs and handlers need runtime, so a split would
-// cycle. Grouping is one dotted file per surface per concern, so a reader goes
-// to the file named after what they are changing:
+// cycle. Admin HTML lives in internal/web (feature packages); run `make templ`
+// after editing .templ files. Handler admin code is split across
+// admin.handler.go (core) and admin.{providers,routes,mitm,overview,diagnostics,
+// auth,oauth,server,mutation}.handler.go in this same package. Grouping is one
+// dotted file per surface per concern, so a reader goes to the file named after
+// what they are changing:
 //
 //  1. openai.dispatch.handler.go — OpenAI entrypoint, route-plan attempt loop,
 //     native fast path, cross-protocol attempt selection.
@@ -58,7 +62,9 @@
 //  13. runtime.state.handler.go — stored responses, conversations, state plans.
 //  14. runtime.realtime.handler.go — OpenAI Realtime -> Gemini Live session state.
 //  15. routing.handler.go — Route table, upstream envelope, shared forward helpers.
-//  16. admin.handler.go — Admin/OAuth/server/auth edge surfaces.
+//  16. admin.handler.go + admin.*.handler.go — Admin/OAuth/server/auth edge surfaces,
+//     split by feature (providers, routes, mitm, overview, diagnostics, auth, oauth,
+//     server, mutation).
 //  17. wire.handler.go — Shared wire/transport (SSE, wire utils, WS).
 //
 // The split is by concern, not by size ceiling: a file that grows again should

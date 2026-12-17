@@ -1,0 +1,19 @@
+package shared
+
+templ MutationErrorBanner(code, message string) {
+	<div class="rounded-xl border border-[#f38ba8]/35 bg-[#f38ba8]/12 p-3.5 text-xs text-[#cdd6f4] shadow-2xl shadow-[#11111b]/60" data-alert-banner>
+		<div class="flex items-start justify-between gap-3">
+			<div class="alert flex-1 leading-relaxed text-[#f38ba8]" role="alert" data-error-code={ code }>{ message }</div>
+			<button type="button" data-dismiss-alert aria-label="Dismiss notification" class="shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[#f38ba8]/80 transition hover:bg-[#f38ba8]/20 hover:text-[#cdd6f4]">×</button>
+		</div>
+	</div>
+}
+
+templ MutationSuccessBanner(message string) {
+	<div class="rounded-xl border border-[#a6e3a1]/30 bg-[#a6e3a1]/10 p-3.5 text-xs text-[#a6e3a1] shadow-2xl shadow-[#11111b]/60" data-alert-banner>
+		<div class="flex items-start justify-between gap-3">
+			<div class="alert flex-1 leading-relaxed" role="status">{ message }</div>
+			<button type="button" data-dismiss-alert aria-label="Dismiss notification" class="shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[#a6e3a1]/80 transition hover:bg-[#a6e3a1]/20 hover:text-[#a6e3a1]">×</button>
+		</div>
+	</div>
+}

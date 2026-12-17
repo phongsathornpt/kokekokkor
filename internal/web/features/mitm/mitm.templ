@@ -1,0 +1,204 @@
+package mitm
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Page(data model.MITMData) {
+	<datalist id="route-model-options">
+		for _, r := range data.Routes {
+			<option value={ r.Model }>{ r.TargetSpec }</option>
+		}
+	</datalist>
+	if data.Configured {
+		<section>
+			<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+				<div>
+					<div class={ shared.EyebrowClass }>Workspace</div>
+					<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[#cdd6f4]" id="mitm">MITM Interception</h1>
+					<p class="mt-1 max-w-[65ch] text-sm text-[#a6adc8]">
+						Intercept IDE HTTPS traffic on
+						<code class={ shared.CodeChipClass }>
+							if data.ListenAddr != "" {
+								{ data.ListenAddr }
+							} else {
+								127.0.0.1:443
+							}
+						</code>
+						via local Root CA and hosts overrides.
+					</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-1.5">
+					@shared.Pill(shared.Tone(data.CertExists, "text-[#a6e3a1]", "text-[#a6adc8]")) {
+						@shared.Dot(shared.Tone(data.CertExists, "ok", ""), "")
+						if data.CertExists {
+							<span>Cert: ready</span>
+						} else {
+							<span>Cert: missing</span>
+						}
+					}
+					@shared.Pill(shared.Tone(data.CertTrusted, "text-[#a6e3a1]", "text-[#f9e2af]")) {
+						@shared.Dot(shared.Tone(data.CertTrusted, "ok", "warn"), "")
+						if data.CertTrusted {
+							<span>Trust: trusted</span>
+						} else {
+							<span>Trust: untrusted</span>
+						}
+					}
+					@shared.Pill(shared.Tone(data.Running, "text-[#a6e3a1]", "text-[#a6adc8]")) {
+						@shared.Dot(shared.Tone(data.Running, "ok", ""), "")
+						if data.Running {
+							<span>Server: running</span>
+						} else {
+							<span>Server: stopped</span>
+						}
+					}
+				</div>
+			</div>
+
+			<div class="mb-6 flex flex-col gap-4 rounded-2xl border border-[#f9e2af]/20 bg-[#f9e2af]/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+				<div class="flex items-start gap-2.5 text-xs leading-relaxed text-[#bac2de]">
+					@shared.IconWarning("mt-0.5 h-4 w-4 flex-none text-[#f9e2af]/80")
+					<div>
+						Intercepting IDE traffic may violate provider terms of service; use at your own risk.
+						if !data.IsAdmin {
+							Binding :443, trusting the Root CA, and editing hosts require elevated privileges or <code class="font-mono text-[#bac2de]">setcap</code>.
+						}
+					</div>
+				</div>
+				<div class="flex shrink-0 flex-wrap items-center gap-2">
+					if !data.Running {
+						<form class="flex items-center gap-1.5" hx-post="/admin/mitm/start" hx-target="#admin-alerts" hx-swap="innerHTML">
+							@shared.CSRF(data.CSRF)
+							@shared.Spinner("starting server")
+							@shared.Button("primary", "") { Start MITM Server }
+						</form>
+					} else {
+						<form class="flex items-center gap-1.5" hx-post="/admin/mitm/stop" hx-target="#admin-alerts" hx-swap="innerHTML">
+							@shared.CSRF(data.CSRF)
+							@shared.Spinner("stopping server")
+							@shared.Button("danger", "") { Stop MITM Server }
+						</form>
+					}
+					if !data.CertTrusted {
+						<form class="flex items-center gap-1.5" hx-post="/admin/mitm/trust-cert" hx-target="#admin-alerts" hx-swap="innerHTML">
+							@shared.CSRF(data.CSRF)
+							@shared.Spinner("trusting certificate")
+							@shared.Button("", "") { Trust Root CA }
+						</form>
+					}
+					if data.CertExists {
+						<a href="/admin/mitm/root-ca.crt" class={ shared.ButtonClass("", "") }>Download Root CA</a>
+					}
+				</div>
+			</div>
+
+			<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+				for _, tool := range data.Tools {
+					<section class={ shared.PanelClass(false, "flex flex-col justify-between p-5") }>
+						<datalist id={ "mitm-models-" + tool.ID }>
+							for _, m := range tool.DefaultModels {
+								<option value={ m }></option>
+							}
+						</datalist>
+						<div>
+							<div class="flex items-center justify-between gap-2">
+								<strong class="text-sm font-semibold text-[#cdd6f4]">{ tool.Name }</strong>
+								@shared.Pill(shared.Tone(tool.DNSActive, "text-[#a6e3a1]", "text-[#a6adc8]")) {
+									@shared.Dot(shared.Tone(tool.DNSActive, "ok", ""), "")
+									if tool.DNSActive {
+										<span>DNS active</span>
+									} else {
+										<span>DNS off</span>
+									}
+								}
+							</div>
+							<p class="mt-2 text-xs leading-relaxed text-[#a6adc8]">{ tool.Description }</p>
+							<div class="mt-3 flex flex-wrap gap-1.5">
+								for _, host := range tool.Hosts {
+									<code class={ shared.CodeChipClass }>{ host }</code>
+								}
+							</div>
+						</div>
+						<div class="mt-4 border-t border-[#313244]/70 pt-4">
+							<div class="mb-4">
+								if !tool.DNSActive {
+									<form class="flex items-center gap-2" hx-post="/admin/mitm/dns/enable" hx-target="#admin-alerts" hx-swap="innerHTML">
+										@shared.CSRF(data.CSRF)
+										<input type="hidden" name="tool" value={ tool.ID }/>
+										@shared.Button("primary", "flex-1") { Enable DNS }
+										@shared.Spinner("updating DNS")
+									</form>
+								} else {
+									<form class="flex items-center gap-2" hx-post="/admin/mitm/dns/disable" hx-target="#admin-alerts" hx-swap="innerHTML">
+										@shared.CSRF(data.CSRF)
+										<input type="hidden" name="tool" value={ tool.ID }/>
+										@shared.Button("danger-soft", "flex-1") { Disable DNS }
+										@shared.Spinner("updating DNS")
+									</form>
+								}
+							</div>
+
+							<div class="mb-3 grid gap-1.5">
+								<div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9399b2]">Active mappings</div>
+								if len(tool.Aliases) == 0 {
+									<div class={ shared.EmptyStateSmallClass }>No aliases configured (requests pass through).</div>
+								} else {
+									for _, alias := range tool.Aliases {
+										<div class="flex items-center justify-between gap-2 rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-1.5 text-xs">
+											<div class="min-w-0 truncate font-mono text-[11px] text-[#bac2de]">{ alias.Alias } <span class="text-[#9399b2]">-&gt;</span> <span class="text-[#89b4fa]">{ alias.Target }</span></div>
+											<form class="flex items-center gap-1" hx-post="/admin/mitm/aliases/delete" hx-target="#admin-alerts" hx-swap="innerHTML">
+												@shared.CSRF(data.CSRF)
+												<input type="hidden" name="tool" value={ tool.ID }/>
+												<input type="hidden" name="alias" value={ alias.Alias }/>
+												@shared.Spinner("removing")
+												<button type="submit" class="rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[#f38ba8]/80 transition-colors hover:bg-[#f38ba8]/10 hover:text-[#f38ba8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55">Remove</button>
+											</form>
+										</div>
+									}
+								}
+							</div>
+
+							<form class="grid gap-2" hx-post="/admin/mitm/aliases/add" hx-target="#admin-alerts" hx-swap="innerHTML">
+								@shared.CSRF(data.CSRF)
+								<input type="hidden" name="tool" value={ tool.ID }/>
+								<label class={ shared.FieldLabelClass }>IDE model
+									<input list={ "mitm-models-" + tool.ID } name="alias" placeholder="e.g. gemini-3.8-flash-medium" class={ shared.FieldInputClass("font-mono") } required/>
+								</label>
+								<label class={ shared.FieldLabelClass }>Target route
+									<input list="route-model-options" name="target" placeholder="e.g. my-route" class={ shared.FieldInputClass("font-mono") } required/>
+								</label>
+								<div class="flex items-center gap-2">
+									@shared.Button("light", "flex-1") { Add Mapping }
+									@shared.Spinner("saving")
+								</div>
+							</form>
+
+							<details class="group mt-3 border-t border-[#313244]/70 pt-3">
+								<summary class="flex items-center justify-between text-[11px] font-medium text-[#a6adc8] hover:text-[#bac2de] [&::-webkit-details-marker]:hidden">
+									<span>Bulk edit aliases</span>
+									@shared.IconChevron("h-3.5 w-3.5 transition-transform group-open:rotate-180")
+								</summary>
+								<form class="mt-2.5 grid gap-2" hx-post="/admin/mitm/aliases" hx-target="#admin-alerts" hx-swap="innerHTML">
+									@shared.CSRF(data.CSRF)
+									<input type="hidden" name="tool" value={ tool.ID }/>
+									<label class="sr-only" for={ "aliases-" + tool.ID }>Bulk aliases</label>
+									<textarea id={ "aliases-" + tool.ID } name="aliases" rows="3" class={ shared.FieldInputClass("resize-y font-mono") } placeholder="ide_model=route_model">{ tool.AliasSpec }</textarea>
+									<div class="flex items-center gap-2">
+										@shared.Button("", "flex-1") { Save Bulk Aliases }
+										@shared.Spinner("saving")
+									</div>
+								</form>
+							</details>
+						</div>
+					</section>
+				}
+			</div>
+		</section>
+	} else {
+		@shared.EmptyState("") {
+			MITM subsystem is not configured.
+		}
+	}
+}

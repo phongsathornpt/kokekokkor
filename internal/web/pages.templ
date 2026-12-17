@@ -1,0 +1,55 @@
+package web
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/features/diagnostics"
+	"github.com/phongsathornpt/kokekokkor/internal/web/features/login"
+	"github.com/phongsathornpt/kokekokkor/internal/web/features/mitm"
+	"github.com/phongsathornpt/kokekokkor/internal/web/features/overview"
+	"github.com/phongsathornpt/kokekokkor/internal/web/features/providers"
+	"github.com/phongsathornpt/kokekokkor/internal/web/features/routes"
+	"github.com/phongsathornpt/kokekokkor/internal/web/layout"
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ AdminOverview(chrome model.Chrome, data model.OverviewData) {
+	@layout.Shell(chrome) {
+		@overview.Page(data)
+	}
+}
+
+templ AdminProviders(chrome model.Chrome, data model.ProvidersData) {
+	@layout.Shell(chrome) {
+		@providers.Page(data)
+	}
+}
+
+templ AdminRoutes(chrome model.Chrome, data model.RoutesData) {
+	@layout.Shell(chrome) {
+		@routes.Page(data)
+	}
+}
+
+templ AdminMITM(chrome model.Chrome, data model.MITMData) {
+	@layout.Shell(chrome) {
+		@mitm.Page(data)
+	}
+}
+
+templ AdminDiagnostics(chrome model.Chrome, data model.DiagnosticsData) {
+	@layout.Shell(chrome) {
+		@diagnostics.Page(data)
+	}
+}
+
+templ AdminLogin(data model.LoginData) {
+	@login.Page(data)
+}
+
+templ MutationError(code, message string) {
+	@shared.MutationErrorBanner(code, message)
+}
+
+templ MutationSuccess(message string) {
+	@shared.MutationSuccessBanner(message)
+}

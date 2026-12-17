@@ -1,0 +1,37 @@
+package shared
+
+templ Dot(tone, class string) {
+	<span class={ DotClass(tone, class) }></span>
+}
+
+templ Pill(class string) {
+	<span class={ PillClass(class) }>{ children... }</span>
+}
+
+templ Button(variant, class string) {
+	<button type="submit" class={ ButtonClass(variant, class) }>{ children... }</button>
+}
+
+templ Spinner(label string) {
+	<span class={ SpinnerClass } role="status" aria-label={ label }></span>
+}
+
+templ EmptyState(class string) {
+	<div class={ EmptyStateClass + " " + class }>{ children... }</div>
+}
+
+templ CSRF(token string) {
+	<input type="hidden" name="csrf_token" value={ token }/>
+}
+
+templ CopyButton(value, label string) {
+	<button type="button" data-copy={ value } aria-label={ label } title={ label } class="shrink-0 rounded-md border border-[#313244] bg-[#181825] px-2 py-1 font-sans text-[10px] font-medium text-[#bac2de] transition-colors hover:border-[#45475a] hover:bg-[#313244] hover:text-[#cdd6f4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55">Copy</button>
+}
+
+templ PageHeader(eyebrow, title, description string) {
+	<div class="mb-6">
+		<div class={ EyebrowClass }>{ eyebrow }</div>
+		<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[#cdd6f4]">{ title }</h1>
+		<p class="mt-1 text-sm text-[#a6adc8]">{ description }</p>
+	</div>
+}

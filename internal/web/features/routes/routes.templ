@@ -1,0 +1,115 @@
+package routes
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Page(data model.RoutesData) {
+	<datalist id="provider-id-options">
+		for _, p := range data.Providers {
+			<option value={ p.ID }>{ p.Protocol }</option>
+		}
+	</datalist>
+	<section>
+		@shared.PageHeader("Workspace", "Protocol Defaults", "Fallback provider per protocol when no explicit model route matches.")
+		<div class="grid gap-4 lg:grid-cols-3">
+			for _, d := range data.Defaults {
+				<div class={ shared.PanelClass(true, "card p-5") }>
+					<div class="mb-4 flex items-center justify-between gap-4">
+						@shared.Pill("uppercase tracking-[0.08em]") { { d.Protocol } }
+						<strong class="text-sm text-[#cdd6f4]">
+							if d.ProviderID != "" {
+								{ d.ProviderID }
+							} else {
+								<span class="text-[#9399b2]">none</span>
+							}
+						</strong>
+					</div>
+					if data.Editable {
+						<form class="flex flex-wrap items-center gap-2" hx-post="/admin/defaults" hx-target="#admin-alerts" hx-swap="innerHTML">
+							@shared.CSRF(data.CSRF)
+							<input type="hidden" name="protocol" value={ d.Protocol }/>
+							<label class="sr-only" for={ "default-" + d.Protocol }>Default provider for { d.Protocol }</label>
+							<input id={ "default-" + d.Protocol } list="provider-id-options" class={ shared.FieldInputClass("min-w-[110px] flex-1") } name="provider_id" value={ d.ProviderID } placeholder="provider id"/>
+							@shared.Spinner("working")
+							@shared.Button("primary", "px-3 py-2") { Apply }
+						</form>
+					}
+				</div>
+			}
+		</div>
+	</section>
+
+	<section class="mt-10 border-t border-[#313244]/70 pt-9">
+		<div class="mb-6">
+			<h2 class="text-xl font-semibold tracking-tight text-[#cdd6f4]" id="routes">Model Routes</h2>
+			<p class="mt-1 text-sm text-[#a6adc8]">Ordered failover chains and cross-protocol model aliases.</p>
+		</div>
+		<div class="grid gap-3">
+			if len(data.Routes) == 0 {
+				@shared.EmptyState("") {
+					No model-specific routes configured.
+				}
+			} else {
+				for _, r := range data.Routes {
+					<div class={ shared.PanelClass(true, "route p-5") }>
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<strong class="font-mono text-sm font-semibold text-[#cdd6f4]">{ r.Model }</strong>
+						</div>
+						<ul class="my-3.5 flex flex-wrap gap-1.5">
+							for _, target := range r.Targets {
+								<li>@shared.Pill("") { { target } }</li>
+							}
+						</ul>
+						if data.Editable {
+							<div class="mt-3 flex flex-wrap items-center gap-2">
+								<form class="flex min-w-0 flex-1 flex-wrap items-center gap-2" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
+									@shared.CSRF(data.CSRF)
+									<input type="hidden" name="model" value={ r.Model }/>
+									<label class="sr-only" for={ "route-targets-" + r.Model }>Targets for { r.Model }</label>
+									<input id={ "route-targets-" + r.Model } class={ shared.FieldInputClass("min-w-[110px] flex-1") } name="targets" value={ r.TargetSpec } aria-label="route targets"/>
+									@shared.Spinner("working")
+									@shared.Button("primary", "px-3 py-2") { Apply }
+								</form>
+								<form class="flex items-center gap-1.5" hx-post="/admin/routes/delete" hx-confirm={ "Delete route " + r.Model + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
+									@shared.CSRF(data.CSRF)
+									<input type="hidden" name="model" value={ r.Model }/>
+									@shared.Spinner("working")
+									@shared.Button("danger-ghost", "") { Delete }
+								</form>
+							</div>
+						}
+					</div>
+				}
+			}
+		</div>
+		if data.Editable {
+			<details class={ shared.PanelClass(false, "group mt-6 p-5") } open>
+				<summary class="flex items-center justify-between gap-4">
+					<span>
+						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-[#bac2de]">Add route</span>
+						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#9399b2]">Define a model alias with an ordered failover chain.</span>
+					</span>
+					@shared.IconChevron("h-4 w-4 text-[#9399b2] transition-transform group-open:rotate-180")
+				</summary>
+				<p class="mt-3 text-[11px] text-[#9399b2]">Format: <code class="font-mono text-[#bac2de]">provider</code> or <code class="font-mono text-[#bac2de]">provider:model</code>, ordered and separated by commas.</p>
+				<form class="mt-3 grid gap-3 sm:grid-cols-3 lg:items-end" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
+					@shared.CSRF(data.CSRF)
+					<label class={ shared.FieldLabelClass }>Model alias
+						<input name="model" placeholder="e.g. gpt-4o" required class={ shared.InputClass }/>
+					</label>
+					<label class={ shared.FieldLabelClass }>Failover targets
+						<input name="targets" placeholder="provider[:model], ..." required class={ shared.InputClass }/>
+					</label>
+					<div class="flex items-center gap-2">
+						@shared.Button("primary", "w-full") { Add route }
+						@shared.Spinner("working")
+					</div>
+				</form>
+			</details>
+		} else {
+			<p class="mt-4 text-sm text-[#a6adc8]">Catalog editing requires SQLite persistence.</p>
+		}
+	</section>
+}
