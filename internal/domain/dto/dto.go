@@ -71,6 +71,7 @@ type BackgroundResponseState struct {
 type ProfileOptions struct {
 	ProviderID          string
 	ClientID            string
+	ClientSecret        string
 	Scopes              []string
 	AuthorizationURL    string
 	TokenURL            string

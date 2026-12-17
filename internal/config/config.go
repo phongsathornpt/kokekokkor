@@ -20,6 +20,7 @@ type (
 	Anthropic        = domainconfig.Anthropic
 	Gemini           = domainconfig.Gemini
 	ModelRouteTarget = domainconfig.ModelRouteTarget
+	MITM             = domainconfig.MITM
 )
 
 func Load() (Config, error) {
@@ -39,6 +40,13 @@ func Load() (Config, error) {
 			ID:      envOr("KOKEKOKKOR_GEMINI_PROVIDER_ID", "gemini"),
 			BaseURL: os.Getenv("KOKEKOKKOR_GEMINI_BASE_URL"),
 			APIKey:  os.Getenv("KOKEKOKKOR_GEMINI_API_KEY"),
+		},
+		MITM: MITM{
+			Enabled:     strings.EqualFold(os.Getenv("KOKEKOKKOR_MITM_ENABLED"), "true") || os.Getenv("KOKEKOKKOR_MITM_ENABLED") == "1",
+			ListenAddr:  envOr("KOKEKOKKOR_MITM_ADDR", "127.0.0.1:443"),
+			DataDir:     os.Getenv("KOKEKOKKOR_MITM_DATA_DIR"),
+			UpstreamDNS: envOr("KOKEKOKKOR_MITM_UPSTREAM_DNS", "8.8.8.8:53"),
+			DebugDump:   strings.EqualFold(os.Getenv("KOKEKOKKOR_MITM_DEBUG_DUMP"), "true") || os.Getenv("KOKEKOKKOR_MITM_DEBUG_DUMP") == "1",
 		},
 	}
 

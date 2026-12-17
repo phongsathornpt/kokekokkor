@@ -9,10 +9,15 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/credential"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/responsestate"
 )
+
+type MITMTool = mitm.Tool
+type MITMToolInfo = mitm.ToolInfo
+type MITMStatus = mitm.Status
 
 type Provider = catalog.Provider
 type RouteTarget = catalog.RouteTarget
