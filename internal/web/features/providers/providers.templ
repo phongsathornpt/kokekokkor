@@ -1,37 +1,40 @@
-package handler
+package providers
 
-templ adminProviders(data pageData) {
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Page(data model.ProvidersData) {
 	<section>
-		<div class="mb-6">
-			<div class="section-eyebrow">Workspace</div>
-			<h1 class="mt-2 text-2xl font-semibold tracking-tight text-white">Providers</h1>
-			<p class="mt-1 text-sm text-neutral-400">Manage upstream endpoints, sealed API keys, OAuth connections, and live reachability checks.</p>
-		</div>
+		@shared.PageHeader("Workspace", "Providers", "Manage upstream endpoints, sealed API keys, OAuth connections, and live reachability checks.")
 		<div class="grid gap-4 xl:grid-cols-2">
 			if len(data.Providers) == 0 {
-				<div class="col-span-full rounded-xl border border-dashed border-white/[.08] p-6 text-center text-sm text-neutral-400">No providers configured yet. Add one below.</div>
+				@shared.EmptyState("col-span-full") {
+					No providers configured yet. Add one below.
+				}
 			} else {
 				for _, p := range data.Providers {
-					<section class="card panel panel-hover p-5" data-provider-id={ p.ID }>
+					<section class={ shared.PanelClass(true, "card p-5") } data-provider-id={ p.ID }>
 						<div class="flex flex-wrap items-center justify-between gap-3">
 							<div class="flex items-center gap-2.5">
-								<span class={ "dot", templ.KV("ok", p.Enabled) }></span>
+								@shared.Dot(shared.Tone(p.Enabled, "ok", ""), "")
 								<strong class="text-sm font-semibold text-white">{ p.ID }</strong>
-								<span class="pill">{ p.Protocol }</span>
+								@shared.Pill("") { { p.Protocol } }
 							</div>
-							<span class={ "pill", templ.KV("text-emerald-300", p.Enabled), templ.KV("text-neutral-400", !p.Enabled) }>
+							@shared.Pill(shared.Tone(p.Enabled, "text-emerald-300", "text-neutral-400")) {
 								if p.Enabled {
 									enabled
 								} else {
 									disabled
 								}
-							</span>
+							}
 						</div>
 
 						<div class="mt-4 grid grid-cols-3 gap-2 text-[11px]">
 							<div class="rounded-lg border border-white/[.05] bg-black/20 px-2.5 py-2">
 								<div class="text-neutral-500">State</div>
-								<div class={ "mt-0.5 font-medium", templ.KV("ok", p.Enabled), templ.KV("off", !p.Enabled) }>
+								<div class={ "mt-0.5 font-medium ", shared.Tone(p.Enabled, "text-emerald-300", "text-neutral-400") }>
 									if p.Enabled {
 										enabled
 									} else {
@@ -66,57 +69,57 @@ templ adminProviders(data pageData) {
 						<div class="mt-3 flex items-center gap-2">
 							<code class="block min-w-0 flex-1 truncate rounded-lg border border-white/[.05] bg-black/25 px-2.5 py-2 font-mono text-[11px] text-neutral-300">{ p.BaseURL }</code>
 							<form class="flex items-center gap-1.5" hx-post="/admin/providers/test" hx-target="#admin-alerts" hx-swap="innerHTML">
-								<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+								@shared.CSRF(data.CSRF)
 								<input type="hidden" name="provider_id" value={ p.ID }/>
-								<span class="htmx-indicator spinner" role="status" aria-label="testing connection"></span>
-								<button type="submit" class="btn px-3 py-2">Test</button>
+								@shared.Spinner("testing connection")
+								@shared.Button("", "px-3 py-2") { Test }
 							</form>
 						</div>
 
 						if data.Editable {
 							<form class="mt-4 grid gap-3 border-t border-white/[.05] pt-4" hx-post="/admin/providers/update" hx-target="#admin-alerts" hx-swap="innerHTML">
-								<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+								@shared.CSRF(data.CSRF)
 								<input type="hidden" name="provider_id" value={ p.ID }/>
 								<div class="grid gap-3 sm:grid-cols-2">
-									<label class="field-label">Protocol
-										<select name="protocol" aria-label="protocol" required>
+									<label class={ shared.FieldLabelClass }>Protocol
+										<select name="protocol" aria-label="protocol" required class={ shared.InputClass }>
 											<option value="openai" selected?={ p.Protocol == "openai" }>openai</option>
 											<option value="anthropic" selected?={ p.Protocol == "anthropic" }>anthropic</option>
 											<option value="gemini" selected?={ p.Protocol == "gemini" }>gemini</option>
 										</select>
 									</label>
-									<label class="field-label">State
-										<select name="enabled" aria-label="enabled">
+									<label class={ shared.FieldLabelClass }>State
+										<select name="enabled" aria-label="enabled" class={ shared.InputClass }>
 											<option value="true" selected?={ p.Enabled }>enabled</option>
 											<option value="false" selected?={ !p.Enabled }>disabled</option>
 										</select>
 									</label>
-									<label class="field-label sm:col-span-2">Base URL
-										<input name="base_url" value={ p.BaseURL } aria-label="base URL" required/>
+									<label class={ shared.FieldLabelClass + " sm:col-span-2" }>Base URL
+										<input name="base_url" value={ p.BaseURL } aria-label="base URL" required class={ shared.InputClass }/>
 									</label>
 								</div>
 								<div class="flex items-center gap-2">
-									<button type="submit" class="btn btn-primary flex-1">Save provider</button>
-									<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+									@shared.Button("primary", "flex-1") { Save provider }
+									@shared.Spinner("working")
 								</div>
 							</form>
 						}
 
 						if data.CredentialEditable {
 							<form class="mt-3 flex flex-wrap items-center gap-2" hx-post="/admin/credentials/api-key" hx-target="#admin-alerts" hx-swap="innerHTML">
-								<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+								@shared.CSRF(data.CSRF)
 								<input type="hidden" name="provider_id" value={ p.ID }/>
 								<label class="sr-only" for={ "api-key-" + p.ID }>API key for { p.ID }</label>
-								<input id={ "api-key-" + p.ID } class="min-w-[160px] flex-1 text-xs" type="password" name="api_key" placeholder="replace API key" autocomplete="new-password" required/>
-								<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
-								<button type="submit" class="btn btn-light">Save key</button>
+								<input id={ "api-key-" + p.ID } class={ shared.FieldInputClass("min-w-[160px] flex-1") } type="password" name="api_key" placeholder="replace API key" autocomplete="new-password" required/>
+								@shared.Spinner("working")
+								@shared.Button("light", "") { Save key }
 							</form>
 							if p.APIKey {
 								<form class="mt-2 flex items-center gap-2" hx-post="/admin/credentials/api-key/delete" hx-confirm={ "Remove API key for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
-									<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+									@shared.CSRF(data.CSRF)
 									<input type="hidden" name="provider_id" value={ p.ID }/>
-									<button type="submit" class="btn btn-danger-soft flex-1">Remove API key</button>
-									<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+									@shared.Button("danger-soft", "flex-1") { Remove API key }
+									@shared.Spinner("working")
 								</form>
 							}
 						}
@@ -125,14 +128,14 @@ templ adminProviders(data pageData) {
 							<div class="mt-3">
 								if p.OAuthConnected {
 									<form class="flex items-center gap-2" hx-delete={ "/admin/oauth/" + p.ID } hx-confirm={ "Disconnect OAuth for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
-										<input type="hidden" name="csrf_token" value={ data.CSRF }/>
-										<button type="submit" class="btn btn-danger flex-1">Disconnect OAuth</button>
-										<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+										@shared.CSRF(data.CSRF)
+										@shared.Button("danger", "flex-1") { Disconnect OAuth }
+										@shared.Spinner("working")
 									</form>
 								} else {
 									<form method="post" action={ "/admin/oauth/" + p.ID + "/start" }>
-										<input type="hidden" name="csrf_token" value={ data.CSRF }/>
-										<button type="submit" class="btn btn-primary w-full">Connect OAuth</button>
+										@shared.CSRF(data.CSRF)
+										@shared.Button("primary", "w-full") { Connect OAuth }
 									</form>
 								}
 							</div>
@@ -140,10 +143,10 @@ templ adminProviders(data pageData) {
 
 						if data.Editable {
 							<form class="mt-4 flex items-center gap-2 border-t border-white/[.05] pt-3" hx-post="/admin/providers/delete" hx-confirm={ "Delete provider " + p.ID + "? Defaults and routes must be cleared first." } hx-target="#admin-alerts" hx-swap="innerHTML">
-								<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+								@shared.CSRF(data.CSRF)
 								<input type="hidden" name="provider_id" value={ p.ID }/>
-								<button type="submit" class="btn btn-danger-soft flex-1">Delete provider</button>
-								<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+								@shared.Button("danger-soft", "flex-1") { Delete provider }
+								@shared.Spinner("working")
 							</form>
 						}
 					</section>
@@ -152,38 +155,38 @@ templ adminProviders(data pageData) {
 		</div>
 
 		if data.Editable {
-			<details class="panel mt-6 p-5" open>
+			<details class={ shared.PanelClass(false, "group mt-6 p-5") } open>
 				<summary class="flex items-center justify-between gap-4">
 					<span>
 						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-neutral-200">Add provider</span>
 						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-neutral-500">Register a new upstream endpoint and protocol.</span>
 					</span>
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="chevron h-4 w-4 text-neutral-500" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+					@shared.IconChevron("h-4 w-4 text-neutral-500 transition-transform group-open:rotate-180")
 				</summary>
 				<form class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5 xl:items-end" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
-					<input type="hidden" name="csrf_token" value={ data.CSRF }/>
-					<label class="field-label">Provider ID
-						<input name="provider_id" placeholder="e.g. openai-backup" required/>
+					@shared.CSRF(data.CSRF)
+					<label class={ shared.FieldLabelClass }>Provider ID
+						<input name="provider_id" placeholder="e.g. openai-backup" required class={ shared.InputClass }/>
 					</label>
-					<label class="field-label">Protocol
-						<select name="protocol" required>
+					<label class={ shared.FieldLabelClass }>Protocol
+						<select name="protocol" required class={ shared.InputClass }>
 							<option value="openai">openai</option>
 							<option value="anthropic">anthropic</option>
 							<option value="gemini">gemini</option>
 						</select>
 					</label>
-					<label class="field-label">Base URL
-						<input name="base_url" placeholder="https://api.example.com" required/>
+					<label class={ shared.FieldLabelClass }>Base URL
+						<input name="base_url" placeholder="https://api.example.com" required class={ shared.InputClass }/>
 					</label>
-					<label class="field-label">State
-						<select name="enabled">
+					<label class={ shared.FieldLabelClass }>State
+						<select name="enabled" class={ shared.InputClass }>
 							<option value="true" selected>enabled</option>
 							<option value="false">disabled</option>
 						</select>
 					</label>
 					<div class="flex items-center gap-2 sm:col-span-2 xl:col-span-1">
-						<button type="submit" class="btn btn-primary w-full">Add provider</button>
-						<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+						@shared.Button("primary", "w-full") { Add provider }
+						@shared.Spinner("working")
 					</div>
 				</form>
 			</details>

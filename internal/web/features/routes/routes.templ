@@ -1,17 +1,23 @@
-package handler
+package routes
 
-templ adminRoutes(data pageData) {
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Page(data model.RoutesData) {
+	<datalist id="provider-id-options">
+		for _, p := range data.Providers {
+			<option value={ p.ID }>{ p.Protocol }</option>
+		}
+	</datalist>
 	<section>
-		<div class="mb-6">
-			<div class="section-eyebrow">Workspace</div>
-			<h1 class="mt-2 text-2xl font-semibold tracking-tight text-white">Protocol Defaults</h1>
-			<p class="mt-1 text-sm text-neutral-400">Fallback provider per protocol when no explicit model route matches.</p>
-		</div>
+		@shared.PageHeader("Workspace", "Protocol Defaults", "Fallback provider per protocol when no explicit model route matches.")
 		<div class="grid gap-4 lg:grid-cols-3">
 			for _, d := range data.Defaults {
-				<div class="card panel panel-hover p-5">
+				<div class={ shared.PanelClass(true, "card p-5") }>
 					<div class="mb-4 flex items-center justify-between gap-4">
-						<span class="pill uppercase tracking-[0.08em]">{ d.Protocol }</span>
+						@shared.Pill("uppercase tracking-[0.08em]") { { d.Protocol } }
 						<strong class="text-sm text-white">
 							if d.ProviderID != "" {
 								{ d.ProviderID }
@@ -22,12 +28,12 @@ templ adminRoutes(data pageData) {
 					</div>
 					if data.Editable {
 						<form class="flex flex-wrap items-center gap-2" hx-post="/admin/defaults" hx-target="#admin-alerts" hx-swap="innerHTML">
-							<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+							@shared.CSRF(data.CSRF)
 							<input type="hidden" name="protocol" value={ d.Protocol }/>
 							<label class="sr-only" for={ "default-" + d.Protocol }>Default provider for { d.Protocol }</label>
-							<input id={ "default-" + d.Protocol } list="provider-id-options" class="min-w-[110px] flex-1 text-xs" name="provider_id" value={ d.ProviderID } placeholder="provider id"/>
-							<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
-							<button type="submit" class="btn btn-primary px-3 py-2">Apply</button>
+							<input id={ "default-" + d.Protocol } list="provider-id-options" class={ shared.FieldInputClass("min-w-[110px] flex-1") } name="provider_id" value={ d.ProviderID } placeholder="provider id"/>
+							@shared.Spinner("working")
+							@shared.Button("primary", "px-3 py-2") { Apply }
 						</form>
 					}
 				</div>
@@ -42,33 +48,35 @@ templ adminRoutes(data pageData) {
 		</div>
 		<div class="grid gap-3">
 			if len(data.Routes) == 0 {
-				<div class="rounded-xl border border-dashed border-white/[.08] p-6 text-center text-sm text-neutral-400">No model-specific routes configured.</div>
+				@shared.EmptyState("") {
+					No model-specific routes configured.
+				}
 			} else {
 				for _, r := range data.Routes {
-					<div class="route panel panel-hover p-5">
+					<div class={ shared.PanelClass(true, "route p-5") }>
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							<strong class="font-mono text-sm font-semibold text-white">{ r.Model }</strong>
 						</div>
 						<ul class="my-3.5 flex flex-wrap gap-1.5">
 							for _, target := range r.Targets {
-								<li class="pill">{ target }</li>
+								<li>@shared.Pill("") { { target } }</li>
 							}
 						</ul>
 						if data.Editable {
 							<div class="mt-3 flex flex-wrap items-center gap-2">
 								<form class="flex min-w-0 flex-1 flex-wrap items-center gap-2" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
-									<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+									@shared.CSRF(data.CSRF)
 									<input type="hidden" name="model" value={ r.Model }/>
 									<label class="sr-only" for={ "route-targets-" + r.Model }>Targets for { r.Model }</label>
-									<input id={ "route-targets-" + r.Model } class="min-w-[110px] flex-1 text-xs" name="targets" value={ r.TargetSpec } aria-label="route targets"/>
-									<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
-									<button type="submit" class="btn btn-primary px-3 py-2">Apply</button>
+									<input id={ "route-targets-" + r.Model } class={ shared.FieldInputClass("min-w-[110px] flex-1") } name="targets" value={ r.TargetSpec } aria-label="route targets"/>
+									@shared.Spinner("working")
+									@shared.Button("primary", "px-3 py-2") { Apply }
 								</form>
 								<form class="flex items-center gap-1.5" hx-post="/admin/routes/delete" hx-confirm={ "Delete route " + r.Model + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
-									<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+									@shared.CSRF(data.CSRF)
 									<input type="hidden" name="model" value={ r.Model }/>
-									<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
-									<button type="submit" class="btn btn-danger px-3 py-2">Delete</button>
+									@shared.Spinner("working")
+									@shared.Button("danger", "px-3 py-2") { Delete }
 								</form>
 							</div>
 						}
@@ -77,25 +85,25 @@ templ adminRoutes(data pageData) {
 			}
 		</div>
 		if data.Editable {
-			<details class="panel mt-6 p-5" open>
+			<details class={ shared.PanelClass(false, "group mt-6 p-5") } open>
 				<summary class="flex items-center justify-between gap-4">
 					<span>
 						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-neutral-200">Add route</span>
 						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-neutral-500">Define a model alias with an ordered failover chain.</span>
 					</span>
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="chevron h-4 w-4 text-neutral-500" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+					@shared.IconChevron("h-4 w-4 text-neutral-500 transition-transform group-open:rotate-180")
 				</summary>
 				<form class="mt-5 grid gap-3 sm:grid-cols-3 lg:items-end" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
-					<input type="hidden" name="csrf_token" value={ data.CSRF }/>
-					<label class="field-label">Model alias
-						<input name="model" placeholder="e.g. gpt-4o" required/>
+					@shared.CSRF(data.CSRF)
+					<label class={ shared.FieldLabelClass }>Model alias
+						<input name="model" placeholder="e.g. gpt-4o" required class={ shared.InputClass }/>
 					</label>
-					<label class="field-label">Failover targets
-						<input name="targets" placeholder="provider[:model], ..." required/>
+					<label class={ shared.FieldLabelClass }>Failover targets
+						<input name="targets" placeholder="provider[:model], ..." required class={ shared.InputClass }/>
 					</label>
 					<div class="flex items-center gap-2">
-						<button type="submit" class="btn btn-primary w-full">Add route</button>
-						<span class="htmx-indicator spinner" role="status" aria-label="working"></span>
+						@shared.Button("primary", "w-full") { Add route }
+						@shared.Spinner("working")
 					</div>
 				</form>
 			</details>

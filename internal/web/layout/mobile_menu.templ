@@ -1,0 +1,44 @@
+package layout
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ MobileHeader(chrome model.Chrome) {
+	<header class="sticky top-0 z-40 border-b border-white/[.06] bg-[#06070a]/90 backdrop-blur-xl md:hidden">
+		<div class="flex h-14 items-center justify-between gap-3 px-4">
+			<div class="flex min-w-0 items-center gap-2.5">
+				<span class={ shared.BrandMarkClass + " h-7 w-7 rounded-lg" } aria-hidden="true">
+					@shared.IconLogo("h-[15px] w-[15px]")
+				</span>
+				<span class="truncate text-sm font-semibold tracking-tight text-white">kokekokkor</span>
+				<span class="hidden truncate text-[11px] text-neutral-500 sm:inline">Gateway administration</span>
+			</div>
+			<details class="group relative">
+				<summary class={ shared.ButtonClass("", "list-none px-3 py-2 [&::-webkit-details-marker]:hidden") }>
+					Menu
+					@shared.IconChevron("h-3.5 w-3.5 transition-transform group-open:rotate-180")
+				</summary>
+				<div class="absolute right-0 mt-2 w-60 rounded-2xl border border-white/[.08] bg-[#0b0e13] p-1.5 shadow-2xl shadow-black/60" hx-boost="true" hx-push-url="true">
+					for _, group := range NavGroups(chrome) {
+						<div class={ "px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-600 " + shared.Tone(group.Label == "Workspace", "pt-1", "pt-2.5 border-t border-white/[.06]") }>{ group.Label }</div>
+						for _, item := range group.Items {
+							<a href={ item.Href } class={ shared.NavLinkClass(item.Current) }
+								if item.Current {
+									aria-current="page"
+								}
+							>{ item.Label }</a>
+						}
+					}
+					<form method="post" action="/admin/logout" class="mt-2 border-t border-white/[.06] p-1.5 pt-2.5">
+						@shared.CSRF(chrome.CSRF)
+						@shared.Button("", "w-full") {
+							<span>Sign out</span>
+						}
+					</form>
+				</div>
+			</details>
+		</div>
+	</header>
+}

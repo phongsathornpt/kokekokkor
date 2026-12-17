@@ -5,7 +5,7 @@ TEMPL ?= $(shell which templ 2>/dev/null || echo $(HOME)/go/bin/templ)
 .PHONY: run dev test race fuzz modcheck vet lint build templ api-lint api-docs
 
 templ:
-	$(TEMPL) generate -path ./internal/handler
+	$(TEMPL) generate -path ./internal/web
 
 run:
 	go run ./cmd/kokekokkor
