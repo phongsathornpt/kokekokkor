@@ -30,7 +30,7 @@ func TestProvidersPageRendersEditableCards(t *testing.T) {
 		},
 	})
 	for _, want := range []string{
-		`<h1 class="mt-2 text-2xl font-semibold tracking-tight text-white">Providers</h1>`,
+		`<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[#cdd6f4]">Providers</h1>`,
 		`data-provider-id="anthropic"`,
 		`hx-post="/admin/providers/update"`,
 		`name="csrf_token" value="csrf-token"`,

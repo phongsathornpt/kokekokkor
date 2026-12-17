@@ -23,7 +23,7 @@ func TestComponentsRenderUtilities(t *testing.T) {
 	if err := Dot("ok", "ml-auto").Render(context.Background(), &buf); err != nil {
 		t.Fatal(err)
 	}
-	if got := buf.String(); !strings.Contains(got, "bg-emerald-400") || !strings.Contains(got, "ml-auto") {
+	if got := buf.String(); !strings.Contains(got, "bg-[#a6e3a1]") || !strings.Contains(got, "ml-auto") {
 		t.Errorf("dot = %s", got)
 	}
 

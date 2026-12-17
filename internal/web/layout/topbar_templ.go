@@ -34,14 +34,14 @@ func Topbar(chrome model.Chrome) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-30 hidden h-14 items-center justify-between gap-4 border-b border-white/[.06] bg-[#06070a]/80 px-8 backdrop-blur-xl md:flex\"><div class=\"flex items-center gap-2 text-xs\"><span class=\"text-neutral-500\">Gateway</span> <span class=\"text-neutral-700\">/</span> <span class=\"font-medium text-neutral-200\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-30 hidden h-14 items-center justify-between gap-4 border-b border-[#313244]/70 bg-[#11111b]/80 px-8 backdrop-blur-xl md:flex\"><div class=\"flex items-center gap-2 text-xs\"><span class=\"text-[#7f849c]\">Gateway</span> <span class=\"text-[#585b70]\">/</span> <span class=\"font-medium text-[#bac2de]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(SectionLabel(chrome.ActiveSection))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/topbar.templ`, Line: 13, Col: 82}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/topbar.templ`, Line: 13, Col: 80}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
