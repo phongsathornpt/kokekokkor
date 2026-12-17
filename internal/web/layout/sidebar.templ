@@ -62,13 +62,15 @@ templ SidebarNav(chrome model.Chrome) {
 
 templ SidebarFooter(chrome model.Chrome) {
 	<div class="border-t border-[var(--ctp-surface0)]/70 p-3">
-		<div class="mb-3 flex items-start gap-2.5 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-3">
-			<span class="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]" aria-hidden="true">
-				@shared.IconLock("h-4 w-4")
-			</span>
-			<div>
-				<div class="text-[11px] font-medium text-[var(--ctp-subtext1)]">Secrets are never rendered</div>
-				<div class="mt-0.5 text-[10px] leading-relaxed text-[var(--ctp-muted)]">Credentials stay sealed at rest.</div>
+		<div class="mb-3 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-base)]/50 p-3">
+			<div class="flex items-center gap-2.5">
+				<span class="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]" aria-hidden="true">
+					@shared.IconLock("h-4 w-4")
+				</span>
+				<div class="min-w-0">
+					<div class="text-[11px] font-semibold text-[var(--ctp-subtext1)]">Secrets stay sealed</div>
+					<div class="mt-0.5 text-[10px] leading-snug text-[var(--ctp-muted)]">Never rendered in the UI.</div>
+				</div>
 			</div>
 		</div>
 		<form method="post" action="/admin/logout">

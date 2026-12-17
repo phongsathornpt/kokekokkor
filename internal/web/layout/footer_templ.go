@@ -8,6 +8,8 @@ package layout
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import "github.com/phongsathornpt/kokekokkor/internal/web/shared"
+
 func Footer() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -29,7 +31,23 @@ func Footer() templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<footer class=\"mt-12 flex flex-wrap items-center justify-between gap-[var(--space-card-sm)] border-t border-[var(--ctp-surface0)]/70 pt-8 text-xs text-[var(--ctp-muted)]\"><span>kokekokkor · transparent LLM gateway</span> <span>HTMX v4 · Tailwind v4 · offline embedded assets</span></footer>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<footer class=\"mt-12\"><div class=\"flex flex-col gap-4 rounded-2xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/55 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between\"><div class=\"flex min-w-0 items-center gap-3\"><span class=\"inline-flex h-9 w-9 flex-none items-center justify-center rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)] text-[var(--ctp-blue-ink)] shadow-[inset_0_1px_0_rgba(205,214,244,0.06)]\" aria-hidden=\"true\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = shared.IconLogo("h-4 w-4").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span><div class=\"min-w-0\"><div class=\"text-[13px] font-semibold tracking-tight text-[var(--ctp-text)]\">kokekokkor</div><div class=\"mt-0.5 text-[11px] leading-snug text-[var(--ctp-muted)]\">Transparent LLM gateway</div></div></div><div class=\"flex flex-wrap items-center gap-1.5 text-[10px] font-medium\"><span class=\"inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 px-2.5 py-1 text-[var(--ctp-green-ink)]\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = shared.Dot("ok", "").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span>Offline embedded assets</span></span> <span class=\"inline-flex items-center rounded-full border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 px-2.5 py-1 font-mono text-[var(--ctp-muted)]\">HTMX v4</span> <span class=\"inline-flex items-center rounded-full border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 px-2.5 py-1 font-mono text-[var(--ctp-muted)]\">Tailwind v4</span></div></div></footer>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
