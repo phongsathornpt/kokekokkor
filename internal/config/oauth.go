@@ -17,8 +17,10 @@ type (
 
 func LoadOAuth() (OAuth, bool, error) {
 	cfg := OAuth{
-		PublicBaseURL:  strings.TrimRight(strings.TrimSpace(os.Getenv("KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL")), "/"),
-		GeminiClientID: strings.TrimSpace(os.Getenv("KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID")),
+		PublicBaseURL:           strings.TrimRight(strings.TrimSpace(os.Getenv("KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL")), "/"),
+		GeminiClientID:          strings.TrimSpace(os.Getenv("KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID")),
+		AntigravityClientID:     strings.TrimSpace(os.Getenv("KOKEKOKKOR_OAUTH_ANTIGRAVITY_CLIENT_ID")),
+		AntigravityClientSecret: strings.TrimSpace(os.Getenv("KOKEKOKKOR_OAUTH_ANTIGRAVITY_CLIENT_SECRET")),
 	}
 	if raw := strings.TrimSpace(os.Getenv("KOKEKOKKOR_OAUTH_PROFILES_JSON")); raw != "" {
 		if err := json.Unmarshal([]byte(raw), &cfg.Profiles); err != nil {
@@ -32,9 +34,10 @@ func LoadOAuth() (OAuth, bool, error) {
 			}
 			profile.ProviderID = strings.TrimSpace(profile.ProviderID)
 			profile.ClientID = strings.TrimSpace(profile.ClientID)
+			profile.ClientSecret = strings.TrimSpace(profile.ClientSecret)
 			profile.AuthorizationURL = strings.TrimSpace(profile.AuthorizationURL)
 			profile.TokenURL = strings.TrimSpace(profile.TokenURL)
-			if profile.Kind != "generic" && profile.Kind != "gemini" {
+			if profile.Kind != "generic" && profile.Kind != "gemini" && profile.Kind != "antigravity" {
 				return OAuth{}, false, fmt.Errorf("OAuth profile %d has unsupported kind %q", i, profile.Kind)
 			}
 			if profile.ProviderID == "" || profile.ClientID == "" {
@@ -46,14 +49,14 @@ func LoadOAuth() (OAuth, bool, error) {
 		}
 	}
 
-	if cfg.PublicBaseURL == "" && cfg.GeminiClientID == "" && len(cfg.Profiles) == 0 {
+	if cfg.PublicBaseURL == "" && cfg.GeminiClientID == "" && cfg.AntigravityClientID == "" && len(cfg.Profiles) == 0 {
 		return OAuth{}, false, nil
 	}
 	if cfg.PublicBaseURL == "" {
 		return OAuth{}, false, fmt.Errorf("KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL is required when OAuth is enabled")
 	}
-	if cfg.GeminiClientID == "" && len(cfg.Profiles) == 0 {
-		return OAuth{}, false, fmt.Errorf("KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID or KOKEKOKKOR_OAUTH_PROFILES_JSON is required when OAuth is enabled")
+	if cfg.GeminiClientID == "" && cfg.AntigravityClientID == "" && len(cfg.Profiles) == 0 {
+		return OAuth{}, false, fmt.Errorf("KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID, KOKEKOKKOR_OAUTH_ANTIGRAVITY_CLIENT_ID, or KOKEKOKKOR_OAUTH_PROFILES_JSON is required when OAuth is enabled")
 	}
 	parsed, err := url.Parse(cfg.PublicBaseURL)
 	if err != nil || parsed.Host == "" {

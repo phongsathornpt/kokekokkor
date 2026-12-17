@@ -22,10 +22,11 @@ type App struct {
 	server          *http.Server
 	logger          *slog.Logger
 	shutdownTimeout time.Duration
-	// closeMu guards catalogStore: RunListener's deferred Close races a caller
-	// that closes the app itself (tests do this).
+	// closeMu guards catalogStore and mitmService: RunListener's deferred Close
+	// races a caller that closes the app itself (tests do this).
 	closeMu      sync.Mutex
 	catalogStore closer
+	mitmService  *usecase.MITMService
 }
 
 const defaultShutdownTimeout = 15 * time.Second
@@ -77,13 +78,6 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}
 		return nil, err
 	}
-	admin, err := resolveAdminHandler(cfg, snapshot, credentials, oauth, catalogStore, router)
-	if err != nil {
-		if catalogStore != nil {
-			_ = catalogStore.Close()
-		}
-		return nil, err
-	}
 
 	anthropicTarget := protocolDefaultTarget(targets, defaults, "anthropic")
 	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
@@ -108,6 +102,31 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	geminiAPI := handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol).
 		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
 
+	mitmService, err := resolveMITMService(context.Background(), cfg, catalogStore, logger, openAI, anthropicAPI, geminiAPI)
+	if err != nil {
+		if catalogStore != nil {
+			_ = catalogStore.Close()
+		}
+		return nil, err
+	}
+	if cfg.MITM.Enabled {
+		if err := mitmService.Start(context.Background()); err != nil {
+			if catalogStore != nil {
+				_ = catalogStore.Close()
+			}
+			return nil, err
+		}
+	}
+
+	admin, err := resolveAdminHandler(cfg, snapshot, credentials, oauth, catalogStore, router, mitmService)
+	if err != nil {
+		_ = mitmService.Stop(context.Background())
+		if catalogStore != nil {
+			_ = catalogStore.Close()
+		}
+		return nil, err
+	}
+
 	mux := flatrouter.New(flatrouter.Deps{
 		GatewayAPIKey: cfg.GatewayAPIKey,
 		Ready:         router.Ready,
@@ -124,7 +143,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	if shutdownTimeout <= 0 {
 		shutdownTimeout = defaultShutdownTimeout
 	}
-	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, shutdownTimeout: shutdownTimeout}, nil
+	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, mitmService: mitmService, shutdownTimeout: shutdownTimeout}, nil
 }
 
 func (a *App) Run(ctx context.Context) (err error) {
@@ -172,8 +191,13 @@ func (a *App) Close() error {
 	}
 	a.closeMu.Lock()
 	store := a.catalogStore
+	mitmSvc := a.mitmService
 	a.catalogStore = nil
+	a.mitmService = nil
 	a.closeMu.Unlock()
+	if mitmSvc != nil {
+		_ = mitmSvc.Stop(context.Background())
+	}
 	if store == nil {
 		return nil
 	}

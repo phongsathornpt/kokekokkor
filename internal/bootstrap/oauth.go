@@ -80,19 +80,36 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 			return oauthRuntime{}, err
 		}
 	}
+	if oauthConfig.AntigravityClientID != "" {
+		profile, err := handler.AntigravityProfile(dto.ProfileOptions{
+			ProviderID:   "antigravity",
+			ClientID:     oauthConfig.AntigravityClientID,
+			ClientSecret: oauthConfig.AntigravityClientSecret,
+		})
+		if err != nil {
+			return oauthRuntime{}, err
+		}
+		if err := addProfile(profile); err != nil {
+			return oauthRuntime{}, err
+		}
+	}
 	for _, configuredProfile := range oauthConfig.Profiles {
 		options := dto.ProfileOptions{
 			ProviderID:          configuredProfile.ProviderID,
 			ClientID:            configuredProfile.ClientID,
+			ClientSecret:        configuredProfile.ClientSecret,
 			Scopes:              configuredProfile.Scopes,
 			AuthorizationURL:    configuredProfile.AuthorizationURL,
 			TokenURL:            configuredProfile.TokenURL,
 			AuthorizationParams: configuredProfile.AuthorizationParams,
 		}
 		var profile domainoauth.Provider
-		if configuredProfile.Kind == "gemini" {
+		switch configuredProfile.Kind {
+		case "gemini":
 			profile, err = handler.GeminiProfile(options)
-		} else {
+		case "antigravity":
+			profile, err = handler.AntigravityProfile(options)
+		default:
 			profile, err = handler.GenericProfile(options)
 		}
 		if err != nil {

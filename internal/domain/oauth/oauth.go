@@ -12,8 +12,10 @@ type Provider struct {
 	AuthorizationURL    string
 	TokenURL            string
 	ClientID            string
+	ClientSecret        string
 	Scopes              []string
 	AuthorizationParams map[string]string
+	PostExchangeKind    string
 }
 
 func (p Provider) Validate() error {
@@ -54,5 +56,7 @@ type TokenSet struct {
 	RefreshToken string
 	TokenType    string
 	Scope        string
+	Email        string
+	ProjectID    string
 	ExpiresAt    time.Time
 }

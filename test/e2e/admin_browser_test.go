@@ -120,29 +120,63 @@ func TestAdminDashboardInBrowser(t *testing.T) {
 			t.Fatalf("referrer-policy = %q, want no-referrer", got)
 		}
 		csp := headers["content-security-policy"]
-		for _, want := range []string{"default-src 'none'", "frame-ancestors 'none'"} {
+		for _, want := range []string{"default-src 'none'", "script-src 'self'", "frame-ancestors 'none'"} {
 			if !strings.Contains(csp, want) {
 				t.Fatalf("content-security-policy = %q, missing %q", csp, want)
 			}
 		}
 	})
 
-	t.Run("failed mutations surface an inline alert", func(t *testing.T) {
+	t.Run("failed mutations surface a dismissible inline alert", func(t *testing.T) {
+		page := newPage(t)
+		signIn(page)
+		if _, err := page.Goto(env.serverURL + "/admin/providers"); err != nil {
+			t.Fatalf("goto /admin/providers error = %v", err)
+		}
+		if _, err := page.WaitForFunction("() => window.htmx !== undefined", nil); err != nil {
+			t.Fatalf("htmx did not load: %v", err)
+		}
+		card := page.Locator("section.card[data-provider-id='anthropic']")
+		form := card.Locator("form[hx-post='/admin/providers/update']")
+		if err := form.GetByLabel("base URL").Fill("not-a-valid-url"); err != nil {
+			t.Fatalf("fill base URL error = %v", err)
+		}
+		if err := form.GetByRole(*playwright.AriaRoleButton, playwright.LocatorGetByRoleOptions{Name: "Save provider"}).Click(); err != nil {
+			t.Fatalf("click Save provider error = %v", err)
+		}
+		assert.Locator(page.Locator("#admin-alerts .alert")).ToBeVisible()
+		assert.Locator(page.Locator("#admin-alerts .alert")).ToHaveAttribute("data-error-code", "invalid_request")
+		if err := page.GetByRole(*playwright.AriaRoleButton, playwright.PageGetByRoleOptions{Name: "Dismiss notification"}).Click(); err != nil {
+			t.Fatalf("click Dismiss notification error = %v", err)
+		}
+		assert.Locator(page.Locator("#admin-alerts .alert")).ToHaveCount(0)
+	})
+
+	t.Run("navigates across Providers, Routes, and Diagnostics sections", func(t *testing.T) {
 		page := newPage(t)
 		signIn(page)
 		if _, err := page.WaitForFunction("() => window.htmx !== undefined", nil); err != nil {
 			t.Fatalf("htmx did not load: %v", err)
 		}
-		card := page.Locator("section.card").Filter(playwright.LocatorFilterOptions{HasText: "anthropic"})
-		form := card.Locator("form[hx-post='/admin/providers/update']")
-		if err := form.GetByLabel("protocol").Fill("wat"); err != nil {
-			t.Fatalf("fill protocol error = %v", err)
+		if err := page.GetByRole(*playwright.AriaRoleLink, playwright.PageGetByRoleOptions{Name: "Providers"}).First().Click(); err != nil {
+			t.Fatalf("click Providers link error = %v", err)
 		}
-		if err := form.GetByRole(*playwright.AriaRoleButton, playwright.LocatorGetByRoleOptions{Name: "Save provider"}).Click(); err != nil {
-			t.Fatalf("click Save provider error = %v", err)
+		assert.Page(page).ToHaveURL(regexp.MustCompile(`/admin/providers$`))
+		assert.Locator(page.GetByRole(*playwright.AriaRoleHeading, playwright.PageGetByRoleOptions{Name: "Providers"})).ToBeVisible()
+
+		if err := page.GetByRole(*playwright.AriaRoleLink, playwright.PageGetByRoleOptions{Name: "Routes & Defaults"}).First().Click(); err != nil {
+			t.Fatalf("click Routes link error = %v", err)
 		}
-		assert.Locator(page.Locator("#admin-alerts .alert")).ToHaveText("invalid protocol")
-		assert.Locator(page.Locator("#admin-alerts .alert")).ToHaveAttribute("data-error-code", "invalid_request")
+		assert.Page(page).ToHaveURL(regexp.MustCompile(`/admin/routes$`))
+		assert.Locator(page.GetByRole(*playwright.AriaRoleHeading, playwright.PageGetByRoleOptions{Name: "Protocol Defaults"})).ToBeVisible()
+		assert.Locator(page.GetByRole(*playwright.AriaRoleHeading, playwright.PageGetByRoleOptions{Name: "Model Routes"})).ToBeVisible()
+
+		if err := page.GetByRole(*playwright.AriaRoleLink, playwright.PageGetByRoleOptions{Name: "Diagnostics"}).First().Click(); err != nil {
+			t.Fatalf("click Diagnostics link error = %v", err)
+		}
+		assert.Page(page).ToHaveURL(regexp.MustCompile(`/admin/diagnostics$`))
+		assert.Locator(page.GetByRole(*playwright.AriaRoleHeading, playwright.PageGetByRoleOptions{Name: "Diagnostics"})).ToBeVisible()
+		assert.Locator(page.GetByText("Gateway Runtime")).ToBeVisible()
 	})
 
 	t.Run("sign out returns to the login page", func(t *testing.T) {

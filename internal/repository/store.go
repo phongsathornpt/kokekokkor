@@ -108,6 +108,17 @@ func (s *Store) migrate(ctx context.Context) error {
 			continuable INTEGER NOT NULL DEFAULT 1 CHECK (continuable IN (0, 1))
 		)`,
 		`INSERT OR IGNORE INTO schema_migrations(version) VALUES (1)`,
+		`CREATE TABLE IF NOT EXISTS mitm_aliases (
+			tool TEXT NOT NULL,
+			alias TEXT NOT NULL,
+			target_model TEXT NOT NULL,
+			PRIMARY KEY (tool, alias)
+		)`,
+		`CREATE TABLE IF NOT EXISTS mitm_tool_dns (
+			tool TEXT PRIMARY KEY,
+			enabled INTEGER NOT NULL CHECK (enabled IN (0, 1))
+		)`,
+		`INSERT OR IGNORE INTO schema_migrations(version) VALUES (2)`,
 	}
 	for _, statement := range statements {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {

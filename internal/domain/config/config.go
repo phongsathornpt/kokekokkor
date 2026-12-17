@@ -5,6 +5,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"strings"
 	"time"
@@ -19,6 +20,15 @@ type Config struct {
 	ModelRoutes       map[string][]ModelRouteTarget
 	Anthropic         Anthropic
 	Gemini            Gemini
+	MITM              MITM
+}
+
+type MITM struct {
+	Enabled     bool
+	ListenAddr  string
+	DataDir     string
+	UpstreamDNS string
+	DebugDump   bool
 }
 
 type HTTP struct {
@@ -62,6 +72,7 @@ type OAuthProfile struct {
 	Kind                string            `json:"kind,omitempty"`
 	ProviderID          string            `json:"provider_id"`
 	ClientID            string            `json:"client_id"`
+	ClientSecret        string            `json:"client_secret,omitempty"`
 	AuthorizationURL    string            `json:"authorization_url,omitempty"`
 	TokenURL            string            `json:"token_url,omitempty"`
 	Scopes              []string          `json:"scopes,omitempty"`
@@ -69,9 +80,11 @@ type OAuthProfile struct {
 }
 
 type OAuth struct {
-	PublicBaseURL  string
-	GeminiClientID string
-	Profiles       []OAuthProfile
+	PublicBaseURL           string
+	GeminiClientID          string
+	AntigravityClientID     string
+	AntigravityClientSecret string
+	Profiles                []OAuthProfile
 }
 
 type CredentialEncryption struct {
@@ -157,6 +170,16 @@ func (c Config) Validate() error {
 			if _, ok := providers[target.ProviderID]; !ok {
 				return fmt.Errorf("model route %q references unknown provider %q", model, target.ProviderID)
 			}
+		}
+	}
+	if c.MITM.Enabled {
+		if _, _, err := net.SplitHostPort(c.MITM.ListenAddr); err != nil {
+			return fmt.Errorf("invalid MITM listen address %q: %w", c.MITM.ListenAddr, err)
+		}
+	}
+	if c.MITM.UpstreamDNS != "" {
+		if _, _, err := net.SplitHostPort(c.MITM.UpstreamDNS); err != nil {
+			return fmt.Errorf("invalid MITM upstream DNS %q: %w", c.MITM.UpstreamDNS, err)
 		}
 	}
 	return nil

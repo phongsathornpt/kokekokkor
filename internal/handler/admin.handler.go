@@ -4,25 +4,36 @@ package handler
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha1"
 	"crypto/subtle"
+	"embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"html/template"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/dto"
+	domainmitm "github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
 	domainoauth "github.com/phongsathornpt/kokekokkor/internal/domain/oauth"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"github.com/phongsathornpt/kokekokkor/pkg/middleware"
@@ -66,16 +77,49 @@ func (staticCredentialStatus) DeleteAPIKey(context.Context, string) error {
 	return fmt.Errorf("credential editing is not configured")
 }
 
+type MITMAdmin interface {
+	Status(context.Context) domainmitm.Status
+	AllAliases(context.Context) (map[domainmitm.Tool]map[string]string, error)
+	SetAliases(context.Context, domainmitm.Tool, map[string]string) error
+	Start(context.Context) error
+	Stop(context.Context) error
+	TrustCert(context.Context) error
+	EnableToolDNS(context.Context, domainmitm.Tool) error
+	DisableToolDNS(context.Context, domainmitm.Tool) error
+	Tools() []domainmitm.ToolInfo
+}
+
+//go:embed assets/* templates/*.html
+var adminEmbeddedFS embed.FS
+
+var (
+	adminTemplate           = template.Must(template.ParseFS(adminEmbeddedFS, "templates/admin.html"))
+	loginTemplate           = template.Must(template.ParseFS(adminEmbeddedFS, "templates/login.html"))
+	mutationSuccessTemplate = template.Must(template.ParseFS(adminEmbeddedFS, "templates/mutation_success.html"))
+	mutationErrorTemplate   = template.Must(template.ParseFS(adminEmbeddedFS, "templates/mutation_error.html"))
+	adminAssetsHandler      = func() http.Handler {
+		sub, err := fs.Sub(adminEmbeddedFS, "assets")
+		if err != nil {
+			panic(err)
+		}
+		return http.StripPrefix("/admin/assets/", http.FileServer(http.FS(sub)))
+	}()
+)
+
 type manageableAdminHandler struct {
 	snapshot       domaincatalog.Snapshot
 	catalog        CatalogEditor
 	credentials    CredentialEditor
 	tokens         TokenStore
 	oauthProviders map[string]struct{}
+	mitm           MITMAdmin
 	template       *template.Template
 }
 
 type pageData struct {
+	ActiveSection      string
+	BuildVersion       string
+	GoVersion          string
 	Providers          []providerView
 	Defaults           []defaultView
 	Routes             []routeView
@@ -89,6 +133,42 @@ type pageData struct {
 	RouteTotal         int
 	KeyConfigured      int
 	OAuthConnected     int
+	MITMConfigured     bool
+	MITM               mitmView
+}
+
+type mitmView struct {
+	Running         bool
+	ListenAddr      string
+	CertExists      bool
+	CertTrusted     bool
+	CertPath        string
+	CertFingerprint string
+	IsAdmin         bool
+	Tools           []mitmToolView
+	Dumps           []mitmDumpEntry
+}
+
+type mitmDumpEntry struct {
+	Name    string
+	Size    int64
+	Preview string
+}
+
+type mitmAliasEntry struct {
+	Alias  string
+	Target string
+}
+
+type mitmToolView struct {
+	ID            string
+	Name          string
+	Description   string
+	Hosts         []string
+	DefaultModels []string
+	Aliases       []mitmAliasEntry
+	DNSActive     bool
+	AliasSpec     string
 }
 
 type providerView struct {
@@ -112,13 +192,9 @@ type routeView struct {
 	TargetSpec string
 }
 
-func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, credentials CredentialEditor, tokens TokenStore, oauthProviderIDs []string) (http.Handler, error) {
+func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, credentials CredentialEditor, tokens TokenStore, oauthProviderIDs []string, mitmAdmins ...MITMAdmin) (http.Handler, error) {
 	if err := snapshot.Validate(); err != nil {
 		return nil, err
-	}
-	tmpl, err := template.New("admin").Parse(adminTemplate)
-	if err != nil {
-		return nil, fmt.Errorf("parse admin template: %w", err)
 	}
 	providers := make(map[string]struct{}, len(oauthProviderIDs))
 	for _, id := range oauthProviderIDs {
@@ -127,13 +203,28 @@ func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, crede
 	if credentials == nil {
 		credentials = staticCredentialStatus(nil)
 	}
-	return &manageableAdminHandler{snapshot: snapshot, catalog: catalog, credentials: credentials, tokens: tokens, oauthProviders: providers, template: tmpl}, nil
+	var mitmAdmin MITMAdmin
+	if len(mitmAdmins) > 0 {
+		mitmAdmin = mitmAdmins[0]
+	}
+	return &manageableAdminHandler{snapshot: snapshot, catalog: catalog, credentials: credentials, tokens: tokens, oauthProviders: providers, mitm: mitmAdmin, template: adminTemplate}, nil
 }
 
 func (h *manageableAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
+	case (r.Method == http.MethodGet || r.Method == http.MethodHead) && strings.HasPrefix(r.URL.Path, "/admin/assets/"):
+		w.Header().Set("Cache-Control", "private, max-age=86400")
+		adminAssetsHandler.ServeHTTP(w, r)
 	case r.Method == http.MethodGet && (r.URL.Path == "/admin" || r.URL.Path == "/admin/"):
-		h.render(w, r)
+		h.renderSection(w, r, "overview")
+	case r.Method == http.MethodGet && r.URL.Path == "/admin/providers":
+		h.renderSection(w, r, "providers")
+	case r.Method == http.MethodGet && r.URL.Path == "/admin/routes":
+		h.renderSection(w, r, "routes")
+	case r.Method == http.MethodGet && r.URL.Path == "/admin/mitm":
+		h.renderSection(w, r, "mitm")
+	case r.Method == http.MethodGet && r.URL.Path == "/admin/diagnostics":
+		h.renderSection(w, r, "diagnostics")
 	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/admin/oauth/"):
 		h.disconnect(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/admin/providers":
@@ -144,6 +235,8 @@ func (h *manageableAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		h.deleteProvider(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/admin/providers/toggle":
 		h.toggleProvider(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/providers/test":
+		h.testProvider(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/admin/credentials/api-key":
 		h.setAPIKey(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/admin/credentials/api-key/delete":
@@ -154,13 +247,31 @@ func (h *manageableAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		h.setRoute(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/admin/routes/delete":
 		h.deleteRoute(w, r)
+	case r.Method == http.MethodGet && r.URL.Path == "/admin/mitm/root-ca.crt":
+		h.mitmDownloadRootCA(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/mitm/start":
+		h.mitmStart(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/mitm/stop":
+		h.mitmStop(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/mitm/trust-cert":
+		h.mitmTrustCert(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/mitm/dns/enable":
+		h.mitmDNSEnable(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/mitm/dns/disable":
+		h.mitmDNSDisable(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/mitm/aliases":
+		h.mitmSetAliases(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/mitm/aliases/add":
+		h.mitmAddAlias(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/admin/mitm/aliases/delete":
+		h.mitmDeleteAlias(w, r)
 	default:
 		http.NotFound(w, r)
 	}
 }
 
-func (h *manageableAdminHandler) render(w http.ResponseWriter, r *http.Request) {
-	data, err := h.view(r.Context())
+func (h *manageableAdminHandler) renderSection(w http.ResponseWriter, r *http.Request, section string) {
+	data, err := h.view(r.Context(), section)
 	if err != nil {
 		http.Error(w, "admin state unavailable", http.StatusInternalServerError)
 		return
@@ -274,6 +385,57 @@ func (h *manageableAdminHandler) toggleProvider(w http.ResponseWriter, r *http.R
 	mutationOK(w)
 }
 
+func writeMutationSuccess(w http.ResponseWriter, message string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_ = mutationSuccessTemplate.Execute(w, struct{ Message string }{Message: message})
+}
+
+func (h *manageableAdminHandler) testProvider(w http.ResponseWriter, r *http.Request) {
+	providerID := strings.TrimSpace(r.FormValue("provider_id"))
+	if providerID == "" {
+		writeMutationError(w, http.StatusBadRequest, "invalid_request", "provider_id is required")
+		return
+	}
+	snapshot := h.snapshot
+	if h.catalog != nil {
+		loaded, err := h.catalog.Load(r.Context())
+		if err != nil {
+			writeMutationError(w, http.StatusInternalServerError, "catalog_unavailable", "failed to load catalog")
+			return
+		}
+		snapshot = loaded
+	}
+	var targetURL string
+	for _, p := range snapshot.Providers {
+		if p.ID == providerID {
+			targetURL = p.BaseURL
+			break
+		}
+	}
+	if targetURL == "" {
+		writeMutationError(w, http.StatusNotFound, "provider_not_found", fmt.Sprintf("provider %q not found", providerID))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, targetURL, nil)
+	if err != nil {
+		writeMutationError(w, http.StatusBadRequest, "invalid_url", err.Error())
+		return
+	}
+	start := time.Now()
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	elapsed := time.Since(start).Round(time.Millisecond)
+	if err != nil {
+		writeMutationError(w, http.StatusBadGateway, "probe_failed", fmt.Sprintf("%s unreachable (%s): %v", providerID, elapsed, err))
+		return
+	}
+	_ = resp.Body.Close()
+	writeMutationSuccess(w, fmt.Sprintf("Provider %s reachable — HTTP %d in %s", providerID, resp.StatusCode, elapsed))
+}
+
 func (h *manageableAdminHandler) setAPIKey(w http.ResponseWriter, r *http.Request) {
 	if h.credentials == nil || !h.credentials.Editable() {
 		writeMutationError(w, http.StatusConflict, "credentials_read_only", "credential editing requires encrypted SQLite credentials")
@@ -346,6 +508,182 @@ func (h *manageableAdminHandler) deleteRoute(w http.ResponseWriter, r *http.Requ
 	mutationOK(w)
 }
 
+func (h *manageableAdminHandler) mitmStart(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		writeMutationError(w, http.StatusConflict, "mitm_unavailable", "MITM subsystem is not configured")
+		return
+	}
+	if err := h.mitm.Start(r.Context()); err != nil {
+		writeMutationError(w, http.StatusBadRequest, "mitm_start_failed", err.Error())
+		return
+	}
+	mutationOK(w)
+}
+
+func (h *manageableAdminHandler) mitmStop(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		writeMutationError(w, http.StatusConflict, "mitm_unavailable", "MITM subsystem is not configured")
+		return
+	}
+	if err := h.mitm.Stop(r.Context()); err != nil {
+		writeMutationError(w, http.StatusBadRequest, "mitm_stop_failed", err.Error())
+		return
+	}
+	mutationOK(w)
+}
+
+func (h *manageableAdminHandler) mitmTrustCert(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		writeMutationError(w, http.StatusConflict, "mitm_unavailable", "MITM subsystem is not configured")
+		return
+	}
+	if err := h.mitm.TrustCert(r.Context()); err != nil {
+		writeMutationError(w, http.StatusBadRequest, "mitm_trust_failed", err.Error())
+		return
+	}
+	mutationOK(w)
+}
+
+func (h *manageableAdminHandler) mitmDNSEnable(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		writeMutationError(w, http.StatusConflict, "mitm_unavailable", "MITM subsystem is not configured")
+		return
+	}
+	tool := domainmitm.Tool(strings.TrimSpace(r.FormValue("tool")))
+	if err := h.mitm.EnableToolDNS(r.Context(), tool); err != nil {
+		writeMutationError(w, http.StatusBadRequest, "mitm_dns_failed", err.Error())
+		return
+	}
+	mutationOK(w)
+}
+
+func (h *manageableAdminHandler) mitmDNSDisable(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		writeMutationError(w, http.StatusConflict, "mitm_unavailable", "MITM subsystem is not configured")
+		return
+	}
+	tool := domainmitm.Tool(strings.TrimSpace(r.FormValue("tool")))
+	if err := h.mitm.DisableToolDNS(r.Context(), tool); err != nil {
+		writeMutationError(w, http.StatusBadRequest, "mitm_dns_failed", err.Error())
+		return
+	}
+	mutationOK(w)
+}
+
+func (h *manageableAdminHandler) mitmDownloadRootCA(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		http.NotFound(w, r)
+		return
+	}
+	st := h.mitm.Status(r.Context())
+	if !st.CertExists || st.CertPath == "" {
+		http.NotFound(w, r)
+		return
+	}
+	raw, err := os.ReadFile(st.CertPath)
+	if err != nil {
+		http.Error(w, "root CA unavailable", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-x509-ca-cert")
+	w.Header().Set("Content-Disposition", `attachment; filename="kokekokkor-root-ca.crt"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(raw)
+}
+
+func (h *manageableAdminHandler) mitmAddAlias(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		writeMutationError(w, http.StatusConflict, "mitm_unavailable", "MITM subsystem is not configured")
+		return
+	}
+	tool := domainmitm.Tool(strings.TrimSpace(r.FormValue("tool")))
+	alias := strings.TrimSpace(r.FormValue("alias"))
+	target := strings.TrimSpace(r.FormValue("target"))
+	if alias == "" || target == "" {
+		writeMutationError(w, http.StatusBadRequest, "invalid_request", "alias and target are required")
+		return
+	}
+	all, err := h.mitm.AllAliases(r.Context())
+	if err != nil {
+		writeMutationError(w, http.StatusInternalServerError, "mitm_alias_failed", err.Error())
+		return
+	}
+	next := make(map[string]string, len(all[tool])+1)
+	for k, v := range all[tool] {
+		next[k] = v
+	}
+	next[alias] = target
+	if err := h.mitm.SetAliases(r.Context(), tool, next); err != nil {
+		writeMutationError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	mutationOK(w)
+}
+
+func (h *manageableAdminHandler) mitmDeleteAlias(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		writeMutationError(w, http.StatusConflict, "mitm_unavailable", "MITM subsystem is not configured")
+		return
+	}
+	tool := domainmitm.Tool(strings.TrimSpace(r.FormValue("tool")))
+	alias := strings.TrimSpace(r.FormValue("alias"))
+	all, err := h.mitm.AllAliases(r.Context())
+	if err != nil {
+		writeMutationError(w, http.StatusInternalServerError, "mitm_alias_failed", err.Error())
+		return
+	}
+	next := make(map[string]string, len(all[tool]))
+	for k, v := range all[tool] {
+		if k != alias {
+			next[k] = v
+		}
+	}
+	if err := h.mitm.SetAliases(r.Context(), tool, next); err != nil {
+		writeMutationError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	mutationOK(w)
+}
+
+func (h *manageableAdminHandler) mitmSetAliases(w http.ResponseWriter, r *http.Request) {
+	if h.mitm == nil {
+		writeMutationError(w, http.StatusConflict, "mitm_unavailable", "MITM subsystem is not configured")
+		return
+	}
+	tool := domainmitm.Tool(strings.TrimSpace(r.FormValue("tool")))
+	mappings, err := parseMITMAliases(r.FormValue("aliases"))
+	if err != nil {
+		writeMutationError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if err := h.mitm.SetAliases(r.Context(), tool, mappings); err != nil {
+		writeMutationError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	mutationOK(w)
+}
+
+func parseMITMAliases(raw string) (map[string]string, error) {
+	mappings := make(map[string]string)
+	for _, line := range strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, fmt.Errorf("alias line %q must be in alias=target_model format", line)
+		}
+		k = strings.TrimSpace(k)
+		v = strings.TrimSpace(v)
+		if k != "" && v != "" {
+			mappings[k] = v
+		}
+	}
+	return mappings, nil
+}
+
 func mutationOK(w http.ResponseWriter) {
 	w.Header().Set("HX-Refresh", "true")
 	w.WriteHeader(http.StatusNoContent)
@@ -363,8 +701,6 @@ func created(w http.ResponseWriter, r *http.Request, location string) {
 	w.Header().Set("Location", location)
 	w.WriteHeader(http.StatusCreated)
 }
-
-var mutationErrorTemplate = template.Must(template.New("admin-mutation-error").Parse(`<div class="alert rounded-lg border border-red-900 bg-red-950 p-2.5 text-red-300" role="alert" data-error-code="{{.Code}}">{{.Message}}</div>`))
 
 func writeMutationError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -396,7 +732,7 @@ func parseRouteTargets(raw string) ([]domaincatalog.RouteTarget, error) {
 	return targets, nil
 }
 
-func (h *manageableAdminHandler) view(ctx context.Context) (pageData, error) {
+func (h *manageableAdminHandler) view(ctx context.Context, section string) (pageData, error) {
 	snapshot := h.snapshot
 	if h.catalog != nil {
 		loaded, err := h.catalog.Load(ctx)
@@ -405,7 +741,20 @@ func (h *manageableAdminHandler) view(ctx context.Context) (pageData, error) {
 		}
 		snapshot = loaded
 	}
+	buildVer := "devel"
+	goVer := runtime.Version()
+	if info, ok := debug.ReadBuildInfo(); ok {
+		if info.Main.Version != "" {
+			buildVer = info.Main.Version
+		}
+		if info.GoVersion != "" {
+			goVer = info.GoVersion
+		}
+	}
 	data := pageData{
+		ActiveSection:      section,
+		BuildVersion:       buildVer,
+		GoVersion:          goVer,
 		Providers:          make([]providerView, 0, len(snapshot.Providers)),
 		Defaults:           make([]defaultView, 0, 3),
 		Routes:             make([]routeView, 0, len(snapshot.Routes)),
@@ -471,128 +820,123 @@ func (h *manageableAdminHandler) view(ctx context.Context) (pageData, error) {
 		}
 	}
 	data.RouteTotal = len(data.Routes)
+	if h.mitm != nil {
+		data.MITMConfigured = true
+		st := h.mitm.Status(ctx)
+		allAliases, err := h.mitm.AllAliases(ctx)
+		if err != nil {
+			return pageData{}, err
+		}
+		mv := mitmView{
+			Running:         st.Running,
+			ListenAddr:      st.ListenAddr,
+			CertExists:      st.CertExists,
+			CertTrusted:     st.CertTrusted,
+			CertPath:        st.CertPath,
+			CertFingerprint: readCertSHA1(st.CertPath),
+			IsAdmin:         st.IsAdmin,
+			Dumps:           readRecentMITMDumps(st.CertPath),
+		}
+		for _, info := range h.mitm.Tools() {
+			aliasMap := allAliases[info.ID]
+			keys := make([]string, 0, len(aliasMap))
+			for k := range aliasMap {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			lines := make([]string, 0, len(keys))
+			entries := make([]mitmAliasEntry, 0, len(keys))
+			for _, k := range keys {
+				lines = append(lines, k+"="+aliasMap[k])
+				entries = append(entries, mitmAliasEntry{Alias: k, Target: aliasMap[k]})
+			}
+			mv.Tools = append(mv.Tools, mitmToolView{
+				ID:            string(info.ID),
+				Name:          info.Name,
+				Description:   info.Description,
+				Hosts:         info.Hosts,
+				DefaultModels: info.DefaultModels,
+				Aliases:       entries,
+				DNSActive:     st.DNSStatus[info.ID],
+				AliasSpec:     strings.Join(lines, "\n"),
+			})
+		}
+		data.MITM = mv
+	}
 	return data, nil
 }
 
-const adminTemplate = `<!doctype html>
-<html lang="en" class="dark scroll-smooth"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kokekokkor admin</title>
-<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.18"></script>
-<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous"></script>
-<style>
-:root{color-scheme:dark}
-body{font-family:'Satoshi',ui-sans-serif,system-ui,-apple-system,sans-serif;background:#07080a}
-.ambient-mesh{background-image:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(56,189,248,.14),transparent 65%),radial-gradient(ellipse 60% 40% at 85% 20%,rgba(16,185,129,.08),transparent 60%)}
-button,input,select{font:inherit;background:#0d0f13;border:1px solid #272b33;border-radius:10px;padding:8px 12px;color:#f3f4f6;transition:border-color .2s,background-color .2s,transform .2s}
-input:focus,select:focus{outline:none;border-color:#38bdf8}
-code{word-break:break-all}
-.dot{width:8px;height:8px;border-radius:50%;background:#3f4451;flex:none}
-.dot.ok{background:#34d399;box-shadow:0 0 10px rgba(52,211,153,.5)}
-.dot.warn{background:#fbbf24;box-shadow:0 0 10px rgba(251,191,36,.4)}
-.ok{color:#6ee7b7}.off{color:#9ca3af}
-.alerts:empty{display:none}
-.htmx-indicator{display:none}.htmx-request.htmx-indicator,.htmx-request .htmx-indicator{display:inline-flex}
-.spinner{width:12px;height:12px;border:2px solid #333;border-top-color:#38bdf8;border-radius:50%;animation:admin-spin .6s linear infinite}
-@keyframes admin-spin{to{transform:rotate(360deg)}}
-@keyframes marquee-scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
-.marquee-track{display:flex;width:max-content;animation:marquee-scroll 28s linear infinite}
-.marquee-wrap:hover .marquee-track{animation-play-state:paused}
-</style></head>
-<body class="ambient-mesh min-h-screen bg-[#07080a] text-neutral-100 antialiased selection:bg-sky-500/30 selection:text-sky-100">
-<div class="sticky top-4 z-40 mx-auto max-w-6xl px-4">
-<nav class="flex flex-wrap items-center justify-between gap-3 rounded-full border border-neutral-800/80 bg-neutral-900/75 px-4 py-2.5 shadow-2xl backdrop-blur-xl" aria-label="Admin sections">
-<div class="flex items-center gap-3"><span class="dot ok"></span><span class="text-sm font-bold tracking-tight text-white">kokekokkor</span><span class="hidden text-xs text-neutral-400 sm:inline">Gateway administration</span></div>
-<div class="flex flex-wrap items-center gap-1.5 text-xs font-medium">
-<a class="rounded-full px-3 py-1.5 text-neutral-300 transition hover:bg-neutral-800 hover:text-white" href="#providers">Providers · {{.ProviderEnabled}}/{{.ProviderTotal}}</a>
-<a class="rounded-full px-3 py-1.5 text-neutral-300 transition hover:bg-neutral-800 hover:text-white" href="#defaults">Defaults · {{.DefaultSet}}/{{.DefaultTotal}}</a>
-<a class="rounded-full px-3 py-1.5 text-neutral-300 transition hover:bg-neutral-800 hover:text-white" href="#routes">Routes · {{.RouteTotal}}</a>
-</div>
-<form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit" class="rounded-full border border-neutral-700/80 bg-neutral-950 px-3.5 py-1.5 text-xs font-semibold text-neutral-100 transition hover:border-neutral-500 hover:bg-neutral-800">Sign out</button></form>
-</nav>
-</div>
+func readCertSHA1(certPath string) string {
+	if certPath == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(certPath)
+	if err != nil {
+		return ""
+	}
+	block, _ := pem.Decode(raw)
+	if block == nil {
+		return ""
+	}
+	sum := sha1.Sum(block.Bytes)
+	return strings.ToUpper(hex.EncodeToString(sum[:]))
+}
 
-<main class="mx-auto w-full max-w-6xl overflow-x-hidden px-4 pb-24 pt-12 md:px-8">
-<header class="mx-auto max-w-5xl py-10 text-center md:py-16">
-<h1 class="mx-auto max-w-5xl text-[clamp(2.25rem,4.5vw,4rem)] font-bold leading-[1.08] tracking-tight text-white">Orchestrate <span class="inline-block h-9 w-20 rounded-full border border-sky-400/30 bg-gradient-to-r from-sky-500/30 via-emerald-400/25 to-indigo-500/30 align-middle mx-1.5"></span> model routing with zero secret exposure.</h1>
-<p class="mx-auto mt-5 max-w-2xl text-base text-neutral-400">Gateway administration · secrets are never rendered · HTMX v4 live mutations</p>
-<div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-<a href="#providers" class="rounded-full bg-neutral-100 px-6 py-2.5 text-sm font-semibold text-neutral-950 transition hover:bg-white">Manage Providers</a>
-<a href="#routes" class="rounded-full border border-neutral-700 bg-neutral-900/80 px-6 py-2.5 text-sm font-semibold text-neutral-100 transition hover:border-neutral-500 hover:bg-neutral-800">Configure Routes</a>
-</div>
-</header>
+func readRecentMITMDumps(certPath string) []mitmDumpEntry {
+	if certPath == "" {
+		return nil
+	}
+	// certPath is <dataDir>/mitm/rootCA.crt; dumps live in <dataDir>/logs/mitm.
+	dumpDir := filepath.Join(filepath.Dir(filepath.Dir(certPath)), "logs", "mitm")
+	entries, err := os.ReadDir(dumpDir)
+	if err != nil {
+		return nil
+	}
+	var files []os.DirEntry
+	for _, e := range entries {
+		if !e.IsDir() {
+			files = append(files, e)
+		}
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].Name() > files[j].Name() })
+	if len(files) > 10 {
+		files = files[:10]
+	}
+	out := make([]mitmDumpEntry, 0, len(files))
+	for _, f := range files {
+		info, err := f.Info()
+		if err != nil {
+			continue
+		}
+		raw, _ := os.ReadFile(filepath.Join(dumpDir, f.Name()))
+		preview := truncateUTF8(string(raw), 400)
+		out = append(out, mitmDumpEntry{
+			Name:    f.Name(),
+			Size:    info.Size(),
+			Preview: preview,
+		})
+	}
+	return out
+}
 
-<div id="admin-alerts" class="alerts mx-auto mb-8 max-w-4xl" aria-live="polite"></div>
-
-<section class="py-6">
-<div class="grid grid-flow-dense grid-cols-1 gap-4 md:grid-cols-4">
-<div class="group relative overflow-hidden rounded-2xl border border-neutral-800/90 bg-neutral-900/60 p-6 transition hover:border-neutral-700 md:col-span-2">
-<div class="flex items-center justify-between"><span class="text-xs font-medium uppercase tracking-wider text-neutral-400">Providers · ผู้ให้บริการ</span><span class="dot {{if .Providers}}ok{{end}}"></span></div>
-<div class="mt-4 text-4xl font-bold tracking-tight text-white">{{.ProviderEnabled}}<span class="text-xl font-normal text-neutral-500"> / {{.ProviderTotal}}</span></div>
-<p class="mt-2 text-xs text-neutral-400">API keys · {{.KeyConfigured}} configured · OAuth · {{.OAuthConnected}} connected</p>
-</div>
-<div class="group relative overflow-hidden rounded-2xl border border-neutral-800/90 bg-neutral-900/60 p-6 transition hover:border-neutral-700 md:col-span-1">
-<div class="flex items-center justify-between"><span class="text-xs font-medium uppercase tracking-wider text-neutral-400">Defaults · ค่าเริ่มต้น</span><span class="dot {{if eq .DefaultSet .DefaultTotal}}ok{{else}}warn{{end}}"></span></div>
-<div class="mt-4 text-4xl font-bold tracking-tight text-white">{{.DefaultSet}}<span class="text-xl font-normal text-neutral-500"> / {{.DefaultTotal}}</span></div>
-<p class="mt-2 text-xs text-neutral-400">Protocol fallback targets</p>
-</div>
-<div class="group relative overflow-hidden rounded-2xl border border-neutral-800/90 bg-neutral-900/60 p-6 transition hover:border-neutral-700 md:col-span-1">
-<div class="flex items-center justify-between"><span class="text-xs font-medium uppercase tracking-wider text-neutral-400">Routes · เส้นทาง</span><span class="dot {{if .Routes}}ok{{end}}"></span></div>
-<div class="mt-4 text-4xl font-bold tracking-tight text-white">{{.RouteTotal}}</div>
-<p class="mt-2 text-xs text-neutral-400">Explicit model aliases</p>
-</div>
-</div>
-</section>
-
-<div class="marquee-wrap my-8 overflow-hidden rounded-full border border-neutral-800/70 bg-neutral-900/40 py-2.5">
-<div class="marquee-track gap-8 text-xs font-medium tracking-wide text-neutral-400">
-<span class="px-4">TRANSPARENT FAST-PATH</span><span class="text-neutral-700">/</span>
-<span class="px-4">AES-GCM-256 SEALED CREDENTIALS</span><span class="text-neutral-700">/</span>
-<span class="px-4">LOCK-FREE ATOMIC ROUTING</span><span class="text-neutral-700">/</span>
-<span class="px-4">STRICT CSRF &amp; HTTPONLY SESSIONS</span><span class="text-neutral-700">/</span>
-<span class="px-4">TRANSPARENT FAST-PATH</span><span class="text-neutral-700">/</span>
-<span class="px-4">AES-GCM-256 SEALED CREDENTIALS</span><span class="text-neutral-700">/</span>
-<span class="px-4">LOCK-FREE ATOMIC ROUTING</span><span class="text-neutral-700">/</span>
-<span class="px-4">STRICT CSRF &amp; HTTPONLY SESSIONS</span>
-</div>
-</div>
-
-<section class="py-12 md:py-16">
-<div class="mb-6 flex items-end justify-between gap-4"><div><h2 class="scroll-mt-24 text-2xl font-bold tracking-tight text-white" id="providers">Providers</h2><p class="mt-1 text-sm text-neutral-400">Upstream endpoints, sealed API keys, and OAuth connections.</p></div></div>
-<div class="grid grid-flow-dense gap-4 sm:grid-cols-2 xl:grid-cols-3">{{range .Providers}}<section class="card group overflow-hidden rounded-2xl border border-neutral-800/90 bg-neutral-900/70 p-5 transition duration-300 hover:border-neutral-600">
-<div class="flex items-center justify-between gap-3"><strong class="text-base font-semibold text-white">{{.ID}}</strong><span class="tag rounded-full border border-neutral-700 bg-neutral-950 px-2.5 py-0.5 text-xs font-medium text-neutral-300">{{.Protocol}}</span></div>
-<div class="mt-4 grid gap-1.5 border-y border-neutral-800/80 py-3 text-xs">
-<div class="flex items-center justify-between"><span class="text-neutral-400">Status</span><span class="{{if .Enabled}}ok font-medium text-emerald-300{{else}}off text-neutral-400{{end}}">{{if .Enabled}}enabled{{else}}disabled{{end}}</span></div>
-<div class="flex items-center justify-between"><span class="text-neutral-400">API key</span><span class="text-neutral-200">{{if .APIKey}}configured{{else}}not configured{{end}}</span></div>
-<div class="flex items-center justify-between"><span class="text-neutral-400">OAuth</span><span class="text-neutral-200">{{if .OAuthConnected}}connected{{else if .OAuthAvailable}}not connected{{else}}unavailable{{end}}</span></div>
-</div>
-<div class="mt-3"><code class="block truncate rounded-lg bg-neutral-950/80 px-2.5 py-1.5 text-xs text-neutral-300">{{.BaseURL}}</code></div>
-{{if $.Editable}}<form class="stack mt-4 grid gap-2" hx-post="/admin/providers/update" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><input name="protocol" value="{{.Protocol}}" aria-label="protocol" required><input name="base_url" value="{{.BaseURL}}" aria-label="base URL" required><select name="enabled" aria-label="enabled"><option value="true" {{if .Enabled}}selected{{end}}>enabled</option><option value="false" {{if not .Enabled}}selected{{end}}>disabled</option></select><div class="mt-1 flex items-center gap-2"><button type="submit" class="flex-1 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Save provider</button><span class="htmx-indicator spinner" role="status" aria-label="working"></span></div></form><form class="mt-2" hx-post="/admin/providers/delete" hx-confirm="Delete provider {{.ID}}? Defaults and routes must be cleared first." hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger w-full rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900">Delete provider</button></form>{{end}}
-{{if $.CredentialEditable}}<form class="inline mt-3 flex flex-wrap items-center gap-2" hx-post="/admin/credentials/api-key" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><input class="min-w-[160px] flex-1 text-xs" type="password" name="api_key" placeholder="replace API key" autocomplete="new-password" required><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit" class="rounded-lg bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-white">Save key</button></form>{{if .APIKey}}<form class="mt-2" hx-post="/admin/credentials/api-key/delete" hx-confirm="Remove API key for {{.ID}}?" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="provider_id" value="{{.ID}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger w-full rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900">Remove API key</button></form>{{end}}{{end}}
-{{if .OAuthAvailable}}<div class="mt-3">{{if .OAuthConnected}}<form hx-delete="/admin/oauth/{{.ID}}" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger w-full rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900" hx-confirm="Disconnect OAuth for {{.ID}}?">Disconnect OAuth</button></form>{{else}}<form method="post" action="/admin/oauth/{{.ID}}/start"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button type="submit" class="w-full rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Connect OAuth</button></form>{{end}}</div>{{end}}
-</section>{{end}}</div>
-{{if .Editable}}<div class="mt-6 rounded-2xl border border-neutral-800/80 bg-neutral-900/50 p-5"><h3 class="mb-3 text-sm font-semibold uppercase tracking-wider text-neutral-300">Add provider</h3><form class="flex flex-wrap items-center gap-2.5" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input name="provider_id" placeholder="provider id" required><input name="protocol" placeholder="openai | anthropic | gemini" required><input class="min-w-[200px] flex-1" name="base_url" placeholder="https://api.example.com" required><select name="enabled"><option value="true" selected>enabled</option><option value="false">disabled</option></select><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit" class="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-sky-400">Add provider</button></form></div>{{end}}
-</section>
-
-<section class="py-12 md:py-16">
-<div class="mb-6"><h2 class="scroll-mt-24 text-2xl font-bold tracking-tight text-white" id="defaults">Protocol defaults</h2><p class="mt-1 text-sm text-neutral-400">Fallback provider per protocol when no explicit model route matches.</p></div>
-<div class="flex flex-col gap-3 md:flex-row">{{range .Defaults}}<div class="card flex-1 rounded-2xl border border-neutral-800/90 bg-neutral-900/70 p-5 transition-all duration-300 hover:flex-[1.35] hover:border-neutral-600"><div class="mb-3 flex items-center justify-between gap-4"><span class="text-xs font-semibold uppercase tracking-wider text-neutral-400">{{.Protocol}}</span><strong class="text-sm text-white">{{if .ProviderID}}{{.ProviderID}}{{else}}none{{end}}</strong></div>{{if $.Editable}}<form class="flex flex-wrap items-center gap-2" hx-post="/admin/defaults" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="protocol" value="{{.Protocol}}"><input class="min-w-[160px] flex-1 text-xs" name="provider_id" value="{{.ProviderID}}" placeholder="provider id (blank clears)"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit" class="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Apply</button></form>{{end}}</div>{{end}}</div>
-</section>
-
-<section class="py-12 md:py-16">
-<div class="mb-6"><h2 class="scroll-mt-24 text-2xl font-bold tracking-tight text-white" id="routes">Model routes</h2><p class="mt-1 text-sm text-neutral-400">Ordered failover chains and cross-protocol model aliases.</p></div>
-<div class="grid gap-3">{{range .Routes}}<div class="route rounded-2xl border border-neutral-800/90 bg-neutral-900/60 p-5 transition hover:border-neutral-700"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-base font-semibold text-white">{{.Model}}</strong></div><ul class="my-3 flex flex-wrap gap-2">{{range .Targets}}<li class="rounded-full border border-neutral-700/80 bg-neutral-950 px-3 py-1 text-xs text-neutral-300">{{.}}</li>{{end}}</ul>{{if $.Editable}}<div class="mt-3 flex flex-wrap items-center gap-2"><form class="flex flex-1 flex-wrap items-center gap-2" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="model" value="{{.Model}}"><input class="min-w-[200px] flex-1 text-xs" name="targets" value="{{.TargetSpec}}" aria-label="route targets"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit" class="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 transition hover:bg-sky-400">Apply</button></form><form hx-post="/admin/routes/delete" hx-confirm="Delete route {{.Model}}?" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="model" value="{{.Model}}"><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button class="danger rounded-lg border border-red-900/80 bg-red-950/60 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-900">Delete</button></form></div>{{end}}</div>{{else}}<div class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-400">No model-specific routes configured.</div>{{end}}</div>
-{{if .Editable}}<div class="mt-6 rounded-2xl border border-neutral-800/80 bg-neutral-900/50 p-5"><h3 class="mb-3 text-sm font-semibold uppercase tracking-wider text-neutral-300">Add route</h3><form class="flex flex-wrap items-center gap-2.5" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input name="model" placeholder="model" required><input class="min-w-[200px] flex-1" name="targets" placeholder="provider[:upstream-model], ..." required><span class="htmx-indicator spinner" role="status" aria-label="working"></span><button type="submit" class="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-sky-400">Add route</button></form></div>{{else}}<p class="mt-4 text-sm text-neutral-400">Catalog editing requires SQLite persistence.</p>{{end}}
-</section>
-
-<footer class="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-neutral-800/80 pt-8 text-xs text-neutral-500">
-<span>kokekokkor · transparent LLM gateway</span>
-<span>HTMX v4 · Tailwind v4 · secrets are never rendered</span>
-</footer>
-</main></body></html>`
+func truncateUTF8(s string, maxRunes int) string {
+	if utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	count := 0
+	for idx := range s {
+		if count == maxRunes {
+			return s[:idx] + "..."
+		}
+		count++
+	}
+	return s
+}
 
 const adminSessionCookie = "kokekokkor_admin_session"
 const maxAdminFormBodyBytes = 1 << 20
 const maxAdminSessions = 64
-const adminContentSecurityPolicy = "default-src 'none'; script-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
+const adminContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
 
 type sessionContextKey struct{}
 
@@ -965,8 +1309,6 @@ func requestIsHTTPS(r *http.Request) bool {
 	return strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
 }
 
-var loginTemplate = template.Must(template.New("admin-login").Parse(`<!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kokekokkor admin login</title><script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.18"></script><style>:root{color-scheme:dark}body{font-family:'Satoshi',ui-sans-serif,system-ui,-apple-system,sans-serif;background:#07080a}.ambient-mesh{background-image:radial-gradient(ellipse 75% 50% at 50% 0%,rgba(56,189,248,.14),transparent 65%)}.error{color:#fca5a5}</style></head><body class="ambient-mesh min-h-screen bg-[#07080a] text-neutral-100 antialiased"><div class="mx-auto max-w-md px-6 py-[14vh]"><div class="mb-6 text-center"><h1 class="text-3xl font-bold tracking-tight text-white">kokekokkor</h1><p class="mt-1.5 text-sm text-neutral-400">Gateway administration</p></div><form method="post" action="/admin/login" class="grid gap-4 rounded-2xl border border-neutral-800/90 bg-neutral-900/75 p-6 shadow-2xl backdrop-blur-xl"><label class="grid gap-2 text-xs font-medium uppercase tracking-wider text-neutral-400">Password <input type="password" name="password" autocomplete="current-password" required autofocus class="rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-100 focus:border-sky-400 focus:outline-none"></label>{{if .Message}}<div class="error rounded-xl border border-red-900/80 bg-red-950/70 px-3.5 py-2.5 text-sm" role="alert">{{.Message}}</div>{{end}}<button type="submit" class="rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-neutral-950 transition hover:bg-sky-400">Sign in</button></form></div></body></html>`))
-
 // Authenticator scopes already-wired protocol handlers behind gateway auth.
 type Authenticator interface {
 	WrapBearer(http.Handler) http.Handler
@@ -1003,8 +1345,9 @@ const (
 )
 
 type Exchanger struct {
-	client *http.Client
-	now    func() time.Time
+	client      *http.Client
+	now         func() time.Time
+	antigravity antigravityOAuthEndpoints
 }
 
 func NewExchanger(client *http.Client) *Exchanger {
@@ -1015,24 +1358,49 @@ func NewExchanger(client *http.Client) *Exchanger {
 }
 
 func (e *Exchanger) Exchange(ctx context.Context, provider domainoauth.Provider, request dto.ExchangeRequest) (domainoauth.TokenSet, error) {
-	return e.exchangeForm(ctx, provider.TokenURL, url.Values{
+	form := url.Values{
 		"grant_type":    {"authorization_code"},
 		"client_id":     {provider.ClientID},
 		"code":          {request.Code},
 		"code_verifier": {request.CodeVerifier},
 		"redirect_uri":  {request.RedirectURI},
-	})
+	}
+	if provider.ClientSecret != "" {
+		form.Set("client_secret", provider.ClientSecret)
+	}
+	tokens, err := e.exchangeForm(ctx, provider.TokenURL, form)
+	if err != nil {
+		return domainoauth.TokenSet{}, err
+	}
+	if provider.PostExchangeKind == "antigravity" {
+		tokens = e.enrichAntigravity(ctx, tokens)
+	}
+	return tokens, nil
 }
 
 func (e *Exchanger) Refresh(ctx context.Context, provider domainoauth.Provider, current domainoauth.TokenSet) (domainoauth.TokenSet, error) {
 	if strings.TrimSpace(current.RefreshToken) == "" {
 		return domainoauth.TokenSet{}, fmt.Errorf("OAuth refresh token must not be empty")
 	}
-	return e.exchangeForm(ctx, provider.TokenURL, url.Values{
+	form := url.Values{
 		"grant_type":    {"refresh_token"},
 		"client_id":     {provider.ClientID},
 		"refresh_token": {current.RefreshToken},
-	})
+	}
+	if provider.ClientSecret != "" {
+		form.Set("client_secret", provider.ClientSecret)
+	}
+	tokens, err := e.exchangeForm(ctx, provider.TokenURL, form)
+	if err != nil {
+		return domainoauth.TokenSet{}, err
+	}
+	if tokens.Email == "" {
+		tokens.Email = current.Email
+	}
+	if tokens.ProjectID == "" {
+		tokens.ProjectID = current.ProjectID
+	}
+	return tokens, nil
 }
 
 func (e *Exchanger) exchangeForm(ctx context.Context, tokenURL string, form url.Values) (domainoauth.TokenSet, error) {
@@ -1193,14 +1561,21 @@ func (h *oauthCallbackHandler) callback(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusBadRequest, "OAuth provider rejected the authorization request")
 		return
 	}
-	_, err := h.service.Complete(r.Context(), provider, r.URL.Query().Get("state"), r.URL.Query().Get("code"), h.callbackURL(providerID))
+	tokens, err := h.service.Complete(r.Context(), provider, r.URL.Query().Get("state"), r.URL.Query().Get("code"), h.callbackURL(providerID))
 	if err != nil {
 		h.logFailure(r, providerID, "callback", err)
 		writeError(w, http.StatusBadRequest, "OAuth authorization could not be completed")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "connected", "provider": providerID})
+	res := map[string]string{"status": "connected", "provider": providerID}
+	if tokens.Email != "" {
+		res["email"] = tokens.Email
+	}
+	if tokens.ProjectID != "" {
+		res["project_id"] = tokens.ProjectID
+	}
+	_ = json.NewEncoder(w).Encode(res)
 }
 
 func (h *oauthCallbackHandler) logFailure(r *http.Request, providerID, operation string, err error) {
@@ -1243,6 +1618,7 @@ func GenericProfile(options dto.ProfileOptions) (domainoauth.Provider, error) {
 	provider := domainoauth.Provider{
 		ID:                  strings.TrimSpace(options.ProviderID),
 		ClientID:            strings.TrimSpace(options.ClientID),
+		ClientSecret:        strings.TrimSpace(options.ClientSecret),
 		AuthorizationURL:    strings.TrimSpace(options.AuthorizationURL),
 		TokenURL:            strings.TrimSpace(options.TokenURL),
 		Scopes:              append([]string(nil), options.Scopes...),
