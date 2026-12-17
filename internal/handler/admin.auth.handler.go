@@ -39,14 +39,23 @@ type loginFailure struct {
 	resetAt time.Time
 }
 
+// AdminPasswordStore backs first-run admin password setup when no static
+// password was configured through the environment.
+type AdminPasswordStore interface {
+	HasPassword() bool
+	Verify(password string) bool
+	Set(password string) error
+}
+
 type SessionAuth struct {
-	password   string
-	ttl        time.Duration
-	next       http.Handler
-	now        func() time.Time
-	mu         sync.Mutex
-	mutationMu sync.Mutex
-	sessions   map[string]adminSession
+	password      string
+	passwordStore AdminPasswordStore
+	ttl           time.Duration
+	next          http.Handler
+	now           func() time.Time
+	mu            sync.Mutex
+	mutationMu    sync.Mutex
+	sessions      map[string]adminSession
 	// loginsSinceSweep amortizes the O(n) expiry scan across logins.
 	loginsSinceSweep int
 	// failures throttles password guessing per client address; the map is
@@ -70,15 +79,40 @@ const (
 	adminFailureScanInterval = 32
 )
 
-func NewSessionAuth(password string, ttl time.Duration, next http.Handler) *SessionAuth {
-	return &SessionAuth{
-		password: password,
-		ttl:      ttl,
-		next:     next,
-		now:      time.Now,
-		sessions: make(map[string]adminSession),
-		failures: make(map[string]loginFailure),
+func NewSessionAuth(password string, ttl time.Duration, next http.Handler, passwordStores ...AdminPasswordStore) *SessionAuth {
+	var store AdminPasswordStore
+	if len(passwordStores) > 0 {
+		store = passwordStores[0]
 	}
+	return &SessionAuth{
+		password:      password,
+		passwordStore: store,
+		ttl:           ttl,
+		next:          next,
+		now:           time.Now,
+		sessions:      make(map[string]adminSession),
+		failures:      make(map[string]loginFailure),
+	}
+}
+
+func (a *SessionAuth) setupRequired() bool {
+	if a.password != "" {
+		return false
+	}
+	if a.passwordStore == nil {
+		return false
+	}
+	return !a.passwordStore.HasPassword()
+}
+
+func (a *SessionAuth) verifyPassword(password string) bool {
+	if a.password != "" {
+		return secretEqual(password, a.password)
+	}
+	if a.passwordStore != nil {
+		return a.passwordStore.Verify(password)
+	}
+	return false
 }
 
 func (a *SessionAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +131,22 @@ func (a *SessionAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			a.renderLogin(w, http.StatusOK, "")
 		case http.MethodPost:
 			a.login(w, r)
+		default:
+			writeMethodNotAllowed(w, "GET, HEAD, POST")
+		}
+		return
+	}
+
+	if r.URL.Path == "/admin/setup" {
+		switch r.Method {
+		case http.MethodGet:
+			if !a.setupRequired() {
+				http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+				return
+			}
+			a.renderLogin(w, http.StatusOK, "")
+		case http.MethodPost:
+			a.setupPassword(w, r)
 		default:
 			writeMethodNotAllowed(w, "GET, HEAD, POST")
 		}
@@ -164,8 +214,12 @@ func (a *SessionAuth) login(w http.ResponseWriter, r *http.Request) {
 		a.renderThrottled(w, retryAfter)
 		return
 	}
+	if a.setupRequired() {
+		a.renderLogin(w, http.StatusConflict, "create an admin password first")
+		return
+	}
 	password := r.Form.Get("password")
-	if !secretEqual(password, a.password) {
+	if !a.verifyPassword(password) {
 		if retryAfter, blocked := a.recordFailure(address, now); blocked {
 			a.renderThrottled(w, retryAfter)
 			return
@@ -174,6 +228,36 @@ func (a *SessionAuth) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.clearFailures(address)
+	a.issueSession(w, r)
+}
+
+func (a *SessionAuth) setupPassword(w http.ResponseWriter, r *http.Request) {
+	if !a.setupRequired() {
+		http.Error(w, "admin password is already configured", http.StatusConflict)
+		return
+	}
+	if !parseAdminForm(w, r) {
+		return
+	}
+	password := r.Form.Get("password")
+	confirm := r.Form.Get("confirm_password")
+	if len(password) < 8 {
+		a.renderLogin(w, http.StatusBadRequest, "password must be at least 8 characters")
+		return
+	}
+	if password != confirm {
+		a.renderLogin(w, http.StatusBadRequest, "passwords do not match")
+		return
+	}
+	if err := a.passwordStore.Set(password); err != nil {
+		a.renderLogin(w, http.StatusInternalServerError, "unable to save password")
+		return
+	}
+	a.issueSession(w, r)
+}
+
+func (a *SessionAuth) issueSession(w http.ResponseWriter, r *http.Request) {
+	now := a.now().UTC()
 	token, err := randomToken(32)
 	if err != nil {
 		http.Error(w, "session unavailable", http.StatusInternalServerError)
@@ -355,7 +439,7 @@ func (a *SessionAuth) renderLogin(w http.ResponseWriter, status int, message str
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = web.AdminLogin(model.LoginData{Message: message}).Render(context.Background(), w)
+	_ = web.AdminLogin(model.LoginData{Message: message, Setup: a.setupRequired()}).Render(context.Background(), w)
 }
 
 func setAdminSecurityHeaders(header http.Header) {

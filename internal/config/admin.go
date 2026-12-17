@@ -31,8 +31,5 @@ func LoadAdmin(gatewayAPIKey string) Admin {
 	if password == "" {
 		password = gatewayAPIKey
 	}
-	if password == "" {
-		password = DefaultAdminPassword
-	}
 	return Admin{Enabled: true, Password: password, SessionTTL: defaultAdminSessionTTL}
 }

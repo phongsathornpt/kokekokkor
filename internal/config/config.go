@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -24,10 +25,19 @@ type (
 )
 
 func Load() (Config, error) {
+	dataDir, dataDirErr := EnsureDataDir()
+	if dataDirErr != nil {
+		dataDir = ""
+	}
+	databaseDSN := strings.TrimSpace(os.Getenv("KOKEKOKKOR_DATABASE_DSN"))
+	if databaseDSN == "" && dataDir != "" {
+		databaseDSN = filepath.Join(dataDir, "kokekokkor.db")
+	}
 	cfg := Config{
 		HTTP:              HTTP{Addr: envOr("KOKEKOKKOR_ADDR", ":8080"), ShutdownTimeout: loadDurationEnv("KOKEKOKKOR_SHUTDOWN_TIMEOUT", 15*time.Second)},
 		GatewayAPIKey:     os.Getenv("KOKEKOKKOR_API_KEY"),
-		DatabaseDSN:       os.Getenv("KOKEKOKKOR_DATABASE_DSN"),
+		DatabaseDSN:       databaseDSN,
+		DataDir:           dataDir,
 		DefaultProviderID: os.Getenv("KOKEKOKKOR_DEFAULT_PROVIDER_ID"),
 		ModelRoutes:       make(map[string][]ModelRouteTarget),
 		Anthropic: Anthropic{

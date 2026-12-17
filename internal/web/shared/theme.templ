@@ -1,0 +1,123 @@
+package shared
+
+// ThemeStyles defines Catppuccin palette tokens and density variables. Themes
+// and densities are switched via html[data-theme] / html[data-density].
+templ ThemeStyles() {
+	<style>
+		html[data-theme="mocha"], :root {
+			color-scheme: dark;
+			--ctp-crust: #11111b; --ctp-mantle: #181825; --ctp-base: #1e1e2e;
+			--ctp-surface0: #313244; --ctp-surface1: #45475a; --ctp-surface2: #585b70;
+			--ctp-overlay0: #6c7086; --ctp-overlay1: #7f849c; --ctp-overlay2: #9399b2;
+			--ctp-subtext0: #a6adc8; --ctp-subtext1: #bac2de; --ctp-text: #cdd6f4;
+			--ctp-blue: #89b4fa; --ctp-sapphire: #74c7ec; --ctp-lavender: #b4befe;
+			--ctp-green: #a6e3a1; --ctp-yellow: #f9e2af; --ctp-red: #f38ba8; --ctp-maroon: #eba0ac;
+			--ctp-yellow-shade: #f9e2af; --ctp-green-shade: #a6e3a1;
+			--ctp-accent-from: #89b4fa; --ctp-accent-to: #74c7ec;
+			--ctp-accent-hover-from: #b4befe; --ctp-accent-hover-to: #89b4fa;
+			--ctp-on-accent: #11111b; --ctp-light-fg: #11111b;
+			--ctp-blue-ink: #89b4fa; --ctp-lavender-ink: #b4befe; --ctp-green-ink: #a6e3a1;
+			--ctp-yellow-ink: #f9e2af; --ctp-red-ink: #f38ba8;
+			--ctp-body: #a6adc8; --ctp-muted: #9399b2; --ctp-placeholder: #7f849c;
+		}
+		html[data-theme="macchiato"] {
+			color-scheme: dark;
+			--ctp-crust: #181926; --ctp-mantle: #1e2030; --ctp-base: #24273a;
+			--ctp-surface0: #363a4f; --ctp-surface1: #494d64; --ctp-surface2: #5b6078;
+			--ctp-overlay0: #6e738d; --ctp-overlay1: #8087a2; --ctp-overlay2: #939ab7;
+			--ctp-subtext0: #a5adcb; --ctp-subtext1: #b8c0e0; --ctp-text: #cad3f5;
+			--ctp-blue: #8aadf4; --ctp-sapphire: #7dc4e4; --ctp-lavender: #b7bdf8;
+			--ctp-green: #a6da95; --ctp-yellow: #eed49f; --ctp-red: #ed8796; --ctp-maroon: #ee99a0;
+			--ctp-accent-from: #8aadf4; --ctp-accent-to: #7dc4e4;
+			--ctp-accent-hover-from: #b7bdf8; --ctp-accent-hover-to: #8aadf4;
+			--ctp-on-accent: #181926; --ctp-light-fg: #181926;
+			--ctp-blue-ink: #8aadf4; --ctp-lavender-ink: #b7bdf8; --ctp-green-ink: #a6da95;
+			--ctp-yellow-ink: #eed49f; --ctp-red-ink: #ed8796;
+			--ctp-body: #a5adcb; --ctp-muted: #939ab7; --ctp-placeholder: #8087a2;
+		}
+		html[data-theme="frappe"] {
+			color-scheme: dark;
+			--ctp-crust: #232634; --ctp-mantle: #292c3c; --ctp-base: #303446;
+			--ctp-surface0: #414559; --ctp-surface1: #51576d; --ctp-surface2: #626880;
+			--ctp-overlay0: #737994; --ctp-overlay1: #838ba7; --ctp-overlay2: #949cbb;
+			--ctp-subtext0: #a5adce; --ctp-subtext1: #b5bfe2; --ctp-text: #c6d0f5;
+			--ctp-blue: #8caaee; --ctp-sapphire: #85c1dc; --ctp-lavender: #babbf1;
+			--ctp-green: #a6d189; --ctp-yellow: #e5c890; --ctp-red: #e78284; --ctp-maroon: #ea999c;
+			--ctp-accent-from: #8caaee; --ctp-accent-to: #85c1dc;
+			--ctp-accent-hover-from: #babbf1; --ctp-accent-hover-to: #8caaee;
+			--ctp-on-accent: #232634; --ctp-light-fg: #232634;
+			--ctp-blue-ink: #8caaee; --ctp-lavender-ink: #babbf1; --ctp-green-ink: #a6d189;
+			--ctp-yellow-ink: #e5c890; --ctp-red-ink: #e78284;
+			--ctp-body: #a5adce; --ctp-muted: #949cbb; --ctp-placeholder: #838ba7;
+		}
+		html[data-theme="latte"] {
+			color-scheme: light;
+			--ctp-crust: #dce0e8; --ctp-mantle: #e6e9ef; --ctp-base: #eff1f5;
+			--ctp-surface0: #ccd0da; --ctp-surface1: #bcc0cc; --ctp-surface2: #acb0be;
+			--ctp-overlay0: #9ca0b0; --ctp-overlay1: #8c8fa1; --ctp-overlay2: #7c7f93;
+			--ctp-subtext0: #6c6f85; --ctp-subtext1: #5c5f77; --ctp-text: #4c4f69;
+			--ctp-blue: #1e66f5; --ctp-sapphire: #209fb5; --ctp-lavender: #7287fd;
+			--ctp-green: #40a02b; --ctp-yellow: #df8e1d; --ctp-red: #d20f39; --ctp-maroon: #e64553;
+			--ctp-accent-from: #1e66f5; --ctp-accent-to: #0e7490;
+			--ctp-accent-hover-from: #4c5fd7; --ctp-accent-hover-to: #0b6b84;
+			--ctp-on-accent: #ffffff; --ctp-light-fg: #11111b;
+			--ctp-blue-ink: #184fc0; --ctp-lavender-ink: #3f51c9; --ctp-green-ink: #0f6b2b;
+			--ctp-yellow-ink: #7a4a0a; --ctp-red-ink: #b42318;
+			--ctp-body: #5a5d72; --ctp-muted: #55586d; --ctp-placeholder: #5c5f77;
+		}
+		:root, html[data-density="comfortable"] {
+			--space-card: 1.25rem; --space-card-sm: 1rem;
+			--gap-grid: 1rem; --gap-grid-sm: .75rem;
+			--space-section: 2.25rem;
+			--control-px: .75rem; --control-py: .55rem;
+			--sidebar-width: 15rem;
+		}
+		html[data-density="compact"] {
+			--space-card: .875rem; --space-card-sm: .75rem;
+			--gap-grid: .625rem; --gap-grid-sm: .5rem;
+			--space-section: 1.5rem;
+			--control-px: .6rem; --control-py: .38rem;
+			--sidebar-width: 14.5rem;
+		}
+		html[data-density="spacious"] {
+			--space-card: 1.5rem; --space-card-sm: 1.25rem;
+			--gap-grid: 1.25rem; --gap-grid-sm: 1rem;
+			--space-section: 2.75rem;
+			--control-px: .85rem; --control-py: .65rem;
+			--sidebar-width: 16rem;
+		}
+		html[data-theme="latte"] body {
+			background-image: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(30,102,245,.10), transparent 62%);
+		}
+		select[data-theme-select] option,
+		select[data-density-select] option {
+			background-color: var(--ctp-mantle);
+			color: var(--ctp-text);
+		}
+		@media (max-width: 1279px) {
+			[data-responsive-table] { display: block; width: 100%; min-width: 0; }
+			[data-responsive-table] thead { display: none; }
+			[data-responsive-table] tbody { display: block; }
+			[data-responsive-table] tr[data-provider-row] > td { display: block; min-width: 0; padding: 0; }
+			[data-responsive-table] tr[data-provider-row]:not(.hidden) {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) auto;
+				gap: .55rem .75rem;
+				padding: .95rem 1rem;
+				border-bottom: 1px solid color-mix(in srgb, var(--ctp-surface0) 50%, transparent);
+			}
+			[data-responsive-table] tr[data-provider-row]:last-child {
+				border-bottom: 0;
+			}
+			[data-responsive-table] tr[data-provider-row] [data-cell="provider"] { grid-column: 1; grid-row: 1; min-width: 0; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="status"] { grid-column: 2; grid-row: 1; align-self: center; justify-self: end; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="endpoint"],
+			[data-responsive-table] tr[data-provider-row] [data-cell="credentials"],
+			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] { grid-column: 1 / -1; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="endpoint"] > div { max-width: none; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] > div { justify-content: flex-start; }
+			[data-responsive-table] tr[data-editor-row]:not(.hidden) { display: block; }
+			[data-responsive-table] tr[data-editor-row] > td { display: block; padding: .9rem 1rem; }
+		}
+	</style>
+}

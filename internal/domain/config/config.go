@@ -15,6 +15,7 @@ type Config struct {
 	HTTP              HTTP
 	GatewayAPIKey     string
 	DatabaseDSN       string
+	DataDir           string
 	Providers         []OpenAICompatible
 	DefaultProviderID string
 	ModelRoutes       map[string][]ModelRouteTarget

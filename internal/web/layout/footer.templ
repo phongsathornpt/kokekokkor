@@ -1,8 +1,27 @@
 package layout
 
+import "github.com/phongsathornpt/kokekokkor/internal/web/shared"
+
 templ Footer() {
-	<footer class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#313244]/70 pt-8 text-xs text-[#9399b2]">
-		<span>kokekokkor · transparent LLM gateway</span>
-		<span>HTMX v4 · Tailwind v4 · offline embedded assets</span>
+	<footer class="mt-12">
+		<div class="flex flex-col gap-4 rounded-2xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/55 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+			<div class="flex min-w-0 items-center gap-3">
+				<span class="inline-flex h-9 w-9 flex-none items-center justify-center rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)] text-[var(--ctp-blue-ink)] shadow-[inset_0_1px_0_rgba(205,214,244,0.06)]" aria-hidden="true">
+					@shared.IconLogo("h-4 w-4")
+				</span>
+				<div class="min-w-0">
+					<div class="text-[13px] font-semibold tracking-tight text-[var(--ctp-text)]">kokekokkor</div>
+					<div class="mt-0.5 text-[11px] leading-snug text-[var(--ctp-muted)]">Transparent LLM gateway</div>
+				</div>
+			</div>
+			<div class="flex flex-wrap items-center gap-1.5 text-[10px] font-medium">
+				<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 px-2.5 py-1 text-[var(--ctp-green-ink)]">
+					@shared.Dot("ok", "")
+					<span>Offline embedded assets</span>
+				</span>
+				<span class="inline-flex items-center rounded-full border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 px-2.5 py-1 font-mono text-[var(--ctp-muted)]">HTMX v4</span>
+				<span class="inline-flex items-center rounded-full border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 px-2.5 py-1 font-mono text-[var(--ctp-muted)]">Tailwind v4</span>
+			</div>
+		</div>
 	</footer>
 }

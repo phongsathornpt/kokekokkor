@@ -24,14 +24,46 @@ templ CSRF(token string) {
 	<input type="hidden" name="csrf_token" value={ token }/>
 }
 
+templ IconTile(tone string) {
+	<span class={ "inline-flex h-9 w-9 flex-none items-center justify-center rounded-xl " + IconTileClass(tone) } aria-hidden="true">{ children... }</span>
+}
+
+templ ThemeControls() {
+	<div class="flex items-center gap-1.5">
+		<label class="flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-base)]/50 pl-2.5 pr-2 shadow-[inset_0_1px_0_rgba(205,214,244,0.04)] transition-colors hover:border-[var(--ctp-surface1)] focus-within:border-[var(--ctp-blue)] focus-within:ring-2 focus-within:ring-[var(--ctp-blue-ink)]/20">
+			<span class="hidden select-none text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)] lg:inline">Theme</span>
+			<span class="relative flex w-[76px] items-center">
+				<select data-theme-select aria-label="Theme" class="h-8 w-full cursor-pointer appearance-none bg-transparent text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none">
+					<option value="mocha">Mocha</option>
+					<option value="macchiato">Macchiato</option>
+					<option value="frappe">Frappé</option>
+					<option value="latte">Latte</option>
+				</select>
+				@IconChevron("pointer-events-none absolute right-0 h-3 w-3 text-[var(--ctp-muted)]")
+			</span>
+		</label>
+		<label class="flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-base)]/50 pl-2.5 pr-2 shadow-[inset_0_1px_0_rgba(205,214,244,0.04)] transition-colors hover:border-[var(--ctp-surface1)] focus-within:border-[var(--ctp-blue)] focus-within:ring-2 focus-within:ring-[var(--ctp-blue-ink)]/20">
+			<span class="hidden select-none text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)] lg:inline">Density</span>
+			<span class="relative flex w-[86px] items-center">
+				<select data-density-select aria-label="Density" class="h-8 w-full cursor-pointer appearance-none bg-transparent text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none">
+					<option value="comfortable">Comfortable</option>
+					<option value="compact">Compact</option>
+					<option value="spacious">Spacious</option>
+				</select>
+				@IconChevron("pointer-events-none absolute right-0 h-3 w-3 text-[var(--ctp-muted)]")
+			</span>
+		</label>
+	</div>
+}
+
 templ CopyButton(value, label string) {
-	<button type="button" data-copy={ value } aria-label={ label } title={ label } class="shrink-0 rounded-md border border-[#313244] bg-[#181825] px-2 py-1 font-sans text-[10px] font-medium text-[#bac2de] transition-colors hover:border-[#45475a] hover:bg-[#313244] hover:text-[#cdd6f4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55">Copy</button>
+	<button type="button" data-copy={ value } aria-label={ label } title={ label } class="shrink-0 rounded-md border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 font-sans text-[10px] font-medium text-[var(--ctp-subtext1)] transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-surface0)] hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Copy</button>
 }
 
 templ PageHeader(eyebrow, title, description string) {
 	<div class="mb-6">
 		<div class={ EyebrowClass }>{ eyebrow }</div>
-		<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[#cdd6f4]">{ title }</h1>
-		<p class="mt-1 text-sm text-[#a6adc8]">{ description }</p>
+		<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">{ title }</h1>
+		<p class="mt-1 text-sm text-[var(--ctp-body)]">{ description }</p>
 	</div>
 }

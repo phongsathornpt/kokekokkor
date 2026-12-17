@@ -6,152 +6,224 @@ import (
 )
 
 templ Page(data model.OverviewData) {
-	<section class="border-b border-[#313244]/70 pb-9">
+	<section class="mb-6 flex flex-wrap items-end justify-between gap-[var(--gap-grid)]">
 		<div class="max-w-2xl">
 			<div class={ shared.EyebrowClass }>Overview</div>
-			<h1 class="mt-3 text-[2rem] font-semibold leading-[1.08] tracking-[-0.03em] text-[#cdd6f4] md:text-[2.55rem]">Control plane for model routing and local interception.</h1>
-			<p class="mt-3.5 max-w-[62ch] text-sm leading-relaxed text-[#a6adc8]">Configure upstream providers, ordered fallback routes, and IDE MITM interception without exposing stored credentials.</p>
-			<div class="mt-5 flex flex-wrap items-center gap-1.5">
-				<span class={ shared.CodeChipClass }>/v1/chat/completions</span>
-				<span class={ shared.CodeChipClass }>/v1/messages</span>
-				<span class={ shared.CodeChipClass }>/v1beta</span>
-			</div>
+			<h1 class="mt-2 text-[26px] font-semibold tracking-tight text-[var(--ctp-text)]">Gateway overview</h1>
+			<p class="mt-1 text-sm text-[var(--ctp-body)]">Control plane for model routing and local interception.</p>
 		</div>
-		<div class="mt-8 grid grid-cols-2 gap-3 xl:grid-cols-4">
-			<a href="/admin/providers" hx-boost="true" hx-push-url="true" class={ shared.PanelClass(true, "p-4") }>
-				<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-[#a6adc8]"><span>Providers</span>@shared.Dot(shared.Tone(len(data.Providers) > 0, "ok", ""), "")</div>
-				<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-[#cdd6f4]">{ data.ProviderEnabled }<span class="text-base font-normal text-[#9399b2]">/{ data.ProviderTotal }</span></div>
-				if data.KeyConfigured == 1 {
-					<p class="mt-2.5 text-[11px] text-[#a6adc8]">1 key configured · { data.OAuthConnected } OAuth connected</p>
-				} else {
-					<p class="mt-2.5 text-[11px] text-[#a6adc8]">{ data.KeyConfigured } keys configured · { data.OAuthConnected } OAuth connected</p>
-				}
-			</a>
-			<a href="/admin/routes" hx-boost="true" hx-push-url="true" class={ shared.PanelClass(true, "p-4") }>
-				<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-[#a6adc8]"><span>Defaults</span>@shared.Dot(shared.Tone(data.DefaultSet == data.DefaultTotal, "ok", "warn"), "")</div>
-				<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-[#cdd6f4]">{ data.DefaultSet }<span class="text-base font-normal text-[#9399b2]">/{ data.DefaultTotal }</span></div>
-				<p class="mt-2.5 text-[11px] text-[#a6adc8]">Protocol targets</p>
-			</a>
-			<a href="/admin/routes#routes" hx-boost="true" hx-push-url="true" class={ shared.PanelClass(true, "p-4") }>
-				<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-[#a6adc8]"><span>Routes</span>@shared.Dot(shared.Tone(data.RouteTotal > 0, "ok", ""), "")</div>
-				<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-[#cdd6f4]">{ data.RouteTotal }</div>
-				<p class="mt-2.5 text-[11px] text-[#a6adc8]">Failover chains</p>
-			</a>
-			if data.MITMConfigured {
-				<a href="/admin/mitm" hx-boost="true" hx-push-url="true" class={ shared.PanelClass(true, "p-4") }>
-					<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-[#a6adc8]"><span>MITM</span>@shared.Dot(shared.Tone(data.MITMRunning, "ok", shared.Tone(data.MITMCertExists, "warn", "")), "")</div>
-					<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-[#cdd6f4]">
-						if data.MITMRunning {
-							Active
-						} else {
-							Idle
-						}
-					</div>
-					<p class="mt-2.5 text-[11px] text-[#a6adc8]">
-						if data.MITMCertTrusted {
-							CA trusted
-						} else if data.MITMCertExists {
-							CA untrusted
-						} else {
-							CA not minted
-						}
-					</p>
-				</a>
-			} else {
-				<div class={ shared.PanelClass(false, "p-4 opacity-70") }>
-					<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-[#a6adc8]"><span>MITM</span>@shared.Dot("", "")</div>
-					<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-[#a6adc8]">Off</div>
-					<p class="mt-2.5 text-[11px] text-[#9399b2]">Not configured</p>
-				</div>
-			}
+		<div class="flex flex-wrap items-center gap-1.5">
+			<span class={ shared.CodeChipClass }>/v1/chat/completions</span>
+			<span class={ shared.CodeChipClass }>/v1/messages</span>
+			<span class={ shared.CodeChipClass }>/v1beta</span>
 		</div>
 	</section>
 
-	<section class="py-9">
-		<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
-			<div>
-				<h2 class="text-lg font-semibold tracking-tight text-[#cdd6f4]" id="providers">Configured Providers</h2>
-				<p class="mt-1 text-xs text-[#a6adc8]">Live status overview. Open Providers to edit endpoints, credentials, or run reachability checks.</p>
+	<section class="grid items-start gap-[var(--gap-grid)] lg:grid-cols-12">
+		<div class={ shared.PanelClass(false, "p-[var(--space-card)] lg:col-span-8") }>
+			<div class="flex flex-wrap items-start justify-between gap-4">
+				<div class="min-w-0 flex-1">
+					<div class="text-xs font-medium text-[var(--ctp-body)]">Routing readiness</div>
+					<div class="mt-2 flex items-end gap-2">
+						<span class="text-[38px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">{ data.ProviderEnabled }<span class="text-xl font-normal text-[var(--ctp-muted)]"> / { data.ProviderTotal }</span></span>
+						<span class="mb-1 text-xs text-[var(--ctp-body)]">providers enabled</span>
+					</div>
+					<p class="mt-2 text-xs text-[var(--ctp-body)]">Upstream availability and fallback readiness.</p>
+				</div>
+				<span class={ "inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium ", shared.Tone(data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 text-[var(--ctp-yellow-ink)]") }>
+					@shared.Dot(shared.Tone(data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal, "ok", "warn"), "")
+					if data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal {
+						<span>Routing ready</span>
+					} else {
+						<span>Defaults needed</span>
+					}
+				</span>
 			</div>
-			<a href="/admin/providers" hx-boost="true" hx-push-url="true" class={ shared.ButtonClass("primary", "") }>Manage Providers</a>
-		</div>
-		<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-			if len(data.Providers) == 0 {
-				@shared.EmptyState("col-span-full") {
-					No providers configured yet. Open <a href="/admin/providers" hx-boost="true" hx-push-url="true" class="text-[#89b4fa] underline underline-offset-2">Providers</a> to add one.
-				}
-			} else {
-				for _, p := range data.Providers {
-					<section class={ shared.PanelClass(true, "card overflow-hidden p-5") } data-provider-id={ p.ID }>
-						<div class="flex items-center justify-between gap-3">
-							<div class="flex items-center gap-2.5">@shared.Dot(shared.Tone(p.Enabled, "ok", ""), "")<strong class="text-sm font-semibold text-[#cdd6f4]">{ p.ID }</strong></div>
-							@shared.Pill("") { { p.Protocol } }
+
+			<div class="mt-6 grid gap-3">
+				<div class="flex items-center justify-between text-xs">
+					<span class="font-medium text-[var(--ctp-subtext1)]">Protocol readiness</span>
+					<span class="font-mono text-[11px] text-[var(--ctp-muted)]">{ data.DefaultSet }/{ data.DefaultTotal } configured</span>
+				</div>
+				for _, d := range data.Defaults {
+					<div>
+						<div class="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
+							<span class="font-mono uppercase tracking-wider text-[var(--ctp-body)]">{ d.Protocol }</span>
+							if d.ProviderID != "" {
+								<span class="truncate font-mono text-[var(--ctp-subtext1)]">{ d.ProviderID }</span>
+							} else {
+								<span class="font-mono text-[var(--ctp-muted)]">unassigned</span>
+							}
 						</div>
-						<div class="mt-4 grid gap-2 rounded-xl border border-[#313244]/50 bg-[#11111b]/50 px-3.5 py-3 text-xs">
-							<div class="flex items-center justify-between gap-3">
-								<span class="text-[#a6adc8]">Status</span>
-								<span class={ "font-medium ", shared.Tone(p.Enabled, "text-[#a6e3a1]", "text-[#a6adc8]") }>
+						<div class="h-1.5 overflow-hidden rounded-full bg-[var(--ctp-surface0)]">
+							if d.ProviderID != "" {
+								<div class="h-full w-full rounded-full bg-[var(--ctp-blue)]"></div>
+							} else {
+								<div class="h-full w-0"></div>
+							}
+						</div>
+					</div>
+				}
+			</div>
+		</div>
+
+		<div class="grid gap-[var(--gap-grid-sm)] sm:grid-cols-3 lg:col-span-4 lg:grid-cols-1">
+			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
+				@shared.IconTile("blue") {
+					@shared.IconLock("h-4 w-4")
+				}
+				<div class="min-w-0">
+					<div class="text-[11px] text-[var(--ctp-body)]">API keys</div>
+					<div class="mt-0.5 text-xl font-semibold leading-none text-[var(--ctp-text)]">{ data.KeyConfigured }</div>
+				</div>
+				<span class="ml-auto text-[11px] text-[var(--ctp-muted)]">configured</span>
+			</div>
+			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
+				@shared.IconTile("green") {
+					@shared.IconShieldCheck("h-4 w-4")
+				}
+				<div class="min-w-0">
+					<div class="text-[11px] text-[var(--ctp-body)]">OAuth</div>
+					<div class="mt-0.5 text-xl font-semibold leading-none text-[var(--ctp-text)]">{ data.OAuthConnected }</div>
+				</div>
+				<span class="ml-auto text-[11px] text-[var(--ctp-muted)]">connected</span>
+			</div>
+			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
+				@shared.IconTile(shared.Tone(data.MITMRunning, "green", shared.Tone(data.MITMCertExists, "yellow", "neutral"))) {
+					@shared.IconShield("h-4 w-4")
+				}
+				<div class="min-w-0">
+					<div class="text-[11px] text-[var(--ctp-body)]">MITM</div>
+					<div class="mt-0.5 text-xl font-semibold leading-none text-[var(--ctp-text)]">
+						if data.MITMConfigured {
+							if data.MITMRunning {
+								Active
+							} else {
+								Idle
+							}
+						} else {
+							Off
+						}
+					</div>
+				</div>
+				<span class="ml-auto text-[11px] text-[var(--ctp-muted)]">
+					if data.MITMCertTrusted {
+						CA trusted
+					} else if data.MITMCertExists {
+						CA untrusted
+					} else {
+						not minted
+					}
+				</span>
+			</div>
+		</div>
+	</section>
+
+	<section class="mt-[var(--space-section)] grid items-start gap-[var(--gap-grid)] xl:grid-cols-2">
+		<div class={ shared.PanelClass(false, "p-[var(--space-card)]") }>
+			<div class="mb-4 flex items-center justify-between gap-3">
+				<div>
+					<h2 class="text-base font-semibold tracking-tight text-[var(--ctp-text)]" id="providers">Configured providers</h2>
+					<p class="mt-0.5 text-[11px] text-[var(--ctp-body)]">Live status of upstream endpoints.</p>
+				</div>
+				<a href="/admin/providers" hx-boost="true" hx-push-url="true" class={ shared.ButtonClass("primary", "") }>Manage Providers</a>
+			</div>
+			<div class="grid gap-2.5">
+				if len(data.Providers) == 0 {
+					@shared.EmptyState("") {
+						No providers configured yet. Open <a href="/admin/providers" hx-boost="true" hx-push-url="true" class="text-[var(--ctp-blue-ink)] underline underline-offset-2">Providers</a> to add one.
+					}
+				} else {
+					for _, p := range data.Providers {
+						<section class="card flex min-w-0 items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3" data-provider-id={ p.ID }>
+							@shared.IconTile(shared.Tone(p.Enabled, "blue", "neutral")) {
+								@shared.IconProviders("h-4 w-4")
+							}
+							<div class="min-w-0 flex-1">
+								<div class="flex items-center gap-2">
+									<strong class="truncate text-sm font-semibold text-[var(--ctp-text)]">{ p.ID }</strong>
+									@shared.Pill("") { { p.Protocol } }
+								</div>
+								<code class="mt-1 block truncate font-mono text-[11px] text-[var(--ctp-body)]">{ p.BaseURL }</code>
+							</div>
+							<div class="flex shrink-0 flex-col items-end gap-1 text-[11px]">
+								<span class={ "inline-flex items-center gap-1.5 font-medium ", shared.Tone(p.Enabled, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-body)]") }>
+									@shared.Dot(shared.Tone(p.Enabled, "ok", ""), "")
 									if p.Enabled {
 										enabled
 									} else {
 										disabled
 									}
 								</span>
-							</div>
-							<div class="flex items-center justify-between gap-3">
-								<span class="text-[#a6adc8]">API key</span>
-								<span class="text-[#bac2de]">
+								<span class="text-[var(--ctp-muted)]">
 									if p.APIKey {
-										configured
+										key set
 									} else {
-										not configured
+										no key
 									}
 								</span>
 							</div>
-							<div class="flex items-center justify-between gap-3">
-								<span class="text-[#a6adc8]">OAuth</span>
-								<span class="text-[#bac2de]">
-									if p.OAuthConnected {
-										connected
-									} else if p.OAuthAvailable {
-										not connected
-									} else {
-										unavailable
-									}
-								</span>
-							</div>
-						</div>
-						<div class="mt-3"><code class="block truncate rounded-lg bg-[#11111b]/60 px-2.5 py-1.5 font-mono text-[11px] text-[#bac2de]">{ p.BaseURL }</code></div>
-					</section>
+						</section>
+					}
 				}
-			}
-		</div>
-	</section>
-
-	<section class="border-t border-[#313244]/70 py-9">
-		<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
-			<div>
-				<h2 class="text-lg font-semibold tracking-tight text-[#cdd6f4]">Protocol Defaults &amp; Failover</h2>
-				<p class="mt-1 text-xs text-[#a6adc8]">Default target per wire protocol when no explicit model route matches.</p>
 			</div>
-			<a href="/admin/routes" hx-boost="true" hx-push-url="true" class={ shared.ButtonClass("", "") }>Configure Routes</a>
 		</div>
-		<div class="grid gap-4 sm:grid-cols-3">
-			for _, d := range data.Defaults {
-				<div class={ shared.PanelClass(false, "p-4") }>
-					<div class="flex items-center justify-between">
-						<span class="font-mono text-[11px] uppercase tracking-[0.12em] text-[#a6adc8]">{ d.Protocol }</span>
-						@shared.Dot(shared.Tone(d.ProviderID != "", "ok", "warn"), "")
+
+		<div class={ shared.PanelClass(false, "p-[var(--space-card)]") }>
+			<div class="mb-4">
+				<h2 class="text-base font-semibold tracking-tight text-[var(--ctp-text)]">Shortcuts</h2>
+				<p class="mt-0.5 text-[11px] text-[var(--ctp-body)]">Jump to configuration areas.</p>
+			</div>
+			<div class="grid gap-2.5">
+				<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
+					@shared.IconTile("blue") {
+						@shared.IconProviders("h-4 w-4")
+					}
+					<div class="min-w-0">
+						<div class="text-sm font-medium text-[var(--ctp-text)]">Providers</div>
+						<div class="text-[11px] text-[var(--ctp-body)]">Endpoints, API keys, OAuth connections</div>
 					</div>
-					<div class="mt-2.5 font-mono text-sm font-semibold text-[#cdd6f4]">
-						if d.ProviderID != "" {
-							{ d.ProviderID }
-						} else {
-							<span class="text-[#9399b2]">unassigned</span>
-						}
+				</a>
+				<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
+					@shared.IconTile("purple") {
+						@shared.IconRoutes("h-4 w-4")
+					}
+					<div class="min-w-0">
+						<div class="text-sm font-medium text-[var(--ctp-text)]">Routes &amp; Defaults</div>
+						<div class="text-[11px] text-[var(--ctp-body)]">Protocol fallbacks and ordered model aliases</div>
 					</div>
-				</div>
-			}
+				</a>
+				<a href="/admin/mitm" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
+					@shared.IconTile("green") {
+						@shared.IconShieldCheck("h-4 w-4")
+					}
+					<div class="min-w-0">
+						<div class="text-sm font-medium text-[var(--ctp-text)]">MITM Interception</div>
+						<div class="text-[11px] text-[var(--ctp-body)]">Root CA, hosts overrides, IDE model aliases</div>
+					</div>
+				</a>
+				<a href="/admin/diagnostics" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
+					@shared.IconTile("yellow") {
+						@shared.IconDiagnostics("h-4 w-4")
+					}
+					<div class="min-w-0">
+						<div class="text-sm font-medium text-[var(--ctp-text)]">Diagnostics</div>
+						<div class="text-[11px] text-[var(--ctp-body)]">Runtime metadata and certificate fingerprint</div>
+					</div>
+				</a>
+			</div>
+			<div class="mt-4 flex items-center justify-between border-t border-[var(--ctp-surface0)]/50 pt-3">
+				<span class="text-[11px] text-[var(--ctp-muted)]">
+					if data.RouteTotal == 1 {
+						1 model route
+					} else {
+						{ data.RouteTotal } model routes
+					}
+				</span>
+				<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ctp-blue-ink)] hover:underline">Configure Routes
+					@shared.IconArrowRight("h-3 w-3")
+				</a>
+			</div>
 		</div>
 	</section>
 }
