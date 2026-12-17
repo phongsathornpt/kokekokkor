@@ -156,43 +156,49 @@ func (h *manageableAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 
 func (h *manageableAdminHandler) renderSection(w http.ResponseWriter, r *http.Request, section string) {
 	ctx := r.Context()
-	chrome, err := h.buildChrome(ctx, section)
+	snapshot, err := h.loadSnapshot(ctx)
 	if err != nil {
 		http.Error(w, "admin state unavailable", http.StatusInternalServerError)
 		return
 	}
+	var mitmStatus *domainmitm.Status
+	if h.mitm != nil {
+		status := h.mitm.Status(ctx)
+		mitmStatus = &status
+	}
+	chrome := buildChrome(section, AdminCSRFToken(ctx), snapshot, mitmStatus)
 	var component templ.Component
 	switch section {
 	case "overview":
-		data, buildErr := h.buildOverviewData(ctx)
+		data, buildErr := h.buildOverviewData(ctx, snapshot, mitmStatus)
 		if buildErr != nil {
 			http.Error(w, "admin state unavailable", http.StatusInternalServerError)
 			return
 		}
 		component = web.AdminOverview(chrome, data)
 	case "providers":
-		data, buildErr := h.buildProvidersData(ctx)
+		data, buildErr := h.buildProvidersData(ctx, snapshot)
 		if buildErr != nil {
 			http.Error(w, "admin state unavailable", http.StatusInternalServerError)
 			return
 		}
 		component = web.AdminProviders(chrome, data)
 	case "routes":
-		data, buildErr := h.buildRoutesData(ctx)
+		data, buildErr := h.buildRoutesData(ctx, snapshot)
 		if buildErr != nil {
 			http.Error(w, "admin state unavailable", http.StatusInternalServerError)
 			return
 		}
 		component = web.AdminRoutes(chrome, data)
 	case "mitm":
-		data, buildErr := h.buildMITMData(ctx)
+		data, buildErr := h.buildMITMData(ctx, snapshot, mitmStatus)
 		if buildErr != nil {
 			http.Error(w, "admin state unavailable", http.StatusInternalServerError)
 			return
 		}
 		component = web.AdminMITM(chrome, data)
 	case "diagnostics":
-		component = web.AdminDiagnostics(chrome, h.buildDiagnosticsData(ctx))
+		component = web.AdminDiagnostics(chrome, h.buildDiagnosticsData(ctx, mitmStatus))
 	default:
 		http.NotFound(w, r)
 		return
@@ -209,14 +215,10 @@ func (h *manageableAdminHandler) loadSnapshot(ctx context.Context) (domaincatalo
 	return h.catalog.Load(ctx)
 }
 
-func (h *manageableAdminHandler) buildChrome(ctx context.Context, section string) (model.Chrome, error) {
-	snapshot, err := h.loadSnapshot(ctx)
-	if err != nil {
-		return model.Chrome{}, err
-	}
+func buildChrome(section, csrf string, snapshot domaincatalog.Snapshot, mitmStatus *domainmitm.Status) model.Chrome {
 	chrome := model.Chrome{
 		ActiveSection: section,
-		CSRF:          AdminCSRFToken(ctx),
+		CSRF:          csrf,
 		ProviderTotal: len(snapshot.Providers),
 		RouteTotal:    len(snapshot.Routes),
 	}
@@ -225,9 +227,9 @@ func (h *manageableAdminHandler) buildChrome(ctx context.Context, section string
 			chrome.ProviderEnabled++
 		}
 	}
-	if h.mitm != nil {
+	if mitmStatus != nil {
 		chrome.MITMConfigured = true
-		chrome.MITMRunning = h.mitm.Status(ctx).Running
+		chrome.MITMRunning = mitmStatus.Running
 	}
-	return chrome, nil
+	return chrome
 }

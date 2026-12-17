@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/pem"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -13,10 +14,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	domainmitm "github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
 	"github.com/phongsathornpt/kokekokkor/internal/web/model"
 )
 
-func (h *manageableAdminHandler) buildDiagnosticsData(ctx context.Context) model.DiagnosticsData {
+const maxMITMDumpPreviewBytes = 4 << 10
+
+func (h *manageableAdminHandler) buildDiagnosticsData(ctx context.Context, mitmStatus *domainmitm.Status) model.DiagnosticsData {
 	buildVer := "devel"
 	goVer := runtime.Version()
 	if info, ok := debug.ReadBuildInfo(); ok {
@@ -33,8 +37,8 @@ func (h *manageableAdminHandler) buildDiagnosticsData(ctx context.Context) model
 		Editable:           h.catalog != nil,
 		CredentialEditable: h.credentials != nil && h.credentials.Editable(),
 	}
-	if h.mitm != nil {
-		st := h.mitm.Status(ctx)
+	if mitmStatus != nil {
+		st := *mitmStatus
 		data.MITMListenAddr = st.ListenAddr
 		data.MITMIsAdmin = st.IsAdmin
 		data.MITMCertPath = st.CertPath
@@ -88,14 +92,29 @@ func readRecentMITMDumps(certPath string) []model.MITMDumpView {
 		if err != nil {
 			continue
 		}
-		raw, _ := os.ReadFile(filepath.Join(dumpDir, f.Name()))
+		raw := readFilePrefix(filepath.Join(dumpDir, f.Name()), maxMITMDumpPreviewBytes)
 		out = append(out, model.MITMDumpView{
 			Name:    f.Name(),
 			Size:    info.Size(),
-			Preview: truncateUTF8(string(raw), 400),
+			Preview: truncateUTF8(raw, 400),
 		})
 	}
 	return out
+}
+
+// readFilePrefix reads at most limit bytes so previewing large diagnostics
+// dumps never loads the whole file into memory.
+func readFilePrefix(path string, limit int64) string {
+	file, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(io.LimitReader(file, limit))
+	if err != nil {
+		return ""
+	}
+	return string(raw)
 }
 
 func truncateUTF8(s string, maxRunes int) string {

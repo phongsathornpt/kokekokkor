@@ -48,11 +48,7 @@ func (h *manageableAdminHandler) buildProviderViews(ctx context.Context, snapsho
 	return providers, nil
 }
 
-func (h *manageableAdminHandler) buildProvidersData(ctx context.Context) (model.ProvidersData, error) {
-	snapshot, err := h.loadSnapshot(ctx)
-	if err != nil {
-		return model.ProvidersData{}, err
-	}
+func (h *manageableAdminHandler) buildProvidersData(ctx context.Context, snapshot domaincatalog.Snapshot) (model.ProvidersData, error) {
 	providers, err := h.buildProviderViews(ctx, snapshot)
 	if err != nil {
 		return model.ProvidersData{}, err

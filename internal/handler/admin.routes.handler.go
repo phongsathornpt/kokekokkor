@@ -59,11 +59,7 @@ func buildRouteOptions(routes []model.RouteView) []model.RouteOption {
 	return options
 }
 
-func (h *manageableAdminHandler) buildRoutesData(ctx context.Context) (model.RoutesData, error) {
-	snapshot, err := h.loadSnapshot(ctx)
-	if err != nil {
-		return model.RoutesData{}, err
-	}
+func (h *manageableAdminHandler) buildRoutesData(ctx context.Context, snapshot domaincatalog.Snapshot) (model.RoutesData, error) {
 	return model.RoutesData{
 		CSRF:      AdminCSRFToken(ctx),
 		Editable:  h.catalog != nil,

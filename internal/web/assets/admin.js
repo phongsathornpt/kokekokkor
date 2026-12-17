@@ -165,38 +165,92 @@ function setDrawerOpen(open) {
 }
 
 const providerFilter = { query: "", protocol: "all", status: "all" };
+let providerFilterCache = null;
+let routeFilterCache = null;
+let providerFilterFrame = 0;
+let routeFilterFrame = 0;
+
+function setHidden(element, hidden) {
+  if (element && element.classList.contains("hidden") !== hidden) {
+    element.classList.toggle("hidden", hidden);
+  }
+}
+
+function setExpanded(button, expanded) {
+  if (!button) {
+    return;
+  }
+  const value = expanded ? "true" : "false";
+  if (button.getAttribute("aria-expanded") !== value) {
+    button.setAttribute("aria-expanded", value);
+  }
+}
+
+function getProviderFilterCache() {
+  if (providerFilterCache) {
+    return providerFilterCache;
+  }
+  const rows = document.querySelectorAll("[data-provider-row]");
+  if (rows.length === 0) {
+    return null;
+  }
+  const entries = Array.from(rows, (row) => {
+    const id = row.dataset.providerRow || "";
+    const protocol = row.dataset.protocol || "";
+    const baseUrl = row.dataset.baseUrl || "";
+    return {
+      row,
+      protocol,
+      status: row.dataset.status || "",
+      haystack: `${id} ${protocol} ${baseUrl}`.toLowerCase(),
+      editor: document.getElementById(`provider-editor-${id}`),
+      toggle: row.querySelector("[data-toggle-editor]"),
+    };
+  });
+  providerFilterCache = {
+    entries,
+    counter: document.querySelector('[data-filter-count="providers"]'),
+  };
+  return providerFilterCache;
+}
 
 function filterProviders() {
-  const rows = Array.from(document.querySelectorAll("[data-provider-row]"));
-  if (rows.length === 0) {
+  const cache = getProviderFilterCache();
+  if (!cache) {
     return;
   }
   const query = providerFilter.query.trim().toLowerCase();
   let visible = 0;
-  rows.forEach((row) => {
-    const haystack = [row.dataset.providerRow, row.dataset.protocol, row.dataset.baseUrl].join(" ").toLowerCase();
-    const matchesQuery = !query || haystack.includes(query);
-    const matchesProtocol = providerFilter.protocol === "all" || row.dataset.protocol === providerFilter.protocol;
-    const matchesStatus = providerFilter.status === "all" || row.dataset.status === providerFilter.status;
-    const match = matchesQuery && matchesProtocol && matchesStatus;
-    row.classList.toggle("hidden", !match);
+  for (const entry of cache.entries) {
+    const match =
+      (!query || entry.haystack.includes(query)) &&
+      (providerFilter.protocol === "all" || entry.protocol === providerFilter.protocol) &&
+      (providerFilter.status === "all" || entry.status === providerFilter.status);
+    setHidden(entry.row, !match);
     if (match) {
       visible++;
     } else {
-      const editor = document.querySelector(`[data-editor-row="${row.dataset.providerRow}"]`);
-      if (editor) {
-        editor.classList.add("hidden");
-      }
-      const toggle = row.querySelector("[data-toggle-editor]");
-      if (toggle) {
-        toggle.setAttribute("aria-expanded", "false");
-      }
+      setHidden(entry.editor, true);
+      setExpanded(entry.toggle, false);
     }
-  });
-  const counter = document.querySelector('[data-filter-count="providers"]');
-  if (counter) {
-    counter.textContent = visible === rows.length ? `${rows.length} providers` : `${visible} of ${rows.length} providers`;
   }
+  if (cache.counter) {
+    const total = cache.entries.length;
+    const text = visible === total ? `${total} providers` : `${visible} of ${total} providers`;
+    if (cache.counter.textContent !== text) {
+      cache.counter.textContent = text;
+    }
+  }
+}
+
+function scheduleProviderFilter() {
+  if (providerFilterFrame) {
+    return;
+  }
+  providerFilterFrame = requestAnimationFrame(() => {
+    providerFilterFrame = 0;
+    filterProviders();
+  });
 }
 
 document.addEventListener("click", (event) => {
@@ -312,34 +366,68 @@ document.addEventListener("click", (event) => {
   });
 });
 
-function filterRoutes(query) {
-  const rows = Array.from(document.querySelectorAll("[data-route-row]"));
+function getRouteFilterCache() {
+  if (routeFilterCache) {
+    return routeFilterCache;
+  }
+  const rows = document.querySelectorAll("[data-route-row]");
   if (rows.length === 0) {
+    return null;
+  }
+  routeFilterCache = {
+    entries: Array.from(rows, (row) => ({
+      row,
+      haystack: (row.textContent || "").toLowerCase(),
+    })),
+    counter: document.querySelector('[data-filter-count="routes"]'),
+  };
+  return routeFilterCache;
+}
+
+function filterRoutes(query) {
+  const cache = getRouteFilterCache();
+  if (!cache) {
     return;
   }
   const needle = query.trim().toLowerCase();
   let visible = 0;
-  rows.forEach((row) => {
-    const match = !needle || row.textContent.toLowerCase().includes(needle);
-    row.classList.toggle("hidden", !match);
+  for (const entry of cache.entries) {
+    const match = !needle || entry.haystack.includes(needle);
+    setHidden(entry.row, !match);
     if (match) {
       visible++;
     }
-  });
-  const counter = document.querySelector('[data-filter-count="routes"]');
-  if (counter) {
-    counter.textContent = visible === rows.length ? `${rows.length} routes` : `${visible} of ${rows.length} routes`;
   }
+  if (cache.counter) {
+    const total = cache.entries.length;
+    const text = visible === total ? `${total} routes` : `${visible} of ${total} routes`;
+    if (cache.counter.textContent !== text) {
+      cache.counter.textContent = text;
+    }
+  }
+}
+
+let pendingRouteQuery = "";
+
+function scheduleRouteFilter(query) {
+  pendingRouteQuery = query;
+  if (routeFilterFrame) {
+    return;
+  }
+  routeFilterFrame = requestAnimationFrame(() => {
+    routeFilterFrame = 0;
+    filterRoutes(pendingRouteQuery);
+  });
 }
 
 document.addEventListener("input", (event) => {
   const target = event.target;
   if (target && target.matches && target.matches('[data-filter-search="providers"]')) {
     providerFilter.query = target.value;
-    filterProviders();
+    scheduleProviderFilter();
   }
   if (target && target.matches && target.matches('[data-filter-search="routes"]')) {
-    filterRoutes(target.value);
+    scheduleRouteFilter(target.value);
   }
 });
 
@@ -403,6 +491,8 @@ document.addEventListener("htmx:after:request", (event) => {
 });
 
 document.addEventListener("htmx:after:swap", (event) => {
+  providerFilterCache = null;
+  routeFilterCache = null;
   const ctx = event.detail && event.detail.ctx;
   if (ctx && ctx.target === document.body) {
     clearAlerts();
