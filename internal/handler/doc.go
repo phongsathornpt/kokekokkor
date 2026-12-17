@@ -34,8 +34,10 @@
 //
 // Single-package rule: handler stays one Go package. Do not introduce handler
 // subpackages; runtime needs codecs and handlers need runtime, so a split would
-// cycle. Grouping is one dotted file per surface per concern, so a reader goes
-// to the file named after what they are changing:
+// cycle. Admin HTML lives in admin_*.templ in this package; run `make templ`
+// after editing them (generated admin_*_templ.go files stay in the same
+// package). Grouping is one dotted file per surface per concern, so a reader
+// goes to the file named after what they are changing:
 //
 //  1. openai.dispatch.handler.go — OpenAI entrypoint, route-plan attempt loop,
 //     native fast path, cross-protocol attempt selection.

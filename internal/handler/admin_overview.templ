@@ -1,0 +1,150 @@
+package handler
+
+templ adminOverview(data pageData) {
+	<section class="border-b border-white/[.06] pb-9">
+		<div class="max-w-2xl">
+			<div class="section-eyebrow">Overview</div>
+			<h1 class="mt-3 text-[2rem] font-semibold leading-[1.08] tracking-[-0.03em] text-white md:text-[2.55rem]">Control plane for model routing and local interception.</h1>
+			<p class="mt-3.5 max-w-[62ch] text-sm leading-relaxed text-neutral-400">Configure upstream providers, ordered fallback routes, and IDE MITM interception without exposing stored credentials.</p>
+			<div class="mt-5 flex flex-wrap items-center gap-1.5">
+				<span class="code-chip">/v1/chat/completions</span>
+				<span class="code-chip">/v1/messages</span>
+				<span class="code-chip">/v1beta</span>
+			</div>
+		</div>
+		<div class="mt-8 grid grid-cols-2 gap-3 xl:grid-cols-4">
+			<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="panel panel-hover p-4">
+				<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-neutral-400"><span>Providers</span><span class={ "dot", templ.KV("ok", len(data.Providers) > 0) }></span></div>
+				<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-white">{ data.ProviderEnabled }<span class="text-base font-normal text-neutral-500">/{ data.ProviderTotal }</span></div>
+				if data.KeyConfigured == 1 {
+					<p class="mt-2.5 text-[11px] text-neutral-400">1 key · { data.OAuthConnected } OAuth</p>
+				} else {
+					<p class="mt-2.5 text-[11px] text-neutral-400">{ data.KeyConfigured } keys · { data.OAuthConnected } OAuth</p>
+				}
+			</a>
+			<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="panel panel-hover p-4">
+				<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-neutral-400"><span>Defaults</span><span class={ "dot", templ.KV("ok", data.DefaultSet == data.DefaultTotal), templ.KV("warn", data.DefaultSet != data.DefaultTotal) }></span></div>
+				<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-white">{ data.DefaultSet }<span class="text-base font-normal text-neutral-500">/{ data.DefaultTotal }</span></div>
+				<p class="mt-2.5 text-[11px] text-neutral-400">Protocol targets</p>
+			</a>
+			<a href="/admin/routes#routes" hx-boost="true" hx-push-url="true" class="panel panel-hover p-4">
+				<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-neutral-400"><span>Routes</span><span class={ "dot", templ.KV("ok", len(data.Routes) > 0) }></span></div>
+				<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-white">{ data.RouteTotal }</div>
+				<p class="mt-2.5 text-[11px] text-neutral-400">Failover chains</p>
+			</a>
+			if data.MITMConfigured {
+				<a href="/admin/mitm" hx-boost="true" hx-push-url="true" class="panel panel-hover p-4">
+					<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-neutral-400"><span>MITM</span><span class={ "dot", templ.KV("ok", data.MITM.Running), templ.KV("warn", !data.MITM.Running && data.MITM.CertExists) }></span></div>
+					<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-white">
+						if data.MITM.Running {
+							Active
+						} else {
+							Idle
+						}
+					</div>
+					<p class="mt-2.5 text-[11px] text-neutral-400">
+						if data.MITM.CertTrusted {
+							CA trusted
+						} else if data.MITM.CertExists {
+							CA untrusted
+						} else {
+							CA not minted
+						}
+					</p>
+				</a>
+			} else {
+				<div class="panel p-4 opacity-70">
+					<div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-neutral-400"><span>MITM</span><span class="dot"></span></div>
+					<div class="mt-3 font-mono text-[28px] font-semibold leading-none tracking-tight text-neutral-400">Off</div>
+					<p class="mt-2.5 text-[11px] text-neutral-500">Not configured</p>
+				</div>
+			}
+		</div>
+	</section>
+
+	<section class="py-9">
+		<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+			<div>
+				<h2 class="text-lg font-semibold tracking-tight text-white" id="providers">Configured Providers</h2>
+				<p class="mt-1 text-xs text-neutral-400">Live status overview. Open Providers to edit endpoints, credentials, or run reachability checks.</p>
+			</div>
+			<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="btn btn-primary">Manage Providers</a>
+		</div>
+		<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+			if len(data.Providers) == 0 {
+				<div class="col-span-full rounded-xl border border-dashed border-white/[.08] p-6 text-center text-sm text-neutral-400">No providers configured yet. Open <a href="/admin/providers" hx-boost="true" hx-push-url="true" class="text-sky-400 underline underline-offset-2">Providers</a> to add one.</div>
+			} else {
+				for _, p := range data.Providers {
+					<section class="card panel panel-hover overflow-hidden p-5" data-provider-id={ p.ID }>
+						<div class="flex items-center justify-between gap-3">
+							<div class="flex items-center gap-2.5"><span class={ "dot", templ.KV("ok", p.Enabled) }></span><strong class="text-sm font-semibold text-white">{ p.ID }</strong></div>
+							<span class="pill">{ p.Protocol }</span>
+						</div>
+						<div class="mt-4 grid gap-2 rounded-xl border border-white/[.05] bg-black/20 px-3.5 py-3 text-xs">
+							<div class="flex items-center justify-between gap-3">
+								<span class="text-neutral-400">Status</span>
+								<span class={ "font-medium", templ.KV("ok", p.Enabled), templ.KV("off", !p.Enabled) }>
+									if p.Enabled {
+										enabled
+									} else {
+										disabled
+									}
+								</span>
+							</div>
+							<div class="flex items-center justify-between gap-3">
+								<span class="text-neutral-400">API key</span>
+								<span class="text-neutral-200">
+									if p.APIKey {
+										configured
+									} else {
+										not configured
+									}
+								</span>
+							</div>
+							<div class="flex items-center justify-between gap-3">
+								<span class="text-neutral-400">OAuth</span>
+								<span class="text-neutral-200">
+									if p.OAuthConnected {
+										connected
+									} else if p.OAuthAvailable {
+										not connected
+									} else {
+										unavailable
+									}
+								</span>
+							</div>
+						</div>
+						<div class="mt-3"><code class="block truncate rounded-lg bg-black/25 px-2.5 py-1.5 font-mono text-[11px] text-neutral-300">{ p.BaseURL }</code></div>
+					</section>
+				}
+			}
+		</div>
+	</section>
+
+	<section class="border-t border-white/[.06] py-9">
+		<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+			<div>
+				<h2 class="text-lg font-semibold tracking-tight text-white">Protocol Defaults &amp; Failover</h2>
+				<p class="mt-1 text-xs text-neutral-400">Default target per wire protocol when no explicit model route matches.</p>
+			</div>
+			<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="btn">Configure Routes</a>
+		</div>
+		<div class="grid gap-4 sm:grid-cols-3">
+			for _, d := range data.Defaults {
+				<div class="panel p-4">
+					<div class="flex items-center justify-between">
+						<span class="font-mono text-[11px] uppercase tracking-[0.12em] text-neutral-400">{ d.Protocol }</span>
+						<span class={ "dot", templ.KV("ok", d.ProviderID != ""), templ.KV("warn", d.ProviderID == "") }></span>
+					</div>
+					<div class="mt-2.5 font-mono text-sm font-semibold text-white">
+						if d.ProviderID != "" {
+							{ d.ProviderID }
+						} else {
+							<span class="text-neutral-500">unassigned</span>
+						}
+					</div>
+				</div>
+			}
+		</div>
+	</section>
+}
