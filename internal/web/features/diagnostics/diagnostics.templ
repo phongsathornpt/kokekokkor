@@ -1,16 +1,17 @@
-package handler
+package diagnostics
 
-templ adminDiagnostics(data pageData) {
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Page(data model.DiagnosticsData) {
 	<section>
-		<div class="mb-6">
-			<div class="section-eyebrow">System</div>
-			<h1 class="mt-2 text-2xl font-semibold tracking-tight text-white">Diagnostics</h1>
-			<p class="mt-1 text-sm text-neutral-400">Gateway runtime metadata, MITM certificate fingerprint, and debug dump inspection.</p>
-		</div>
+		@shared.PageHeader("System", "Diagnostics", "Gateway runtime metadata, MITM certificate fingerprint, and debug dump inspection.")
 		<div class="grid gap-4 lg:grid-cols-2">
-			<div class="panel p-5">
+			<div class={ shared.PanelClass(false, "p-5") }>
 				<div class="flex items-center gap-2">
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 text-sky-300/80" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>
+					@shared.IconMonitor("h-4 w-4 text-sky-300/80")
 					<h2 class="text-sm font-semibold text-white">Gateway Runtime</h2>
 				</div>
 				<dl class="mt-4 grid gap-2.5 text-xs">
@@ -38,17 +39,17 @@ templ adminDiagnostics(data pageData) {
 					</div>
 				</dl>
 			</div>
-			<div class="panel p-5">
+			<div class={ shared.PanelClass(false, "p-5") }>
 				<div class="flex items-center gap-2">
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 text-emerald-300/80" aria-hidden="true"><path d="M12 3l7 3v5c0 4.4-2.9 7.7-7 9-4.1-1.3-7-4.6-7-9V6l7-3z"></path></svg>
+					@shared.IconShield("h-4 w-4 text-emerald-300/80")
 					<h2 class="text-sm font-semibold text-white">MITM Certificate &amp; Privilege</h2>
 				</div>
 				<dl class="mt-4 grid gap-2.5 text-xs">
 					<div class="flex items-center justify-between gap-4 border-b border-white/[.05] pb-2.5">
 						<dt class="text-neutral-400">Listener</dt>
 						<dd class="font-mono text-neutral-200">
-							if data.MITM.ListenAddr != "" {
-								{ data.MITM.ListenAddr }
+							if data.MITMListenAddr != "" {
+								{ data.MITMListenAddr }
 							} else {
 								not configured
 							}
@@ -57,7 +58,7 @@ templ adminDiagnostics(data pageData) {
 					<div class="flex items-center justify-between gap-4 border-b border-white/[.05] pb-2.5">
 						<dt class="text-neutral-400">Elevated privilege</dt>
 						<dd class="font-mono text-neutral-200">
-							if data.MITM.IsAdmin {
+							if data.MITMIsAdmin {
 								yes
 							} else {
 								no
@@ -67,8 +68,8 @@ templ adminDiagnostics(data pageData) {
 					<div class="flex items-start justify-between gap-4 border-b border-white/[.05] pb-2.5">
 						<dt class="shrink-0 text-neutral-400">Root CA path</dt>
 						<dd class="min-w-0 break-all text-right font-mono text-neutral-200">
-							if data.MITM.CertPath != "" {
-								{ data.MITM.CertPath }
+							if data.MITMCertPath != "" {
+								{ data.MITMCertPath }
 							} else {
 								n/a
 							}
@@ -77,8 +78,8 @@ templ adminDiagnostics(data pageData) {
 					<div class="flex items-start justify-between gap-4">
 						<dt class="shrink-0 text-neutral-400">SHA-1 fingerprint</dt>
 						<dd class="min-w-0 break-all text-right font-mono text-neutral-200">
-							if data.MITM.CertFingerprint != "" {
-								{ data.MITM.CertFingerprint }
+							if data.MITMCertFingerprint != "" {
+								{ data.MITMCertFingerprint }
 							} else {
 								not generated
 							}
@@ -88,16 +89,18 @@ templ adminDiagnostics(data pageData) {
 			</div>
 		</div>
 
-		<div class="panel mt-4 p-5">
+		<div class={ shared.PanelClass(false, "mt-4 p-5") }>
 			<h2 class="text-sm font-semibold text-white">Recent MITM Debug Dumps</h2>
 			<p class="mt-1 text-xs text-neutral-400">Populated when <code class="font-mono text-neutral-300">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p>
 			<div class="mt-4 grid gap-2">
-				if len(data.MITM.Dumps) == 0 {
-					<div class="rounded-lg border border-dashed border-white/[.08] p-4 text-center text-xs text-neutral-500">No MITM debug dump files found.</div>
+				if len(data.Dumps) == 0 {
+					<div class={ shared.EmptyStateSmallClass }>
+						No MITM debug dump files found.
+					</div>
 				} else {
-					for _, dump := range data.MITM.Dumps {
-						<details class="rounded-lg border border-white/[.06] bg-black/20 p-3">
-							<summary class="flex items-center justify-between font-mono text-xs text-neutral-200"><span>{ dump.Name }</span><span class="text-neutral-500">{ dump.Size } B</span></summary>
+					for _, dump := range data.Dumps {
+						<details class="group rounded-lg border border-white/[.06] bg-black/20 p-3">
+							<summary class="flex items-center justify-between font-mono text-xs text-neutral-200 [&::-webkit-details-marker]:hidden"><span>{ dump.Name }</span><span class="text-neutral-500">{ dump.Size } B</span></summary>
 							<pre class="mt-2 overflow-x-auto text-[11px] text-neutral-400">{ dump.Preview }</pre>
 						</details>
 					}

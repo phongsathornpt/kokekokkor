@@ -1,0 +1,102 @@
+package login
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Page(data model.LoginData) {
+	<!DOCTYPE html>
+	<html lang="en" class="dark">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width,initial-scale=1"/>
+			<title>kokekokkor admin login</title>
+			<script src="/admin/assets/tailwind.browser.min.js"></script>
+		</head>
+		<body class="m-0 min-h-dvh bg-[#06070a] font-sans text-[#eef2f7] antialiased [text-rendering:optimizeLegibility]">
+			<main class="grid min-h-dvh grid-cols-1 min-[900px]:grid-cols-[1.05fr_.95fr]">
+				<section class="relative hidden flex-col justify-between overflow-hidden border-r border-white/[.08] bg-[#07080c] p-12 min-[900px]:flex" aria-label="kokekokkor">
+					<div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_15%_0%,rgba(56,189,248,0.14),transparent_62%)]"></div>
+					<div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_45%_at_95%_100%,rgba(16,185,129,0.07),transparent_60%)]"></div>
+					<div class="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(ellipse_75%_65%_at_40%_35%,black,transparent_78%)]"></div>
+
+					<div class="relative flex items-center gap-3">
+						<span class={ shared.BrandMarkClass + " h-[38px] w-[38px] rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_12px_30px_-14px_rgba(56,189,248,0.6)]" } aria-hidden="true">
+							@shared.IconLogo("h-5 w-5")
+						</span>
+						<span>
+							<span class="block text-base font-semibold tracking-[-.02em] text-white">kokekokkor</span>
+							<span class="mt-[.1rem] block text-[.65rem] uppercase tracking-[0.16em] text-[#6b7487]">Gateway administration</span>
+						</span>
+					</div>
+
+					<div class="relative max-w-[34rem] py-12">
+						<div class={ shared.EyebrowClass }>Control plane</div>
+						<h2 class="mt-4 text-[clamp(2rem,3.2vw,3rem)] font-semibold leading-[1.05] tracking-[-.035em] text-white">One gateway for every model route.</h2>
+						<p class="mt-[1.15rem] max-w-[46ch] text-[.9rem] leading-[1.65] text-[#98a2b3]">Operate upstream providers, ordered failover chains, and local IDE interception from a single offline-administered surface.</p>
+						<ul class="mt-9 grid list-none gap-[.85rem] p-0">
+							<li class="flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[#c4ccd8]">
+								<span class="mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-sky-400/20 bg-sky-400/10 text-sky-300" aria-hidden="true">@shared.IconCheck("h-[11px] w-[11px]")</span>
+								<span>Cross-protocol routing for OpenAI, Anthropic, and Gemini.</span>
+							</li>
+							<li class="flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[#c4ccd8]">
+								<span class="mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-sky-400/20 bg-sky-400/10 text-sky-300" aria-hidden="true">@shared.IconCheck("h-[11px] w-[11px]")</span>
+								<span>Credentials sealed with AES-GCM-256 and never rendered.</span>
+							</li>
+							<li class="flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[#c4ccd8]">
+								<span class="mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-sky-400/20 bg-sky-400/10 text-sky-300" aria-hidden="true">@shared.IconCheck("h-[11px] w-[11px]")</span>
+								<span>MITM proxy, root CA, and hosts controls with audit-friendly status.</span>
+							</li>
+						</ul>
+					</div>
+
+					<div class="relative flex flex-wrap gap-x-5 gap-y-2 text-[.7rem] text-[#646d7e]">
+						<span class="inline-flex items-center gap-[.45rem]">@shared.Dot("ok", "")<span>Local control plane</span></span>
+						<span>Embedded assets · no external requests</span>
+					</div>
+				</section>
+
+				<section class="relative flex items-center justify-center bg-[radial-gradient(ellipse_70%_45%_at_85%_-5%,rgba(56,189,248,0.08),transparent_60%)] px-5 py-10 min-[900px]:p-12">
+					<div class="w-full max-w-[25rem]">
+						<div class="mb-8 flex items-center gap-3 min-[900px]:hidden">
+							<span class={ shared.BrandMarkClass + " h-[34px] w-[34px] rounded-[10px]" } aria-hidden="true">
+								@shared.IconLogo("h-5 w-5")
+							</span>
+							<span>
+								<span class="block text-base font-semibold tracking-[-.02em] text-white">kokekokkor</span>
+								<span class="mt-[.1rem] block text-[.65rem] uppercase tracking-[0.16em] text-[#6b7487]">Gateway administration</span>
+							</span>
+						</div>
+
+						<div class="mb-6">
+							<div class={ shared.EyebrowClass + " mb-[.85rem]" }>Admin access</div>
+							<h1 class="m-0 text-[1.75rem] font-semibold leading-[1.15] tracking-[-.03em] text-white">Sign in to kokekokkor</h1>
+							<p class="mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[#98a2b3]">Enter your gateway admin password to manage providers, routes, and MITM.</p>
+						</div>
+
+						<form method="post" action="/admin/login" class="grid gap-[1.1rem] rounded-2xl border border-white/[.08] bg-[#0b0e13] bg-gradient-to-b from-white/[.035] to-white/[.01] p-6 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.04)]">
+							<label for="admin-password" class="grid gap-2 text-[.7rem] font-medium tracking-[.02em] text-[#b3bccb]">Password
+								<span class="relative flex items-center">
+									<input id="admin-password" type="password" name="password" placeholder="Enter admin password" autocomplete="current-password" required autofocus class="h-[2.65rem] w-full rounded-[.65rem] border border-[#262d39] bg-[#07090d] px-3.5 text-[.85rem] text-[#f3f6fa] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#5b6475] hover:border-[#343d4c] focus:border-sky-400 focus:bg-[#080b10] focus:ring-[3px] focus:ring-sky-400/15"/>
+								</span>
+							</label>
+							if data.Message != "" {
+								<div class="error rounded-[.6rem] border border-red-900/75 bg-red-950/45 px-[.8rem] py-[.65rem] text-[.8rem] leading-[1.45] text-red-300" role="alert">{ data.Message }</div>
+							}
+							<button type="submit" class={ shared.ButtonClass("primary", "h-[2.65rem] w-full") }>
+								Sign in
+								@shared.IconArrowRight("h-[15px] w-[15px]")
+							</button>
+						</form>
+
+						<div class="mt-[1.1rem] flex items-start gap-[.6rem] text-[.7rem] leading-[1.55] text-[#6f7889]">
+							@shared.IconLock("mt-[.05rem] h-3.5 w-3.5 flex-none text-sky-300/80")
+							<span>Session cookies are HttpOnly and SameSite=Strict. Failed attempts are rate-limited per client address.</span>
+						</div>
+					</div>
+				</section>
+			</main>
+		</body>
+	</html>
+}

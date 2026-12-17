@@ -1,0 +1,33 @@
+package shared
+
+templ Dot(tone, class string) {
+	<span class={ DotClass(tone, class) }></span>
+}
+
+templ Pill(class string) {
+	<span class={ PillClass(class) }>{ children... }</span>
+}
+
+templ Button(variant, class string) {
+	<button type="submit" class={ ButtonClass(variant, class) }>{ children... }</button>
+}
+
+templ Spinner(label string) {
+	<span class={ SpinnerClass } role="status" aria-label={ label }></span>
+}
+
+templ EmptyState(class string) {
+	<div class={ EmptyStateClass + " " + class }>{ children... }</div>
+}
+
+templ CSRF(token string) {
+	<input type="hidden" name="csrf_token" value={ token }/>
+}
+
+templ PageHeader(eyebrow, title, description string) {
+	<div class="mb-6">
+		<div class={ EyebrowClass }>{ eyebrow }</div>
+		<h1 class="mt-2 text-2xl font-semibold tracking-tight text-white">{ title }</h1>
+		<p class="mt-1 text-sm text-neutral-400">{ description }</p>
+	</div>
+}

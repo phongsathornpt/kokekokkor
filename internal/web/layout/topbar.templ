@@ -1,0 +1,22 @@
+package layout
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Topbar(chrome model.Chrome) {
+	<header class="sticky top-0 z-30 hidden h-14 items-center justify-between gap-4 border-b border-white/[.06] bg-[#06070a]/80 px-8 backdrop-blur-xl md:flex">
+		<div class="flex items-center gap-2 text-xs">
+			<span class="text-neutral-500">Gateway</span>
+			<span class="text-neutral-700">/</span>
+			<span class="font-medium text-neutral-200">{ SectionLabel(chrome.ActiveSection) }</span>
+		</div>
+		<div class="flex items-center gap-2.5">
+			@shared.Pill("") {
+				@shared.Dot("ok", "")
+				<span>Gateway online</span>
+			}
+		</div>
+	</header>
+}
