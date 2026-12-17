@@ -14,7 +14,14 @@ document.addEventListener("click", (event) => {
     if (details) {
       details.removeAttribute("open");
     }
+    return;
   }
+
+  document.querySelectorAll("header details[open]").forEach((details) => {
+    if (!details.contains(event.target)) {
+      details.removeAttribute("open");
+    }
+  });
 });
 
 document.addEventListener("keydown", (event) => {
@@ -23,6 +30,9 @@ document.addEventListener("keydown", (event) => {
     if (alerts && alerts.innerHTML !== "") {
       alerts.innerHTML = "";
     }
+    document.querySelectorAll("header details[open]").forEach((details) => {
+      details.removeAttribute("open");
+    });
   }
 });
 

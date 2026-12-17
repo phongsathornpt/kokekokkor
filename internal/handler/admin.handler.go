@@ -13,7 +13,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"html/template"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -89,15 +88,11 @@ type MITMAdmin interface {
 	Tools() []domainmitm.ToolInfo
 }
 
-//go:embed assets/* templates/*.html
+//go:embed assets/*
 var adminEmbeddedFS embed.FS
 
 var (
-	adminTemplate           = template.Must(template.ParseFS(adminEmbeddedFS, "templates/admin.html"))
-	loginTemplate           = template.Must(template.ParseFS(adminEmbeddedFS, "templates/login.html"))
-	mutationSuccessTemplate = template.Must(template.ParseFS(adminEmbeddedFS, "templates/mutation_success.html"))
-	mutationErrorTemplate   = template.Must(template.ParseFS(adminEmbeddedFS, "templates/mutation_error.html"))
-	adminAssetsHandler      = func() http.Handler {
+	adminAssetsHandler = func() http.Handler {
 		sub, err := fs.Sub(adminEmbeddedFS, "assets")
 		if err != nil {
 			panic(err)
@@ -113,7 +108,6 @@ type manageableAdminHandler struct {
 	tokens         TokenStore
 	oauthProviders map[string]struct{}
 	mitm           MITMAdmin
-	template       *template.Template
 }
 
 type pageData struct {
@@ -207,7 +201,7 @@ func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, crede
 	if len(mitmAdmins) > 0 {
 		mitmAdmin = mitmAdmins[0]
 	}
-	return &manageableAdminHandler{snapshot: snapshot, catalog: catalog, credentials: credentials, tokens: tokens, oauthProviders: providers, mitm: mitmAdmin, template: adminTemplate}, nil
+	return &manageableAdminHandler{snapshot: snapshot, catalog: catalog, credentials: credentials, tokens: tokens, oauthProviders: providers, mitm: mitmAdmin}, nil
 }
 
 func (h *manageableAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -278,7 +272,7 @@ func (h *manageableAdminHandler) renderSection(w http.ResponseWriter, r *http.Re
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = h.template.Execute(w, data)
+	_ = adminPage(data).Render(r.Context(), w)
 }
 
 func (h *manageableAdminHandler) disconnect(w http.ResponseWriter, r *http.Request) {
@@ -388,7 +382,7 @@ func (h *manageableAdminHandler) toggleProvider(w http.ResponseWriter, r *http.R
 func writeMutationSuccess(w http.ResponseWriter, message string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_ = mutationSuccessTemplate.Execute(w, struct{ Message string }{Message: message})
+	_ = mutationSuccessBanner(message).Render(context.Background(), w)
 }
 
 func (h *manageableAdminHandler) testProvider(w http.ResponseWriter, r *http.Request) {
@@ -705,10 +699,7 @@ func created(w http.ResponseWriter, r *http.Request, location string) {
 func writeMutationError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = mutationErrorTemplate.Execute(w, struct {
-		Code    string
-		Message string
-	}{Code: code, Message: message})
+	_ = mutationErrorBanner(code, message).Render(context.Background(), w)
 }
 
 func parseRouteTargets(raw string) ([]domaincatalog.RouteTarget, error) {
@@ -1255,7 +1246,7 @@ func (a *SessionAuth) renderLogin(w http.ResponseWriter, status int, message str
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = loginTemplate.Execute(w, struct{ Message string }{Message: message})
+	_ = adminLoginPage(message).Render(context.Background(), w)
 }
 
 func setAdminSecurityHeaders(header http.Header) {
