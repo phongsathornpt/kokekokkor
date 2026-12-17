@@ -8,6 +8,7 @@ type ProviderView struct {
 	Enabled        bool
 	OAuthAvailable bool
 	OAuthConnected bool
+	OAuthDevice    bool
 	APIKey         bool
 }
 
@@ -23,4 +24,50 @@ type ProvidersData struct {
 	Editable           bool
 	CredentialEditable bool
 	Providers          []ProviderView
+}
+
+// EnabledCount reports how many catalogued providers are currently enabled.
+func (d ProvidersData) EnabledCount() int {
+	count := 0
+	for _, p := range d.Providers {
+		if p.Enabled {
+			count++
+		}
+	}
+	return count
+}
+
+// APIKeyCount reports how many providers have a stored API key.
+func (d ProvidersData) APIKeyCount() int {
+	count := 0
+	for _, p := range d.Providers {
+		if p.APIKey {
+			count++
+		}
+	}
+	return count
+}
+
+// OAuthCount reports how many providers have an active OAuth connection.
+func (d ProvidersData) OAuthCount() int {
+	count := 0
+	for _, p := range d.Providers {
+		if p.OAuthConnected {
+			count++
+		}
+	}
+	return count
+}
+
+// DeviceOAuthView is the HTMX partial shown during a device-code login.
+type DeviceOAuthView struct {
+	ProviderID              string
+	CSRF                    string
+	FlowID                  string
+	UserCode                string
+	VerificationURIComplete string
+	PollTrigger             string
+	Message                 string
+	Error                   bool
+	ErrorCode               string
 }

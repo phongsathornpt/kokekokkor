@@ -280,7 +280,7 @@ func TestAdminMITMAliasesAndRootCADownload(t *testing.T) {
 		certPath: certFile,
 		aliases:  map[domainmitm.Tool]map[string]string{},
 	}
-	h, err := NewManageable(domaincatalog.Snapshot{}, nil, nil, nil, nil, mitmStub)
+	h, err := NewManageable(domaincatalog.Snapshot{}, nil, nil, nil, nil, nil, mitmStub)
 	if err != nil {
 		t.Fatalf("NewManageable: %v", err)
 	}
@@ -351,7 +351,7 @@ func TestAdminMITMAliasesAndRootCADownload(t *testing.T) {
 		Providers: []domaincatalog.Provider{
 			{ID: "probe-p", Protocol: "openai", BaseURL: probeSrv.URL, Enabled: true},
 		},
-	}, nil, nil, nil, nil, mitmStub)
+	}, nil, nil, nil, nil, nil, mitmStub)
 	if err != nil {
 		t.Fatalf("NewManageable probe: %v", err)
 	}

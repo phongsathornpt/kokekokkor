@@ -41,3 +41,31 @@ func TestProviderValidateIsDeterministic(t *testing.T) {
 		t.Fatalf("want %q, got %q", want, first)
 	}
 }
+
+func TestProviderValidateDeviceFlowNeedsDeviceEndpoints(t *testing.T) {
+	device := Provider{
+		ID:            "opencode-go",
+		ClientID:      "opencode-cli",
+		Flow:          FlowDeviceCode,
+		DeviceCodeURL: "https://opencode.ai/console/auth/device/code",
+		TokenURL:      "https://opencode.ai/console/auth/device/token",
+	}
+	if err := device.Validate(); err != nil {
+		t.Fatalf("valid device provider rejected: %v", err)
+	}
+	device.DeviceCodeURL = "http://opencode.ai/console/auth/device/code"
+	if err := device.Validate(); err == nil {
+		t.Fatal("http device code URL accepted")
+	}
+	device.DeviceCodeURL = "https://opencode.ai/console/auth/device/code"
+	device.TokenURL = ""
+	if err := device.Validate(); err == nil {
+		t.Fatal("missing token URL accepted")
+	}
+}
+
+func TestProviderEffectiveFlowDefaultsToAuthorizationCode(t *testing.T) {
+	if got := (Provider{}).EffectiveFlow(); got != FlowAuthorizationCode {
+		t.Fatalf("EffectiveFlow() = %q, want authorization_code", got)
+	}
+}

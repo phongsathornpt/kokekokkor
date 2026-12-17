@@ -21,50 +21,77 @@ templ Page(data model.ProvidersData) {
 			}
 		</div>
 
-		<div class="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/45 p-2">
+		<div class="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/55 p-2 shadow-[inset_0_1px_0_rgba(205,214,244,0.04)]">
 			<div class="relative w-full min-w-[200px] sm:w-auto sm:flex-1">
 				<label class="sr-only" for="provider-search">Search providers</label>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ctp-muted)]" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.2 4.2"></path></svg>
-				<input id="provider-search" type="search" data-filter-search="providers" placeholder="Search by id, protocol, or URL..." class={ shared.FieldInputClass("[padding-left:2.25rem]") }/>
+				<input id="provider-search" type="search" data-filter-search="providers" placeholder="Search by id, protocol, or URL..." class={ shared.FieldInputClass("[padding-left:2.25rem] h-10 bg-[var(--ctp-crust)]/70") }/>
 			</div>
-			<div class="grid w-full grid-cols-4 gap-1 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/50 p-1 sm:flex sm:w-auto sm:items-center" role="group" aria-label="Filter by protocol">
-				<button type="button" data-filter-protocol="all" aria-pressed="true" class="rounded-lg bg-[var(--ctp-blue)]/15 px-2 py-1.5 text-[11px] font-medium text-[var(--ctp-blue-ink)] transition-colors">All</button>
-				<button type="button" data-filter-protocol="openai" aria-pressed="false" class="rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">OpenAI</button>
-				<button type="button" data-filter-protocol="anthropic" aria-pressed="false" class="rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Anthropic</button>
-				<button type="button" data-filter-protocol="gemini" aria-pressed="false" class="rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Gemini</button>
+			<div class="grid w-full grid-cols-4 gap-1 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-1 sm:flex sm:w-auto sm:items-center" role="group" aria-label="Filter by protocol">
+				<button type="button" data-filter-protocol="all" aria-pressed="true" class="rounded-lg bg-[var(--ctp-blue)]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ctp-blue-ink)] transition-colors">All</button>
+				<button type="button" data-filter-protocol="openai" aria-pressed="false" class="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">OpenAI</button>
+				<button type="button" data-filter-protocol="anthropic" aria-pressed="false" class="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Anthropic</button>
+				<button type="button" data-filter-protocol="gemini" aria-pressed="false" class="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Gemini</button>
 			</div>
 			<div class="relative flex flex-1 items-center sm:flex-none">
-				<select data-filter-status aria-label="Filter by status" class="h-9 w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-base)]/50 pl-3 pr-8 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-auto">
+				<select data-filter-status aria-label="Filter by status" class="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/70 pl-3 pr-8 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-auto">
 					<option value="all">All statuses</option>
 					<option value="enabled">Enabled</option>
 					<option value="disabled">Disabled</option>
 				</select>
 				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
 			</div>
-			<span class="ml-auto shrink-0 whitespace-nowrap rounded-full border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/50 px-2.5 py-1 font-mono text-[10px] text-[var(--ctp-muted)]" data-filter-count="providers">{ len(data.Providers) } providers</span>
+			<span class="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 px-2.5 py-1.5 font-mono text-[10px] text-[var(--ctp-muted)]" data-filter-count="providers">
+				<span class="h-1.5 w-1.5 rounded-full bg-[var(--ctp-blue)]/80"></span>
+				{ len(data.Providers) } providers
+			</span>
 		</div>
 
 		if len(data.Providers) == 0 {
-			@shared.EmptyState("") {
+			@shared.EmptyState("rounded-2xl border-[var(--ctp-surface1)]/80 bg-[var(--ctp-base)]/40") {
 				No providers configured yet. Add one below.
 			}
 		} else {
 			<div class={ shared.PanelClass(false, "overflow-hidden") }>
+				<div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/25 px-4 py-3.5">
+					<div class="flex min-w-0 items-center gap-2.5">
+						@shared.IconTile("blue") {
+							@shared.IconProviders("h-4 w-4")
+						}
+						<div class="min-w-0">
+							<h2 class="text-[13px] font-semibold tracking-tight text-[var(--ctp-text)]">Provider registry</h2>
+							<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Endpoints, sealed credentials, and connection state.</p>
+						</div>
+					</div>
+					<div class="flex flex-wrap items-center gap-1.5 text-[10px] font-medium">
+						<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 " + shared.Tone(data.EnabledCount() > 0, "border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 text-[var(--ctp-muted)]") }>
+							@shared.Dot(shared.Tone(data.EnabledCount() > 0, "ok", ""), "")
+							{ data.EnabledCount() } enabled
+						</span>
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 px-2.5 py-1 text-[var(--ctp-subtext0)]">
+							{ data.APIKeyCount() } API keys
+						</span>
+						<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 " + shared.Tone(data.OAuthCount() > 0, "border-[var(--ctp-lavender)]/30 bg-[var(--ctp-lavender)]/10 text-[var(--ctp-lavender-ink)]", "border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 text-[var(--ctp-muted)]") }>
+							@shared.Dot(shared.Tone(data.OAuthCount() > 0, "ok", ""), "")
+							{ data.OAuthCount() } OAuth
+						</span>
+					</div>
+				</div>
 				<div class="overflow-x-auto">
-					<table data-responsive-table class="w-full min-w-[760px] border-collapse text-left text-xs">
+					<table data-responsive-table class="w-full min-w-[820px] border-collapse text-left text-xs">
 						<thead>
-							<tr class="border-b border-[var(--ctp-surface0)]/70 text-[11px] uppercase tracking-[0.08em] text-[var(--ctp-muted)]">
-								<th class="px-4 py-3 font-medium">Provider</th>
-								<th class="px-4 py-3 font-medium">Endpoint</th>
-								<th class="px-4 py-3 font-medium">Credentials</th>
-								<th class="px-4 py-3 font-medium">Status</th>
-								<th class="px-4 py-3 text-right font-medium">Actions</th>
+							<tr class="border-b border-[var(--ctp-surface0)]/60 bg-[var(--ctp-base)]/40 text-[10px] uppercase tracking-[0.12em] text-[var(--ctp-muted)]">
+								<th class="px-4 py-2.5 font-semibold">Provider</th>
+								<th class="px-4 py-2.5 font-semibold">Endpoint</th>
+								<th class="px-4 py-2.5 font-semibold">Credentials</th>
+								<th class="px-4 py-2.5 font-semibold">Status</th>
+								<th class="px-4 py-2.5 text-right font-semibold">Actions</th>
 							</tr>
 						</thead>
 						<tbody>
 							for _, p := range data.Providers {
-								<tr class="border-b border-[var(--ctp-surface0)]/40 align-middle transition-colors hover:bg-[var(--ctp-surface0)]/20" data-provider-id={ p.ID } data-provider-row={ p.ID } data-protocol={ p.Protocol } data-base-url={ p.BaseURL } data-status={ shared.Tone(p.Enabled, "enabled", "disabled") }>
-									<td data-cell="provider" class="px-4 py-3">
+								<tr class="border-b border-[var(--ctp-surface0)]/40 align-middle transition-colors last:border-b-0 hover:bg-[var(--ctp-surface0)]/15" data-provider-id={ p.ID } data-provider-row={ p.ID } data-protocol={ p.Protocol } data-base-url={ p.BaseURL } data-status={ shared.Tone(p.Enabled, "enabled", "disabled") }>
+									<td data-cell="provider" class="px-4 py-3.5">
 										<div class="flex items-center gap-3">
 											switch p.Protocol {
 												case "anthropic":
@@ -81,48 +108,52 @@ templ Page(data model.ProvidersData) {
 													}
 											}
 											<div class="min-w-0">
-												<div class="flex items-center gap-2">
-													<strong class="truncate text-sm font-semibold text-[var(--ctp-text)]">{ p.ID }</strong>
-													@shared.Pill("") { { p.Protocol } }
+												<div class="flex flex-wrap items-center gap-1.5">
+													<strong class="truncate font-mono text-[13px] font-semibold tracking-tight text-[var(--ctp-text)]">{ p.ID }</strong>
+													<span class="inline-flex items-center rounded-md border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-mantle)]/70 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-subtext1)]">{ p.Protocol }</span>
 												</div>
-												<div class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">
-													if p.APIKey {
-														API key configured
+												<div class="mt-1 text-[11px] text-[var(--ctp-muted)]">
+													if p.Protocol == "anthropic" {
+														Anthropic Messages
+													} else if p.Protocol == "gemini" {
+														Google Gemini
 													} else {
-														no API key
+														OpenAI-compatible
 													}
 												</div>
 											</div>
 										</div>
 									</td>
-									<td data-cell="endpoint" class="px-4 py-3">
-										<div class="flex max-w-[300px] items-center gap-2">
-											<code class="min-w-0 flex-1 truncate rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/60 px-2 py-1.5 font-mono text-[11px] text-[var(--ctp-subtext1)]" title={ p.BaseURL }>{ p.BaseURL }</code>
+									<td data-cell="endpoint" class="px-4 py-3.5">
+										<div class="flex max-w-[320px] items-center gap-1 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-crust)]/60 p-1 pl-2.5">
+											<code class="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--ctp-subtext1)]" title={ p.BaseURL }>{ p.BaseURL }</code>
 											@shared.CopyButton(p.BaseURL, "Copy base URL for "+p.ID)
 										</div>
 									</td>
-									<td data-cell="credentials" class="px-4 py-3">
+									<td data-cell="credentials" class="px-4 py-3.5">
 										<div class="flex flex-wrap items-center gap-1.5">
-											<span class={ "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ", shared.Tone(p.APIKey, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)] bg-[var(--ctp-surface0)]/30 text-[var(--ctp-body)]") }>
+											<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-medium " + shared.Tone(p.APIKey, "border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 text-[var(--ctp-muted)]") }>
+												@shared.Dot(shared.Tone(p.APIKey, "ok", ""), "")
 												if p.APIKey {
 													API key
 												} else {
-													no key
+													No key
 												}
 											</span>
-											<span class={ "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ", shared.Tone(p.OAuthConnected, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)] bg-[var(--ctp-surface0)]/30 text-[var(--ctp-body)]") }>
+											<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-medium " + shared.Tone(p.OAuthConnected, "border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", shared.Tone(p.OAuthAvailable, "border-[var(--ctp-lavender)]/30 bg-[var(--ctp-lavender)]/10 text-[var(--ctp-lavender-ink)]", "border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 text-[var(--ctp-muted)]")) }>
+												@shared.Dot(shared.Tone(p.OAuthConnected, "ok", shared.Tone(p.OAuthAvailable, "warn", "")), "")
 												if p.OAuthConnected {
 													OAuth
 												} else if p.OAuthAvailable {
 													OAuth ready
 												} else {
-													no OAuth
+													No OAuth
 												}
 											</span>
 										</div>
 									</td>
-									<td data-cell="status" class="px-4 py-3">
-										<span class={ "inline-flex items-center gap-1.5 font-medium ", shared.Tone(p.Enabled, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-body)]") }>
+									<td data-cell="status" class="px-4 py-3.5">
+										<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium " + shared.Tone(p.Enabled, "border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 text-[var(--ctp-muted)]") }>
 											@shared.Dot(shared.Tone(p.Enabled, "ok", ""), "")
 											if p.Enabled {
 												enabled
@@ -131,19 +162,19 @@ templ Page(data model.ProvidersData) {
 											}
 										</span>
 									</td>
-									<td data-cell="actions" class="px-4 py-3">
+									<td data-cell="actions" class="px-4 py-3.5">
 										<div class="flex items-center justify-end gap-1.5">
 											<form class="flex items-center gap-1.5" hx-post="/admin/providers/test" hx-target="#admin-alerts" hx-swap="innerHTML">
 												@shared.CSRF(data.CSRF)
 												<input type="hidden" name="provider_id" value={ p.ID }/>
 												@shared.Spinner("testing connection")
-												@shared.Button("ghost", "") {
+												@shared.Button("ghost", "px-2.5") {
 													@shared.IconDiagnostics("h-3.5 w-3.5")
 													Test
 												}
 											</form>
 											if data.Editable {
-												<button type="button" data-toggle-editor={ p.ID } aria-expanded="false" aria-controls={ "provider-editor-" + p.ID } class={ shared.ButtonClass("", "") }>
+												<button type="button" data-toggle-editor={ p.ID } aria-expanded="false" aria-controls={ "provider-editor-" + p.ID } class={ shared.ButtonClass("", "px-2.5 aria-expanded:border-[var(--ctp-blue)]/45 aria-expanded:bg-[var(--ctp-blue)]/10 aria-expanded:text-[var(--ctp-blue-ink)]") }>
 													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
 													Edit
 												</button>
@@ -176,7 +207,7 @@ templ Page(data model.ProvidersData) {
 				<form class="mt-5 grid gap-[var(--gap-grid-sm)] border-t border-[var(--ctp-surface0)]/50 pt-5 sm:grid-cols-2 xl:grid-cols-5 xl:items-end" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
 					@shared.CSRF(data.CSRF)
 					<label class={ shared.FieldLabelClass }>Provider ID
-						<input name="provider_id" placeholder="e.g. openai-backup" required class={ shared.InputClass }/>
+						<input name="provider_id" placeholder="e.g. opencode-go" required class={ shared.InputClass }/>
 					</label>
 					<label class={ shared.FieldLabelClass }>Protocol
 						<select name="protocol" required class={ shared.InputClass }>
@@ -186,7 +217,7 @@ templ Page(data model.ProvidersData) {
 						</select>
 					</label>
 					<label class={ shared.FieldLabelClass }>Base URL
-						<input name="base_url" placeholder="https://api.example.com" required class={ shared.InputClass }/>
+						<input name="base_url" placeholder="https://api.example.com/v1" required class={ shared.InputClass }/>
 					</label>
 					<label class={ shared.FieldLabelClass }>Status
 						<select name="enabled" class={ shared.InputClass }>
@@ -205,15 +236,41 @@ templ Page(data model.ProvidersData) {
 }
 
 templ providerEditor(data model.ProvidersData, p model.ProviderView) {
-	<tr id={ "provider-editor-" + p.ID } class="hidden border-b border-[var(--ctp-surface0)]/40 bg-[var(--ctp-crust)]/35" data-editor-row={ p.ID } data-protocol={ p.Protocol } data-status={ shared.Tone(p.Enabled, "enabled", "disabled") }>
+	<tr id={ "provider-editor-" + p.ID } class="hidden border-b border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/50" data-editor-row={ p.ID } data-protocol={ p.Protocol } data-status={ shared.Tone(p.Enabled, "enabled", "disabled") }>
 		<td colspan="5" class="px-4 py-4">
-			<div class="grid gap-[var(--gap-grid-sm)] lg:grid-cols-2">
-				<div class="grid content-start gap-[var(--gap-grid-sm)]">
+			<div class="grid gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/35 p-4 shadow-[inset_0_1px_0_rgba(205,214,244,0.03)]">
+				<div class="flex flex-wrap items-center justify-between gap-2.5">
+					<div class="flex min-w-0 items-center gap-2.5">
+						<span class="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-[var(--ctp-blue)]/20 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]" aria-hidden="true">
+							@shared.IconProviders("h-3.5 w-3.5")
+						</span>
+						<div class="min-w-0">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="text-xs font-semibold tracking-tight text-[var(--ctp-text)]">Edit provider</span>
+								<code class="rounded-md border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/60 px-1.5 py-0.5 font-mono text-[10px] text-[var(--ctp-subtext1)]">{ p.ID }</code>
+								@shared.Pill("px-2 py-0.5 text-[10px] uppercase tracking-[0.08em]") { { p.Protocol } }
+							</div>
+							<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Update endpoint settings or rotate credentials for this provider.</p>
+						</div>
+					</div>
+					<button type="button" data-toggle-editor={ p.ID } class={ shared.ButtonClass("ghost", "px-2") }>Close</button>
+				</div>
+
+				<div class="grid gap-3 lg:grid-cols-2">
 					if data.Editable {
-						<form class="grid gap-[var(--gap-grid-sm)] rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-base)]/50 p-4" hx-post="/admin/providers/update" hx-target="#admin-alerts" hx-swap="innerHTML">
+						<form class="flex min-w-0 flex-col gap-3 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-base)]/70 p-4" hx-post="/admin/providers/update" hx-target="#admin-alerts" hx-swap="innerHTML">
 							@shared.CSRF(data.CSRF)
 							<input type="hidden" name="provider_id" value={ p.ID }/>
-							<div class="grid gap-[var(--gap-grid-sm)] sm:grid-cols-2">
+							<div class="flex items-start gap-2.5">
+								<span class="mt-0.5 inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/60 text-[var(--ctp-subtext1)]" aria-hidden="true">
+									@shared.IconRoutes("h-3.5 w-3.5")
+								</span>
+								<div class="min-w-0">
+									<h3 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext0)]">Connection</h3>
+									<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Protocol mapping, availability, and upstream base URL.</p>
+								</div>
+							</div>
+							<div class="grid gap-3 sm:grid-cols-2">
 								<label class={ shared.FieldLabelClass }>Protocol
 									<select name="protocol" aria-label="protocol" required class={ shared.InputClass }>
 										<option value="openai" selected?={ p.Protocol == "openai" }>openai</option>
@@ -231,7 +288,7 @@ templ providerEditor(data model.ProvidersData, p model.ProviderView) {
 									<input name="base_url" value={ p.BaseURL } aria-label="base URL" required class={ shared.InputClass }/>
 								</label>
 							</div>
-							<div class="flex items-center justify-between gap-2">
+							<div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ctp-surface0)]/50 pt-3">
 								<button type="submit" form={ "delete-provider-" + p.ID } class={ shared.ButtonClass("danger-ghost", "px-2") }>Delete provider</button>
 								<div class="flex items-center gap-2">
 									@shared.Button("primary", "") { Save provider }
@@ -244,46 +301,205 @@ templ providerEditor(data model.ProvidersData, p model.ProviderView) {
 							<input type="hidden" name="provider_id" value={ p.ID }/>
 							@shared.Spinner("working")
 						</form>
-					}
-				</div>
-				<div class="grid content-start gap-[var(--gap-grid-sm)]">
-					if data.CredentialEditable {
-						<form class="grid gap-2 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-base)]/50 p-4" hx-post="/admin/credentials/api-key" hx-target="#admin-alerts" hx-swap="innerHTML">
-							@shared.CSRF(data.CSRF)
-							<input type="hidden" name="provider_id" value={ p.ID }/>
-							<label class={ shared.FieldLabelClass } for={ "api-key-" + p.ID }>API key for { p.ID }
-								<input id={ "api-key-" + p.ID } class={ shared.FieldInputClass("min-w-[160px] flex-1") } type="password" name="api_key" placeholder="replace API key" autocomplete="new-password" required/>
-							</label>
-							<div class="flex items-center gap-2">
-								@shared.Button("light", "flex-1") { Save key }
-								@shared.Spinner("working")
+					} else {
+						<div class="flex min-w-0 flex-col gap-3 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-base)]/70 p-4">
+							<div class="flex items-start gap-2.5">
+								<span class="mt-0.5 inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/60 text-[var(--ctp-subtext1)]" aria-hidden="true">
+									@shared.IconRoutes("h-3.5 w-3.5")
+								</span>
+								<div class="min-w-0">
+									<h3 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext0)]">Connection</h3>
+									<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Provider configuration is read-only in this runtime.</p>
+								</div>
 							</div>
-						</form>
-						if p.APIKey {
-							<form class="flex items-center justify-end gap-2" hx-post="/admin/credentials/api-key/delete" hx-confirm={ "Remove API key for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
-								@shared.CSRF(data.CSRF)
-								<input type="hidden" name="provider_id" value={ p.ID }/>
-								@shared.Button("danger-ghost", "") { Remove API key }
-								@shared.Spinner("working")
-							</form>
-						}
+							<dl class="grid gap-2 rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/35 p-3 text-[11px]">
+								<div class="flex items-center justify-between gap-3"><dt class="text-[var(--ctp-muted)]">Protocol</dt><dd class="font-mono text-[var(--ctp-subtext1)]">{ p.Protocol }</dd></div>
+								<div class="flex items-center justify-between gap-3"><dt class="text-[var(--ctp-muted)]">Status</dt><dd class="font-mono text-[var(--ctp-subtext1)]">
+									if p.Enabled {
+										enabled
+									} else {
+										disabled
+									}
+								</dd></div>
+								<div class="flex min-w-0 items-start justify-between gap-3"><dt class="shrink-0 text-[var(--ctp-muted)]">Base URL</dt><dd class="min-w-0 break-all text-right font-mono text-[var(--ctp-subtext1)]">{ p.BaseURL }</dd></div>
+							</dl>
+						</div>
 					}
-					if p.OAuthAvailable {
-						if p.OAuthConnected {
-							<form class="flex items-center justify-end gap-2" hx-delete={ "/admin/oauth/" + p.ID } hx-confirm={ "Disconnect OAuth for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
-								@shared.CSRF(data.CSRF)
-								@shared.Button("danger-ghost", "") { Disconnect OAuth }
-								@shared.Spinner("working")
-							</form>
-						} else {
-							<form method="post" action={ "/admin/oauth/" + p.ID + "/start" }>
-								@shared.CSRF(data.CSRF)
-								@shared.Button("primary", "w-full") { Connect OAuth }
-							</form>
-						}
-					}
+
+					<div class="flex min-w-0 flex-col gap-4 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-base)]/70 p-4">
+						<div class="flex items-start gap-2.5">
+							<span class="mt-0.5 inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/60 text-[var(--ctp-subtext1)]" aria-hidden="true">
+								@shared.IconLock("h-3.5 w-3.5")
+							</span>
+							<div class="min-w-0">
+								<h3 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext0)]">Credentials</h3>
+								<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Sealed API key and OAuth session for this provider.</p>
+							</div>
+						</div>
+
+						<div class="grid gap-2">
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-[11px] font-semibold text-[var(--ctp-subtext1)]">API key</span>
+								<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium " + shared.Tone(p.APIKey, "border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 text-[var(--ctp-muted)]") }>
+									@shared.Dot(shared.Tone(p.APIKey, "ok", ""), "")
+									if p.APIKey {
+										Stored
+									} else {
+										Not set
+									}
+								</span>
+							</div>
+							if data.CredentialEditable {
+								<form class="grid gap-2 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/35 p-3" hx-post="/admin/credentials/api-key" hx-target="#admin-alerts" hx-swap="innerHTML">
+									@shared.CSRF(data.CSRF)
+									<input type="hidden" name="provider_id" value={ p.ID }/>
+									<label class={ shared.FieldLabelClass } for={ "api-key-" + p.ID }>API key for { p.ID }
+										<input id={ "api-key-" + p.ID } class={ shared.InputClass } type="password" name="api_key" placeholder="Enter or replace API key" autocomplete="new-password" required/>
+									</label>
+									<div class="flex items-center gap-2">
+										@shared.Button("light", "flex-1") { Save key }
+										@shared.Spinner("working")
+									</div>
+								</form>
+								if p.APIKey {
+									<form class="flex items-center justify-end gap-2" hx-post="/admin/credentials/api-key/delete" hx-confirm={ "Remove API key for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
+										@shared.CSRF(data.CSRF)
+										<input type="hidden" name="provider_id" value={ p.ID }/>
+										@shared.Button("danger-ghost", "px-2") { Remove API key }
+										@shared.Spinner("working")
+									</form>
+								}
+							} else {
+								<p class="rounded-lg border border-dashed border-[var(--ctp-surface0)]/80 px-3 py-2.5 text-[11px] text-[var(--ctp-muted)]">API key editing requires encrypted SQLite credentials.</p>
+							}
+						</div>
+
+						<div class="border-t border-[var(--ctp-surface0)]/50 pt-4">
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-[11px] font-semibold text-[var(--ctp-subtext1)]">OAuth</span>
+								<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium " + shared.Tone(p.OAuthConnected, "border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", shared.Tone(p.OAuthAvailable, "border-[var(--ctp-lavender)]/30 bg-[var(--ctp-lavender)]/10 text-[var(--ctp-lavender-ink)]", "border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 text-[var(--ctp-muted)]")) }>
+									@shared.Dot(shared.Tone(p.OAuthConnected, "ok", shared.Tone(p.OAuthAvailable, "warn", "")), "")
+									if p.OAuthConnected {
+										Connected
+									} else if p.OAuthAvailable {
+										if p.OAuthDevice {
+											Device login
+										} else {
+											Available
+										}
+									} else {
+										Not configured
+									}
+								</span>
+							</div>
+							<p class="mt-1.5 text-[11px] leading-relaxed text-[var(--ctp-muted)]">
+								if p.OAuthConnected {
+									OAuth session is active. Disconnect to revoke the stored tokens.
+								} else if p.OAuthAvailable {
+									if p.OAuthDevice {
+										Sign in with a device code from OpenCode Console. Tokens are sealed in SQLite.
+									} else {
+										Connect with the provider browser sign-in flow.
+									}
+								} else {
+									No OAuth profile is configured for this provider. API key authentication is used.
+								}
+							</p>
+							if p.OAuthAvailable {
+								<div class="mt-3">
+									if p.OAuthConnected {
+										<form class="flex items-center gap-2" hx-delete={ "/admin/oauth/" + p.ID } hx-confirm={ "Disconnect OAuth for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
+											@shared.CSRF(data.CSRF)
+											@shared.Button("danger-soft", "w-full") { Disconnect OAuth }
+											@shared.Spinner("working")
+										</form>
+									} else if p.OAuthDevice {
+										<div id={ "oauth-device-" + p.ID } data-device-oauth={ p.ID }>
+											<form class="flex items-center gap-2" hx-post={ "/admin/oauth/" + p.ID + "/device/start" } hx-target="closest [data-device-oauth]" hx-swap="innerHTML">
+												@shared.CSRF(data.CSRF)
+												@shared.Button("primary", "w-full") { Connect OAuth }
+												@shared.Spinner("starting")
+											</form>
+										</div>
+									} else {
+										<form class="flex items-center gap-2" method="post" action={ "/admin/oauth/" + p.ID + "/start" }>
+											@shared.CSRF(data.CSRF)
+											@shared.Button("primary", "w-full") { Connect OAuth }
+										</form>
+									}
+								</div>
+							}
+						</div>
+					</div>
 				</div>
 			</div>
 		</td>
 	</tr>
+}
+
+templ DeviceOAuth(data model.DeviceOAuthView) {
+	<div id={ "oauth-device-" + data.ProviderID } data-device-oauth={ data.ProviderID } class={ "grid gap-3 rounded-xl border p-3.5 " + shared.Tone(data.Error, "border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/5", "border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/5") }>
+		if data.Error {
+			<div class="flex items-start gap-2.5">
+				<span class="mt-0.5 inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-[var(--ctp-red)]/25 bg-[var(--ctp-red)]/10 text-[var(--ctp-red-ink)]" aria-hidden="true">
+					@shared.IconWarning("h-3.5 w-3.5")
+				</span>
+				<div class="min-w-0">
+					<p class="text-xs font-semibold text-[var(--ctp-red-ink)]">Sign-in failed</p>
+					<p class="mt-0.5 text-[11px] leading-relaxed text-[var(--ctp-body)]">{ data.Message }</p>
+					if data.ErrorCode != "" {
+						<span class="mt-1.5 inline-flex items-center rounded-md border border-[var(--ctp-red)]/20 bg-[var(--ctp-crust)]/50 px-1.5 py-0.5 font-mono text-[10px] text-[var(--ctp-muted)]" data-device-error={ data.ErrorCode }>{ data.ErrorCode }</span>
+					}
+				</div>
+			</div>
+			<form class="flex items-center gap-2" hx-post={ "/admin/oauth/" + data.ProviderID + "/device/start" } hx-target="closest [data-device-oauth]" hx-swap="innerHTML">
+				@shared.CSRF(data.CSRF)
+				@shared.Button("primary", "flex-1") { Try again }
+				@shared.Spinner("starting")
+			</form>
+		} else {
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex min-w-0 items-center gap-2">
+					<span class="inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-[var(--ctp-blue)]/20 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5"><rect x="7" y="3" width="10" height="18" rx="2"></rect><path d="M11 18h2"></path></svg>
+					</span>
+					<div class="min-w-0">
+						<p class="text-xs font-semibold text-[var(--ctp-text)]">Device approval</p>
+						<p class="text-[10px] text-[var(--ctp-muted)]">OpenCode Console</p>
+					</div>
+				</div>
+				<span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-base)]/50 px-2 py-0.5 text-[10px] font-medium text-[var(--ctp-blue-ink)]">
+					<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--ctp-blue)]" aria-hidden="true"></span>
+					Awaiting approval
+				</span>
+			</div>
+			<p class="text-[11px] leading-relaxed text-[var(--ctp-body)]">Open OpenCode Console and approve this device:</p>
+			<div class="flex flex-wrap items-center gap-2">
+				<code class="min-w-0 flex-1 rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/70 px-3 py-2.5 text-center font-mono text-lg font-semibold tracking-[0.16em] text-[var(--ctp-text)]" data-device-user-code={ data.UserCode }>{ data.UserCode }</code>
+				<a href={ data.VerificationURIComplete } target="_blank" rel="noopener noreferrer" class={ shared.ButtonClass("light", "shrink-0") }>
+					Open Console
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+				</a>
+			</div>
+			if data.Message != "" {
+				<p class="flex items-center gap-1.5 text-[11px] text-[var(--ctp-muted)]" data-device-message>
+					<span class="inline-block h-1.5 w-1.5 flex-none animate-pulse rounded-full bg-[var(--ctp-blue)]" aria-hidden="true"></span>
+					{ data.Message }
+				</p>
+			}
+			<div class="flex items-center gap-2">
+				<form class="flex flex-1 items-center gap-2" hx-post={ "/admin/oauth/" + data.ProviderID + "/device/poll" } hx-trigger={ data.PollTrigger } hx-target="closest [data-device-oauth]" hx-swap="innerHTML">
+					@shared.CSRF(data.CSRF)
+					<input type="hidden" name="flow_id" value={ data.FlowID }/>
+					@shared.Button("light", "flex-1") { Check status }
+					@shared.Spinner("checking")
+				</form>
+				<form class="flex items-center" hx-post={ "/admin/oauth/" + data.ProviderID + "/device/cancel" } hx-confirm={ "Cancel this device login?" } hx-target="closest [data-device-oauth]" hx-swap="innerHTML">
+					@shared.CSRF(data.CSRF)
+					<input type="hidden" name="flow_id" value={ data.FlowID }/>
+					@shared.Button("ghost", "px-2") { Cancel }
+				</form>
+			</div>
+		}
+	</div>
 }

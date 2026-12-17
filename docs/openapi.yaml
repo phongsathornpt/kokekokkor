@@ -715,6 +715,164 @@ paths:
               schema:
                 $ref: '#/components/schemas/OAuthError'
 
+  /admin/oauth/{provider}/device/start:
+    post:
+      operationId: startOAuthDeviceAdmin
+      tags: [OAuth]
+      summary: Begin an OAuth device-code login for a provider.
+      description: |
+        Requires a valid admin session and matching `csrf_token`. Requests a
+        device authorization from the provider and returns an HTML fragment for
+        the providers page containing the user code, verification link, a
+        server-side flow id, and htmx polling attributes. The upstream
+        `device_code` stays server-side and is never rendered or placed in a
+        URL. The built-in `opencode-go` profile uses this flow and needs no
+        callback base URL or OAuth profile environment variables.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/OAuthProviderPath'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [csrf_token]
+              properties:
+                csrf_token:
+                  type: string
+      responses:
+        '200':
+          description: HTML fragment rendered into the provider's OAuth panel.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            text/html:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/AdminCSRFRejected'
+        '404':
+          description: |
+            The provider is not catalogued, is not OAuth-capable, or has no
+            device-code login profile. Standard not-found page is text/plain.
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /admin/oauth/{provider}/device/poll:
+    post:
+      operationId: pollOAuthDeviceAdmin
+      tags: [OAuth]
+      summary: Poll a pending OAuth device-code login.
+      description: |
+        Requires a valid admin session and matching `csrf_token`. The `flow_id`
+        must belong to the current admin session; the server also throttles
+        upstream polls according to the provider interval (extended on
+        `slow_down`). Pending and terminal-error states return an updated HTML
+        fragment; a terminal error stops polling and offers a retry. Success
+        persists the sealed token set before consuming the flow and answers
+        `204` with `HX-Refresh`, causing the dashboard to reload.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/OAuthProviderPath'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [csrf_token, flow_id]
+              properties:
+                csrf_token:
+                  type: string
+                flow_id:
+                  type: string
+      responses:
+        '200':
+          description: |
+            Pending fragment with polling attributes, or a terminal error
+            fragment without polling attributes.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            text/html:
+              schema:
+                type: string
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/AdminCSRFRejected'
+        '404':
+          description: |
+            The provider is not catalogued, is not OAuth-capable, or has no
+            device-code login profile. Standard not-found page is text/plain.
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /admin/oauth/{provider}/device/cancel:
+    post:
+      operationId: cancelOAuthDeviceAdmin
+      tags: [OAuth]
+      summary: Cancel a pending OAuth device-code login.
+      description: |
+        Requires a valid admin session and matching `csrf_token`. Deletes the
+        session-bound pending flow without storing tokens. Disconnecting OAuth
+        tokens for the provider also cancels all pending device flows for that
+        provider.
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: '#/components/parameters/OAuthProviderPath'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [csrf_token, flow_id]
+              properties:
+                csrf_token:
+                  type: string
+                flow_id:
+                  type: string
+      responses:
+        '204':
+          $ref: '#/components/responses/AdminMutationOK'
+        '400':
+          $ref: '#/components/responses/AdminMutationError'
+        '401':
+          $ref: '#/components/responses/AdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/AdminCSRFRejected'
+        '404':
+          description: |
+            The provider is not catalogued, is not OAuth-capable, or has no
+            device-code login profile. Standard not-found page is text/plain.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/AdminMutationError'
+
   /admin/oauth/{provider}:
     delete:
       operationId: disconnectOAuth
@@ -1222,7 +1380,10 @@ components:
       name: provider
       in: path
       required: true
-      description: Provider id as configured in `KOKEKOKKOR_OAUTH_PROFILES_JSON`.
+      description: |
+        Provider id from the catalog. `opencode-go` uses the built-in device-code
+        login profile; other OAuth providers are configured with
+        `KOKEKOKKOR_OAUTH_PROFILES_JSON`.
       schema:
         type: string
     OpenAIPath:

@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 )
@@ -120,15 +121,37 @@ func WriteJSON(w io.Writer, name string, payload any) error {
 // between wire strings and the canonical LLM domain. Keeping these
 // in one place prevents the per-protocol codecs from drifting apart
 // on identical mechanics.
+// maxPeekJSONDepth bounds PeekModel's nested-value skip depth. Payloads are
+// already size-limited by MaxReplayBodyBytes, but depth is orthogonal: deeply
+// nested `[` x 1M would otherwise need unbounded stack. Depth 64 covers real
+// request shapes; deeper bodies fall back to empty model (verbatim replay).
+const maxPeekJSONDepth = 64
+
+const maxPeekKeyBytes = 64
+
+// peekScratchPool reuses the read buffer for PeekModel so every proxied
+// request does not allocate a fresh 4 KiB scratch slice.
+var peekScratchPool = sync.Pool{
+	New: func() any {
+		buffer := make([]byte, 4096)
+		return &buffer
+	},
+}
+
 // PeekModel resolves a model carried in the request query string when
 // queryParam is non-empty, then peeks at the top-level JSON "model"
 // field while restoring the original body bytes so the request can be
 // replayed verbatim downstream.
+//
+// It reads only until the model value (or the end of the top-level object)
+// is reached and scans bytes without encoding/json token allocation. Large
+// payloads such as a long messages array before "model" therefore cost a
+// linear byte scan rather than decoding every token in the body.
 func PeekModel(r *http.Request, queryParam string) string {
 	if r == nil {
 		return ""
 	}
-	if queryParam != "" {
+	if queryParam != "" && r.URL != nil && r.URL.RawQuery != "" {
 		if model := strings.TrimSpace(r.URL.Query().Get(queryParam)); model != "" {
 			return model
 		}
@@ -136,115 +159,781 @@ func PeekModel(r *http.Request, queryParam string) string {
 	if r.Body == nil {
 		return ""
 	}
-
-	contentType := r.Header.Get("Content-Type")
-	if contentType != "" {
-		mediaType, _, err := mime.ParseMediaType(contentType)
-		if err != nil || (mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json")) {
-			return ""
-		}
+	if !isJSONMediaType(r.Header.Get("Content-Type")) {
+		return ""
 	}
 
 	original := r.Body
-	var captured bytes.Buffer
-	decoder := json.NewDecoder(io.TeeReader(original, &captured))
-	model, _ := topLevelModel(decoder)
+	scratchPtr := peekScratchPool.Get().(*[]byte)
+	defer peekScratchPool.Put(scratchPtr)
+	scratch := *scratchPtr
 
-	r.Body = &replayReadCloser{
-		Reader: io.MultiReader(bytes.NewReader(captured.Bytes()), original),
-		Closer: original,
-	}
-	return model
-}
-
-func topLevelModel(decoder *json.Decoder) (string, error) {
-	token, err := decoder.Token()
-	if err != nil {
-		return "", err
-	}
-	opening, ok := token.(json.Delim)
-	if !ok || opening != '{' {
-		return "", nil
-	}
-
-	for decoder.More() {
-		keyToken, err := decoder.Token()
+	var scanner modelPeekScanner
+	var captured []byte
+	readSize := 512
+	for !scanner.done {
+		if readSize > len(scratch) {
+			readSize = len(scratch)
+		}
+		n, err := original.Read(scratch[:readSize])
+		if n > 0 {
+			captured = append(captured, scratch[:n]...)
+			scanner.feed(scratch[:n])
+		}
 		if err != nil {
-			return "", err
+			break
 		}
-		key, ok := keyToken.(string)
-		if !ok {
-			return "", nil
+		if readSize < len(scratch) {
+			readSize = len(scratch)
 		}
-
-		if key == "model" {
-			var model string
-			if err := decoder.Decode(&model); err != nil {
-				return "", err
-			}
-			return model, nil
-		}
-		if err := skipJSONValue(decoder); err != nil {
-			return "", err
+		if !scanner.done && r.ContentLength > int64(cap(captured)) && r.ContentLength <= 1<<20 {
+			// The model field is commonly serialized after the messages
+			// array; once the first chunk did not contain it, reserve the
+			// declared body size once instead of repeatedly regrowing.
+			grown := make([]byte, len(captured), int(r.ContentLength))
+			copy(grown, captured)
+			captured = grown
 		}
 	}
-	return "", nil
+
+	if len(captured) > 0 {
+		r.Body = &peekReplayBody{
+			prefix: captured,
+			rest:   original,
+			closer: original,
+		}
+	}
+	return scanner.model
 }
 
-// maxPeekJSONDepth bounds PeekModel's skip recursion. Payloads are already
-// size-limited by MaxReplayBodyBytes, but depth is orthogonal: deeply nested
-// `[` x 1M would otherwise recurse per level. Depth 64 covers real request
-// shapes; deeper bodies fall back to empty model (verbatim replay).
-var errPeekJSONTooDeep = errors.New("request JSON exceeds peek depth limit")
-
-const maxPeekJSONDepth = 64
-
-func skipJSONValue(decoder *json.Decoder) error {
-	return skipJSONValueDepth(decoder, 0)
+func isJSONMediaType(contentType string) bool {
+	if contentType == "" || contentType == "application/json" {
+		return true
+	}
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	return err == nil && (mediaType == "application/json" || strings.HasSuffix(mediaType, "+json"))
 }
 
-func skipJSONValueDepth(decoder *json.Decoder, depth int) error {
-	if depth > maxPeekJSONDepth {
-		return errPeekJSONTooDeep
-	}
-	token, err := decoder.Token()
-	if err != nil {
-		return err
-	}
+type peekState uint8
 
-	delim, ok := token.(json.Delim)
-	if !ok {
-		return nil
-	}
+const (
+	peekStateStart peekState = iota
+	peekStateKeyOrEnd
+	peekStateKey
+	peekStateKeyString
+	peekStateColon
+	peekStateValue
+	peekStateTopString
+	peekStateModelValueStart
+	peekStateModelString
+	peekStateNested
+	peekStatePrimitive
+	peekStateAfterValue
+)
 
-	switch delim {
-	case '{':
-		for decoder.More() {
-			if _, err := decoder.Token(); err != nil {
-				return err
-			}
-			if err := skipJSONValueDepth(decoder, depth+1); err != nil {
-				return err
-			}
+const (
+	nestedObjectKeyOrEnd uint8 = iota
+	nestedObjectKey
+	nestedObjectColon
+	nestedObjectValue
+	nestedObjectCommaOrEnd
+	nestedArrayValueOrEnd
+	nestedArrayValue
+	nestedArrayCommaOrEnd
+)
+
+const (
+	numberStateStart uint8 = iota
+	numberStateMinus
+	numberStateZero
+	numberStateInt
+	numberStateDot
+	numberStateFrac
+	numberStateExp
+	numberStateExpSign
+	numberStateExpDigits
+	numberStateInvalid
+)
+
+type peekNestedFrame struct {
+	state uint8
+}
+
+type modelPeekScanner struct {
+	state   peekState
+	stack   [maxPeekJSONDepth + 1]peekNestedFrame
+	stackAt int
+
+	escaped  bool
+	uHexLeft uint8
+
+	keyBuf      [maxPeekKeyBytes]byte
+	keyLen      int
+	keyOverflow bool
+	keyHasEsc   bool
+	modelKey    bool
+
+	modelBuf    []byte
+	modelHasEsc bool
+
+	primBuf         [8]byte
+	primLen         int
+	primOverflow    bool
+	primKind        byte
+	numberState     uint8
+	primitiveReturn peekState
+
+	nestedString bool
+
+	done  bool
+	model string
+}
+
+func (s *modelPeekScanner) finish(model string) {
+	s.done = true
+	s.model = model
+}
+
+func (s *modelPeekScanner) pushNestedFrame(state uint8) bool {
+	if s.stackAt >= len(s.stack) {
+		return false
+	}
+	s.stack[s.stackAt] = peekNestedFrame{state: state}
+	s.stackAt++
+	s.state = peekStateNested
+	return true
+}
+
+func (s *modelPeekScanner) popNestedFrame() {
+	s.stackAt--
+	if s.stackAt == 0 {
+		s.state = peekStateAfterValue
+	}
+}
+
+func (s *modelPeekScanner) beginPrimitive(c byte, returnState peekState) {
+	s.primKind = c
+	s.primBuf[0] = c
+	s.primLen = 1
+	s.primOverflow = false
+	s.primitiveReturn = returnState
+	if c == 't' || c == 'f' || c == 'n' {
+		s.numberState = 0
+	} else {
+		s.primKind = '#'
+		s.numberState = numberStateStart
+		s.advanceNumber(c)
+	}
+	s.state = peekStatePrimitive
+}
+
+func (s *modelPeekScanner) advanceNumber(c byte) {
+	switch s.numberState {
+	case numberStateStart:
+		switch {
+		case c == '-':
+			s.numberState = numberStateMinus
+		case c == '0':
+			s.numberState = numberStateZero
+		case c >= '1' && c <= '9':
+			s.numberState = numberStateInt
+		default:
+			s.numberState = numberStateInvalid
 		}
-		_, err = decoder.Token()
-		return err
-	case '[':
-		for decoder.More() {
-			if err := skipJSONValueDepth(decoder, depth+1); err != nil {
-				return err
-			}
+	case numberStateMinus:
+		switch {
+		case c == '0':
+			s.numberState = numberStateZero
+		case c >= '1' && c <= '9':
+			s.numberState = numberStateInt
+		default:
+			s.numberState = numberStateInvalid
 		}
-		_, err = decoder.Token()
-		return err
+	case numberStateZero:
+		switch c {
+		case '.':
+			s.numberState = numberStateDot
+		case 'e', 'E':
+			s.numberState = numberStateExp
+		default:
+			s.numberState = numberStateInvalid
+		}
+	case numberStateInt:
+		switch {
+		case c >= '0' && c <= '9':
+		case c == '.':
+			s.numberState = numberStateDot
+		case c == 'e' || c == 'E':
+			s.numberState = numberStateExp
+		default:
+			s.numberState = numberStateInvalid
+		}
+	case numberStateDot:
+		if c >= '0' && c <= '9' {
+			s.numberState = numberStateFrac
+		} else {
+			s.numberState = numberStateInvalid
+		}
+	case numberStateFrac:
+		switch {
+		case c >= '0' && c <= '9':
+		case c == 'e' || c == 'E':
+			s.numberState = numberStateExp
+		default:
+			s.numberState = numberStateInvalid
+		}
+	case numberStateExp:
+		switch {
+		case c == '+' || c == '-':
+			s.numberState = numberStateExpSign
+		case c >= '0' && c <= '9':
+			s.numberState = numberStateExpDigits
+		default:
+			s.numberState = numberStateInvalid
+		}
+	case numberStateExpSign:
+		if c >= '0' && c <= '9' {
+			s.numberState = numberStateExpDigits
+		} else {
+			s.numberState = numberStateInvalid
+		}
+	case numberStateExpDigits:
+		if c < '0' || c > '9' {
+			s.numberState = numberStateInvalid
+		}
 	default:
-		return nil
+		s.numberState = numberStateInvalid
 	}
 }
 
-type replayReadCloser struct {
-	io.Reader
-	io.Closer
+func (s *modelPeekScanner) consumeNestedValue(c byte) bool {
+	switch {
+	case c == '"':
+		s.nestedString = true
+		s.escaped = false
+		s.uHexLeft = 0
+		return true
+	case c == '{':
+		return s.pushNestedFrame(nestedObjectKeyOrEnd)
+	case c == '[':
+		return s.pushNestedFrame(nestedArrayValueOrEnd)
+	case c == 't' || c == 'f' || c == 'n' || c == '-' || (c >= '0' && c <= '9'):
+		s.beginPrimitive(c, peekStateNested)
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *modelPeekScanner) advanceSkippedString(c byte) (closed bool, ok bool) {
+	if s.uHexLeft > 0 {
+		if !isHexDigit(c) {
+			return false, false
+		}
+		s.uHexLeft--
+		return false, true
+	}
+	if s.escaped {
+		s.escaped = false
+		switch c {
+		case '"', '\\', '/', 'b', 'f', 'n', 'r', 't':
+			return false, true
+		case 'u':
+			s.uHexLeft = 4
+			return false, true
+		default:
+			return false, false
+		}
+	}
+	if c < 0x20 {
+		return false, false
+	}
+	switch c {
+	case '\\':
+		s.escaped = true
+		return false, true
+	case '"':
+		return true, true
+	default:
+		return false, true
+	}
+}
+
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+func (s *modelPeekScanner) feed(data []byte) {
+	for i := 0; i < len(data) && !s.done; {
+		c := data[i]
+		switch s.state {
+		case peekStateStart:
+			if isJSONSpace(c) {
+				i++
+				continue
+			}
+			if c != '{' {
+				s.finish("")
+				return
+			}
+			s.state = peekStateKeyOrEnd
+			i++
+		case peekStateKeyOrEnd, peekStateKey:
+			if isJSONSpace(c) {
+				i++
+				continue
+			}
+			if s.state == peekStateKeyOrEnd && c == '}' {
+				s.finish("")
+				return
+			}
+			if c != '"' {
+				s.finish("")
+				return
+			}
+			s.keyLen = 0
+			s.keyOverflow = false
+			s.keyHasEsc = false
+			s.modelKey = false
+			s.escaped = false
+			s.uHexLeft = 0
+			s.state = peekStateKeyString
+			i++
+		case peekStateKeyString:
+			if s.uHexLeft > 0 {
+				if !isHexDigit(c) {
+					s.finish("")
+					return
+				}
+				s.uHexLeft--
+				s.appendKey(c)
+				i++
+				continue
+			}
+			if s.escaped {
+				s.escaped = false
+				switch c {
+				case '"', '\\', '/', 'b', 'f', 'n', 'r', 't':
+					s.appendKey(c)
+					i++
+				case 'u':
+					s.uHexLeft = 4
+					s.appendKey(c)
+					i++
+				default:
+					s.finish("")
+					return
+				}
+				continue
+			}
+			switch {
+			case c == '\\':
+				s.keyHasEsc = true
+				s.appendKey(c)
+				s.escaped = true
+				i++
+			case c == '"':
+				isModel, ok := s.closedKeyIsModel()
+				if !ok {
+					s.finish("")
+					return
+				}
+				s.modelKey = isModel
+				s.state = peekStateColon
+				i++
+			case c < 0x20:
+				s.finish("")
+				return
+			default:
+				s.appendKey(c)
+				i++
+			}
+		case peekStateColon:
+			if isJSONSpace(c) {
+				i++
+				continue
+			}
+			if c != ':' {
+				s.finish("")
+				return
+			}
+			if s.modelKey {
+				s.state = peekStateModelValueStart
+			} else {
+				s.state = peekStateValue
+			}
+			i++
+		case peekStateValue:
+			if isJSONSpace(c) {
+				i++
+				continue
+			}
+			s.escaped = false
+			s.uHexLeft = 0
+			s.nestedString = false
+			switch {
+			case c == '"':
+				s.state = peekStateTopString
+				i++
+			case c == '{':
+				if !s.pushNestedFrame(nestedObjectKeyOrEnd) {
+					s.finish("")
+					return
+				}
+				i++
+			case c == '[':
+				if !s.pushNestedFrame(nestedArrayValueOrEnd) {
+					s.finish("")
+					return
+				}
+				i++
+			case c == 't' || c == 'f' || c == 'n' || c == '-' || (c >= '0' && c <= '9'):
+				s.beginPrimitive(c, peekStateAfterValue)
+				i++
+			default:
+				s.finish("")
+				return
+			}
+		case peekStateTopString:
+			for i < len(data) {
+				closed, ok := s.advanceSkippedString(data[i])
+				if !ok {
+					s.finish("")
+					return
+				}
+				i++
+				if closed {
+					s.state = peekStateAfterValue
+					break
+				}
+			}
+		case peekStateModelValueStart:
+			if isJSONSpace(c) {
+				i++
+				continue
+			}
+			if c != '"' {
+				s.finish("")
+				return
+			}
+			s.modelBuf = s.modelBuf[:0]
+			s.modelHasEsc = false
+			s.escaped = false
+			s.uHexLeft = 0
+			s.state = peekStateModelString
+			i++
+		case peekStateModelString:
+			if s.escaped {
+				s.modelBuf = append(s.modelBuf, c)
+				s.escaped = false
+				i++
+				continue
+			}
+			switch {
+			case c == '\\':
+				s.modelHasEsc = true
+				s.modelBuf = append(s.modelBuf, c)
+				s.escaped = true
+				i++
+			case c == '"':
+				model, ok := decodePeekString(s.modelBuf, s.modelHasEsc)
+				if !ok {
+					s.finish("")
+					return
+				}
+				s.finish(model)
+				return
+			case c < 0x20:
+				s.finish("")
+				return
+			default:
+				s.modelBuf = append(s.modelBuf, c)
+				i++
+			}
+		case peekStateNested:
+			if s.nestedString {
+				for i < len(data) {
+					closed, ok := s.advanceSkippedString(data[i])
+					if !ok {
+						s.finish("")
+						return
+					}
+					i++
+					if closed {
+						s.nestedString = false
+						break
+					}
+				}
+				continue
+			}
+			if s.stackAt == 0 {
+				s.finish("")
+				return
+			}
+			frame := &s.stack[s.stackAt-1]
+			switch frame.state {
+			case nestedObjectKeyOrEnd, nestedObjectKey:
+				if isJSONSpace(c) {
+					i++
+					continue
+				}
+				if frame.state == nestedObjectKeyOrEnd && c == '}' {
+					s.popNestedFrame()
+					i++
+					continue
+				}
+				if c != '"' {
+					s.finish("")
+					return
+				}
+				frame.state = nestedObjectColon
+				s.nestedString = true
+				s.escaped = false
+				s.uHexLeft = 0
+				i++
+			case nestedObjectColon:
+				if isJSONSpace(c) {
+					i++
+					continue
+				}
+				if c != ':' {
+					s.finish("")
+					return
+				}
+				frame.state = nestedObjectValue
+				i++
+			case nestedObjectValue:
+				if isJSONSpace(c) {
+					i++
+					continue
+				}
+				frame.state = nestedObjectCommaOrEnd
+				if !s.consumeNestedValue(c) {
+					s.finish("")
+					return
+				}
+				i++
+			case nestedObjectCommaOrEnd:
+				if isJSONSpace(c) {
+					i++
+					continue
+				}
+				switch c {
+				case ',':
+					frame.state = nestedObjectKey
+					i++
+				case '}':
+					s.popNestedFrame()
+					i++
+				default:
+					s.finish("")
+					return
+				}
+			case nestedArrayValueOrEnd:
+				if isJSONSpace(c) {
+					i++
+					continue
+				}
+				if c == ']' {
+					s.popNestedFrame()
+					i++
+					continue
+				}
+				frame.state = nestedArrayCommaOrEnd
+				if !s.consumeNestedValue(c) {
+					s.finish("")
+					return
+				}
+				i++
+			case nestedArrayValue:
+				if isJSONSpace(c) {
+					i++
+					continue
+				}
+				frame.state = nestedArrayCommaOrEnd
+				if !s.consumeNestedValue(c) {
+					s.finish("")
+					return
+				}
+				i++
+			case nestedArrayCommaOrEnd:
+				if isJSONSpace(c) {
+					i++
+					continue
+				}
+				switch c {
+				case ',':
+					frame.state = nestedArrayValue
+					i++
+				case ']':
+					s.popNestedFrame()
+					i++
+				default:
+					s.finish("")
+					return
+				}
+			default:
+				s.finish("")
+				return
+			}
+		case peekStatePrimitive:
+			if isJSONTokenDelimiter(c) {
+				if !s.validPrimitive() {
+					s.finish("")
+					return
+				}
+				s.state = s.primitiveReturn
+				continue
+			}
+			if s.primKind == '#' {
+				s.advanceNumber(c)
+				if s.numberState == numberStateInvalid {
+					s.finish("")
+					return
+				}
+				i++
+				continue
+			}
+			if c < 'a' || c > 'z' {
+				s.finish("")
+				return
+			}
+			if s.primLen < len(s.primBuf) {
+				s.primBuf[s.primLen] = c
+				s.primLen++
+			} else {
+				s.primOverflow = true
+			}
+			i++
+		case peekStateAfterValue:
+			if isJSONSpace(c) {
+				i++
+				continue
+			}
+			switch c {
+			case ',':
+				s.state = peekStateKey
+				i++
+			case '}':
+				s.finish("")
+				return
+			default:
+				s.finish("")
+				return
+			}
+		}
+	}
+}
+
+func (s *modelPeekScanner) appendKey(c byte) {
+	if s.keyOverflow {
+		return
+	}
+	if s.keyLen >= len(s.keyBuf) {
+		s.keyOverflow = true
+		return
+	}
+	s.keyBuf[s.keyLen] = c
+	s.keyLen++
+}
+
+func (s *modelPeekScanner) closedKeyIsModel() (bool, bool) {
+	if s.keyOverflow {
+		return false, true
+	}
+	if !s.keyHasEsc {
+		return s.keyLen == len("model") && string(s.keyBuf[:s.keyLen]) == "model", true
+	}
+	key, ok := decodePeekString(s.keyBuf[:s.keyLen], true)
+	if !ok {
+		return false, false
+	}
+	return key == "model", true
+}
+
+func (s *modelPeekScanner) validPrimitive() bool {
+	if s.primKind == '#' {
+		switch s.numberState {
+		case numberStateZero, numberStateInt, numberStateFrac, numberStateExpDigits:
+			return true
+		default:
+			return false
+		}
+	}
+	if s.primOverflow {
+		return false
+	}
+	token := s.primBuf[:s.primLen]
+	switch s.primKind {
+	case 't':
+		return string(token) == "true"
+	case 'f':
+		return string(token) == "false"
+	case 'n':
+		return string(token) == "null"
+	default:
+		return false
+	}
+}
+
+func decodePeekString(raw []byte, hasEscapes bool) (string, bool) {
+	if !hasEscapes {
+		if utf8.Valid(raw) {
+			return string(raw), true
+		}
+		return string([]rune(string(raw))), true
+	}
+	quoted := make([]byte, 0, len(raw)+2)
+	quoted = append(quoted, '"')
+	quoted = append(quoted, raw...)
+	quoted = append(quoted, '"')
+	var decoded string
+	if err := json.Unmarshal(quoted, &decoded); err != nil {
+		return "", false
+	}
+	return decoded, true
+}
+
+func isJSONSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r'
+}
+
+func isJSONTokenDelimiter(c byte) bool {
+	return isJSONSpace(c) || c == ',' || c == '}' || c == ']'
+}
+
+type peekReplayBody struct {
+	prefix []byte
+	offset int
+	rest   io.Reader
+	closer io.Closer
+}
+
+func (b *peekReplayBody) Read(p []byte) (int, error) {
+	if b.offset < len(b.prefix) {
+		n := copy(p, b.prefix[b.offset:])
+		b.offset += n
+		if b.offset < len(b.prefix) || n == len(p) {
+			return n, nil
+		}
+		if b.rest == nil {
+			return n, io.EOF
+		}
+		more, err := b.rest.Read(p[n:])
+		return n + more, err
+	}
+	if b.rest == nil {
+		return 0, io.EOF
+	}
+	return b.rest.Read(p)
+}
+
+func (b *peekReplayBody) Close() error {
+	b.prefix = nil
+	if b.closer != nil {
+		return b.closer.Close()
+	}
+	return nil
 }
 
 // StreamFlag decodes the top-level "stream" boolean from a request body.

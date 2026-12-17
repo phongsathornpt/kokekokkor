@@ -35,6 +35,9 @@ func (s *OAuthService) Begin(ctx context.Context, provider domainoauth.Provider,
 	if err := provider.Validate(); err != nil {
 		return domainoauth.Authorization{}, err
 	}
+	if provider.EffectiveFlow() != domainoauth.FlowAuthorizationCode {
+		return domainoauth.Authorization{}, fmt.Errorf("OAuth provider %q does not use the authorization-code flow", provider.ID)
+	}
 	if err := validateRedirectURI(redirectURI); err != nil {
 		return domainoauth.Authorization{}, err
 	}
@@ -91,6 +94,9 @@ func (s *OAuthService) Begin(ctx context.Context, provider domainoauth.Provider,
 func (s *OAuthService) Complete(ctx context.Context, provider domainoauth.Provider, state, code, redirectURI string) (domainoauth.TokenSet, error) {
 	if err := provider.Validate(); err != nil {
 		return domainoauth.TokenSet{}, err
+	}
+	if provider.EffectiveFlow() != domainoauth.FlowAuthorizationCode {
+		return domainoauth.TokenSet{}, fmt.Errorf("OAuth provider %q does not use the authorization-code flow", provider.ID)
 	}
 	if strings.TrimSpace(state) == "" {
 		return domainoauth.TokenSet{}, fmt.Errorf("OAuth state must not be empty")

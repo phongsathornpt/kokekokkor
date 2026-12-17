@@ -12,7 +12,7 @@ import (
 
 const defaultRefreshSkew = time.Minute
 
-var ErrTokenNotFound = errors.New("OAuth token not found")
+var ErrTokenNotFound = domainoauth.ErrTokenNotFound
 
 type Refresher interface {
 	Refresh(context.Context, domainoauth.Provider, domainoauth.TokenSet) (domainoauth.TokenSet, error)
@@ -49,7 +49,7 @@ func (r *RuntimeTokenResolver) BearerToken(ctx context.Context, providerID strin
 	if err != nil || !found {
 		return "", false, err
 	}
-	if r.fresh(tokens) {
+	if r.fresh(providerID, tokens) {
 		return tokens.AccessToken, true, nil
 	}
 
@@ -65,7 +65,7 @@ func (r *RuntimeTokenResolver) BearerToken(ctx context.Context, providerID strin
 	if err != nil || !found {
 		return "", false, err
 	}
-	if r.fresh(tokens) {
+	if r.fresh(providerID, tokens) {
 		return tokens.AccessToken, true, nil
 	}
 
@@ -129,6 +129,10 @@ func (r *RuntimeTokenResolver) loadTokens(ctx context.Context, providerID string
 	return tokens, true, nil
 }
 
-func (r *RuntimeTokenResolver) fresh(tokens domainoauth.TokenSet) bool {
-	return tokens.ExpiresAt.IsZero() || r.now().UTC().Add(r.skew).Before(tokens.ExpiresAt)
+func (r *RuntimeTokenResolver) fresh(providerID string, tokens domainoauth.TokenSet) bool {
+	skew := r.skew
+	if provider, ok := r.providers[providerID]; ok && provider.RefreshLead > 0 {
+		skew = provider.RefreshLead
+	}
+	return tokens.ExpiresAt.IsZero() || r.now().UTC().Add(skew).Before(tokens.ExpiresAt)
 }

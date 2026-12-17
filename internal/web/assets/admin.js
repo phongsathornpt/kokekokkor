@@ -275,7 +275,11 @@ document.addEventListener("click", (event) => {
     const editor = document.getElementById(`provider-editor-${id}`);
     if (editor) {
       const open = editor.classList.toggle("hidden") === false;
-      editToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      document.querySelectorAll("[data-toggle-editor]").forEach((button) => {
+        if (button.getAttribute("data-toggle-editor") === id) {
+          button.setAttribute("aria-expanded", open ? "true" : "false");
+        }
+      });
     }
     return;
   }
