@@ -6,20 +6,22 @@ import (
 )
 
 templ Sidebar(chrome model.Chrome) {
-	<aside class="fixed inset-y-0 left-0 z-40 hidden w-[var(--sidebar-width)] flex-col border-r border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/95 backdrop-blur-xl lg:flex" aria-label="Primary sidebar">
-		<a href="/admin" hx-boost="true" hx-push-url="true" class="flex h-[72px] items-center gap-[var(--gap-grid-sm)] border-b border-[var(--ctp-surface0)]/50 px-5">
-			<span class={ shared.BrandMarkClass + " h-9 w-9 flex-none rounded-xl" } aria-hidden="true">
-				@shared.IconLogo("h-[18px] w-[18px]")
-			</span>
-			<span class="min-w-0 flex-1">
-				<span class="block text-[15px] font-semibold tracking-tight text-[var(--ctp-text)]">kokekokkor</span>
-				<span class="mt-0.5 block truncate whitespace-nowrap text-[10px] uppercase tracking-[0.04em] text-[var(--ctp-muted)]">Gateway administration</span>
-			</span>
-		</a>
+	<div class="hidden w-[var(--sidebar-width)] shrink-0 border-r border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)] lg:block">
+		<aside class="sticky top-0 flex h-[100dvh] flex-col" aria-label="Primary sidebar">
+			<a href="/admin" hx-boost="true" hx-push-url="true" class="flex h-[72px] items-center gap-[var(--gap-grid-sm)] border-b border-[var(--ctp-surface0)]/50 px-5">
+				<span class={ shared.BrandMarkClass + " h-9 w-9 flex-none rounded-xl" } aria-hidden="true">
+					@shared.IconLogo("h-[18px] w-[18px]")
+				</span>
+				<span class="min-w-0 flex-1">
+					<span class="block text-[15px] font-semibold tracking-tight text-[var(--ctp-text)]">kokekokkor</span>
+					<span class="mt-0.5 block truncate whitespace-nowrap text-[10px] uppercase tracking-[0.04em] text-[var(--ctp-muted)]">Gateway administration</span>
+				</span>
+			</a>
 
-		@SidebarNav(chrome)
-		@SidebarFooter(chrome)
-	</aside>
+			@SidebarNav(chrome)
+			@SidebarFooter(chrome)
+		</aside>
+	</div>
 }
 
 templ SidebarNav(chrome model.Chrome) {

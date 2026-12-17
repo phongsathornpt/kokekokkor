@@ -21,7 +21,7 @@ templ Shell(chrome model.Chrome) {
 		<body class={ shared.BodyClass }>
 			<div class="flex min-h-[100dvh]">
 				@Sidebar(chrome)
-				<div class="flex min-w-0 flex-1 flex-col lg:pl-[var(--sidebar-width)]">
+				<div class="flex min-w-0 flex-1 flex-col">
 					@MobileHeader(chrome)
 					@MobileDrawer(chrome)
 					@Topbar(chrome)
