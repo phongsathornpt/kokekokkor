@@ -9,26 +9,32 @@ templ Page(data model.OverviewData) {
 	<section class="mb-6 flex flex-wrap items-end justify-between gap-[var(--gap-grid)]">
 		<div class="max-w-2xl">
 			<div class={ shared.EyebrowClass }>Overview</div>
-			<h1 class="mt-2 text-[26px] font-semibold tracking-tight text-[var(--ctp-text)]">Gateway overview</h1>
+			<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">Gateway overview</h1>
 			<p class="mt-1 text-sm text-[var(--ctp-body)]">Control plane for model routing and local interception.</p>
+			<div class="mt-4 flex flex-wrap items-center gap-1.5">
+				<span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Endpoints</span>
+				<span class={ shared.CodeChipClass }>/v1/chat/completions</span>
+				<span class={ shared.CodeChipClass }>/v1/messages</span>
+				<span class={ shared.CodeChipClass }>/v1beta</span>
+			</div>
 		</div>
-		<div class="flex flex-wrap items-center gap-1.5">
-			<span class={ shared.CodeChipClass }>/v1/chat/completions</span>
-			<span class={ shared.CodeChipClass }>/v1/messages</span>
-			<span class={ shared.CodeChipClass }>/v1beta</span>
-		</div>
+		<a href="/admin/providers" hx-boost="true" hx-push-url="true" class={ shared.ButtonClass("primary", "") }>
+			@shared.IconProviders("h-3.5 w-3.5")
+			Manage Providers
+		</a>
 	</section>
 
 	<section class="grid items-start gap-[var(--gap-grid)] lg:grid-cols-12">
 		<div class={ shared.PanelClass(false, "p-[var(--space-card)] lg:col-span-8") }>
 			<div class="flex flex-wrap items-start justify-between gap-4">
-				<div class="min-w-0 flex-1">
-					<div class="text-xs font-medium text-[var(--ctp-body)]">Routing readiness</div>
-					<div class="mt-2 flex items-end gap-2">
-						<span class="text-[38px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">{ data.ProviderEnabled }<span class="text-xl font-normal text-[var(--ctp-muted)]"> / { data.ProviderTotal }</span></span>
-						<span class="mb-1 text-xs text-[var(--ctp-body)]">providers enabled</span>
+				<div class="flex min-w-0 items-center gap-3">
+					@shared.IconTile("blue") {
+						@shared.IconRoutes("h-4 w-4")
+					}
+					<div class="min-w-0">
+						<h2 class="text-sm font-semibold tracking-tight text-[var(--ctp-text)]">Routing readiness</h2>
+						<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Upstream availability and fallback readiness.</p>
 					</div>
-					<p class="mt-2 text-xs text-[var(--ctp-body)]">Upstream availability and fallback readiness.</p>
 				</div>
 				<span class={ "inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium ", shared.Tone(data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 text-[var(--ctp-yellow-ink)]") }>
 					@shared.Dot(shared.Tone(data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal, "ok", "warn"), "")
@@ -40,35 +46,65 @@ templ Page(data model.OverviewData) {
 				</span>
 			</div>
 
-			<div class="mt-6 grid gap-3">
-				<div class="flex items-center justify-between text-xs">
-					<span class="font-medium text-[var(--ctp-subtext1)]">Protocol readiness</span>
+			<div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-crust)]/45 px-4 py-3.5">
+				<div class="flex items-end gap-2">
+					<span class="text-[38px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">{ data.ProviderEnabled }<span class="text-xl font-normal text-[var(--ctp-muted)]"> / { data.ProviderTotal }</span></span>
+					<span class="mb-1 text-xs text-[var(--ctp-body)]">providers enabled</span>
+				</div>
+				if data.ProviderTotal > data.ProviderEnabled {
+					<span class="rounded-full border border-[var(--ctp-surface0)] bg-[var(--ctp-base)]/50 px-2.5 py-1 font-mono text-[10px] text-[var(--ctp-muted)]">{ data.ProviderTotal - data.ProviderEnabled } disabled</span>
+				} else if data.ProviderTotal > 0 {
+					<span class="rounded-full border border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 px-2.5 py-1 font-mono text-[10px] text-[var(--ctp-green-ink)]">all enabled</span>
+				}
+			</div>
+
+			<div class="mt-5 grid gap-2">
+				<div class="flex items-center justify-between gap-3">
+					<span class="text-xs font-medium text-[var(--ctp-subtext1)]">Protocol readiness</span>
 					<span class="font-mono text-[11px] text-[var(--ctp-muted)]">{ data.DefaultSet }/{ data.DefaultTotal } configured</span>
 				</div>
 				for _, d := range data.Defaults {
-					<div>
-						<div class="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
-							<span class="font-mono uppercase tracking-wider text-[var(--ctp-body)]">{ d.Protocol }</span>
+					<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="group flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 px-3 py-2.5 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-surface0)]/25">
+						switch d.Protocol {
+							case "anthropic":
+								@shared.IconTile(shared.Tone(d.ProviderID != "", "yellow", "neutral")) {
+									@shared.IconShieldCheck("h-4 w-4")
+								}
+							case "gemini":
+								@shared.IconTile(shared.Tone(d.ProviderID != "", "purple", "neutral")) {
+									@shared.IconRoutes("h-4 w-4")
+								}
+							default:
+								@shared.IconTile(shared.Tone(d.ProviderID != "", "blue", "neutral")) {
+									@shared.IconProviders("h-4 w-4")
+								}
+						}
+						<div class="min-w-0 flex-1">
+							<div class="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ctp-subtext1)]">{ d.Protocol }</div>
 							if d.ProviderID != "" {
-								<span class="truncate font-mono text-[var(--ctp-subtext1)]">{ d.ProviderID }</span>
+								<div class="mt-0.5 flex items-center gap-1.5 text-[11px]">
+									@shared.Dot("ok", "")
+									<span class="truncate font-mono text-[var(--ctp-body)]">{ d.ProviderID }</span>
+								</div>
 							} else {
-								<span class="font-mono text-[var(--ctp-muted)]">unassigned</span>
+								<div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--ctp-muted)]">
+									@shared.Dot("", "")
+									<span>unassigned</span>
+								</div>
 							}
 						</div>
-						<div class="h-1.5 overflow-hidden rounded-full bg-[var(--ctp-surface0)]">
-							if d.ProviderID != "" {
-								<div class="h-full w-full rounded-full bg-[var(--ctp-blue)]"></div>
-							} else {
-								<div class="h-full w-0"></div>
-							}
-						</div>
-					</div>
+						if d.ProviderID != "" {
+							<span class="shrink-0 rounded-full border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--ctp-green-ink)]">ready</span>
+						} else {
+							<span class="shrink-0 rounded-full border border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--ctp-yellow-ink)]">needs default</span>
+						}
+					</a>
 				}
 			</div>
 		</div>
 
 		<div class="grid gap-[var(--gap-grid-sm)] sm:grid-cols-3 lg:col-span-4 lg:grid-cols-1">
-			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
+			<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="group flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-base)]/85">
 				@shared.IconTile("blue") {
 					@shared.IconLock("h-4 w-4")
 				}
@@ -77,8 +113,8 @@ templ Page(data model.OverviewData) {
 					<div class="mt-0.5 text-xl font-semibold leading-none text-[var(--ctp-text)]">{ data.KeyConfigured }</div>
 				</div>
 				<span class="ml-auto text-[11px] text-[var(--ctp-muted)]">configured</span>
-			</div>
-			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
+			</a>
+			<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="group flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-base)]/85">
 				@shared.IconTile("green") {
 					@shared.IconShieldCheck("h-4 w-4")
 				}
@@ -87,8 +123,8 @@ templ Page(data model.OverviewData) {
 					<div class="mt-0.5 text-xl font-semibold leading-none text-[var(--ctp-text)]">{ data.OAuthConnected }</div>
 				</div>
 				<span class="ml-auto text-[11px] text-[var(--ctp-muted)]">connected</span>
-			</div>
-			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
+			</a>
+			<a href="/admin/mitm" hx-boost="true" hx-push-url="true" class="group flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-base)]/85">
 				@shared.IconTile(shared.Tone(data.MITMRunning, "green", shared.Tone(data.MITMCertExists, "yellow", "neutral"))) {
 					@shared.IconShield("h-4 w-4")
 				}
@@ -115,18 +151,20 @@ templ Page(data model.OverviewData) {
 						not minted
 					}
 				</span>
-			</div>
+			</a>
 		</div>
 	</section>
 
 	<section class="mt-[var(--space-section)] grid items-start gap-[var(--gap-grid)] xl:grid-cols-2">
 		<div class={ shared.PanelClass(false, "p-[var(--space-card)]") }>
-			<div class="mb-4 flex items-center justify-between gap-3">
+			<div class="mb-4 flex items-start justify-between gap-3">
 				<div>
-					<h2 class="text-base font-semibold tracking-tight text-[var(--ctp-text)]" id="providers">Configured providers</h2>
+					<div class="flex flex-wrap items-center gap-2">
+						<h2 class="text-base font-semibold tracking-tight text-[var(--ctp-text)]" id="providers">Configured providers</h2>
+						<span class="rounded-full border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)]/60 px-2 py-0.5 font-mono text-[10px] text-[var(--ctp-muted)]">{ data.ProviderEnabled }/{ data.ProviderTotal } active</span>
+					</div>
 					<p class="mt-0.5 text-[11px] text-[var(--ctp-body)]">Live status of upstream endpoints.</p>
 				</div>
-				<a href="/admin/providers" hx-boost="true" hx-push-url="true" class={ shared.ButtonClass("primary", "") }>Manage Providers</a>
 			</div>
 			<div class="grid gap-2.5">
 				if len(data.Providers) == 0 {
@@ -135,14 +173,25 @@ templ Page(data model.OverviewData) {
 					}
 				} else {
 					for _, p := range data.Providers {
-						<section class="card flex min-w-0 items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3" data-provider-id={ p.ID }>
-							@shared.IconTile(shared.Tone(p.Enabled, "blue", "neutral")) {
-								@shared.IconProviders("h-4 w-4")
+						<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="card group flex min-w-0 items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-crust)]/70" data-provider-id={ p.ID }>
+							switch p.Protocol {
+								case "anthropic":
+									@shared.IconTile(shared.Tone(p.Enabled, "yellow", "neutral")) {
+										@shared.IconShieldCheck("h-4 w-4")
+									}
+								case "gemini":
+									@shared.IconTile(shared.Tone(p.Enabled, "purple", "neutral")) {
+										@shared.IconRoutes("h-4 w-4")
+									}
+								default:
+									@shared.IconTile(shared.Tone(p.Enabled, "blue", "neutral")) {
+										@shared.IconProviders("h-4 w-4")
+									}
 							}
 							<div class="min-w-0 flex-1">
-								<div class="flex items-center gap-2">
+								<div class="flex flex-wrap items-center gap-2">
 									<strong class="truncate text-sm font-semibold text-[var(--ctp-text)]">{ p.ID }</strong>
-									@shared.Pill("") { { p.Protocol } }
+									@shared.Pill("uppercase tracking-[0.08em]") { { p.Protocol } }
 								</div>
 								<code class="mt-1 block truncate font-mono text-[11px] text-[var(--ctp-body)]">{ p.BaseURL }</code>
 							</div>
@@ -155,7 +204,7 @@ templ Page(data model.OverviewData) {
 										disabled
 									}
 								</span>
-								<span class="text-[var(--ctp-muted)]">
+								<span class={ "rounded-full border px-2 py-0.5 text-[10px] ", shared.Tone(p.APIKey, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)] bg-[var(--ctp-surface0)]/30 text-[var(--ctp-body)]") }>
 									if p.APIKey {
 										key set
 									} else {
@@ -163,7 +212,7 @@ templ Page(data model.OverviewData) {
 									}
 								</span>
 							</div>
-						</section>
+						</a>
 					}
 				}
 			</div>
@@ -175,7 +224,7 @@ templ Page(data model.OverviewData) {
 				<p class="mt-0.5 text-[11px] text-[var(--ctp-body)]">Jump to configuration areas.</p>
 			</div>
 			<div class="grid gap-2.5">
-				<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
+				<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="group flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-crust)]/70">
 					@shared.IconTile("blue") {
 						@shared.IconProviders("h-4 w-4")
 					}
@@ -183,8 +232,9 @@ templ Page(data model.OverviewData) {
 						<div class="text-sm font-medium text-[var(--ctp-text)]">Providers</div>
 						<div class="text-[11px] text-[var(--ctp-body)]">Endpoints, API keys, OAuth connections</div>
 					</div>
+					@shared.IconArrowRight("ml-auto h-3.5 w-3.5 flex-none text-[var(--ctp-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ctp-text)]")
 				</a>
-				<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
+				<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="group flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-crust)]/70">
 					@shared.IconTile("purple") {
 						@shared.IconRoutes("h-4 w-4")
 					}
@@ -192,8 +242,9 @@ templ Page(data model.OverviewData) {
 						<div class="text-sm font-medium text-[var(--ctp-text)]">Routes &amp; Defaults</div>
 						<div class="text-[11px] text-[var(--ctp-body)]">Protocol fallbacks and ordered model aliases</div>
 					</div>
+					@shared.IconArrowRight("ml-auto h-3.5 w-3.5 flex-none text-[var(--ctp-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ctp-text)]")
 				</a>
-				<a href="/admin/mitm" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
+				<a href="/admin/mitm" hx-boost="true" hx-push-url="true" class="group flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-crust)]/70">
 					@shared.IconTile("green") {
 						@shared.IconShieldCheck("h-4 w-4")
 					}
@@ -201,8 +252,9 @@ templ Page(data model.OverviewData) {
 						<div class="text-sm font-medium text-[var(--ctp-text)]">MITM Interception</div>
 						<div class="text-[11px] text-[var(--ctp-body)]">Root CA, hosts overrides, IDE model aliases</div>
 					</div>
+					@shared.IconArrowRight("ml-auto h-3.5 w-3.5 flex-none text-[var(--ctp-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ctp-text)]")
 				</a>
-				<a href="/admin/diagnostics" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
+				<a href="/admin/diagnostics" hx-boost="true" hx-push-url="true" class="group flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-crust)]/70">
 					@shared.IconTile("yellow") {
 						@shared.IconDiagnostics("h-4 w-4")
 					}
@@ -210,6 +262,7 @@ templ Page(data model.OverviewData) {
 						<div class="text-sm font-medium text-[var(--ctp-text)]">Diagnostics</div>
 						<div class="text-[11px] text-[var(--ctp-body)]">Runtime metadata and certificate fingerprint</div>
 					</div>
+					@shared.IconArrowRight("ml-auto h-3.5 w-3.5 flex-none text-[var(--ctp-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ctp-text)]")
 				</a>
 			</div>
 			<div class="mt-4 flex items-center justify-between border-t border-[var(--ctp-surface0)]/50 pt-3">

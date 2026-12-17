@@ -34,6 +34,8 @@ func TestProvidersPageRendersEditableCards(t *testing.T) {
 		`data-filter-search="providers"`,
 		`data-filter-protocol="openai"`,
 		`data-filter-status`,
+		`data-open-add-provider`,
+		`id="add-provider-panel"`,
 		`data-provider-id="anthropic"`,
 		`hx-post="/admin/providers/update"`,
 		`name="csrf_token" value="csrf-token"`,
