@@ -12,8 +12,8 @@ import (
 // service takes: a (*repository.Store)(nil) stored in a responsestate.Store
 // variable is a non-nil interface holding a nil pointer, so passing it straight
 // through would defeat the service's in-memory fallback and every stored-response
-// call would dereference nil. A database-less deployment (no KOKEKOKKOR_DATABASE_DSN)
-// relies on that fallback, because resolveCatalog returns a nil *repository.Store.
+// call would dereference nil. Programmatic callers without a store rely on that
+// fallback.
 func responseStateService(store *repository.Store) *usecase.ResponseStateService {
 	if store == nil {
 		return usecase.NewResponseStateService(nil)

@@ -35,7 +35,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	snapshot, catalogStore, err := resolveCatalog(context.Background(), cfg, logger)
+	snapshot, catalogStore, err := resolveCatalog(context.Background(), cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		})
 	}
 
-	oauth, err := resolveOAuthRuntime(context.Background(), cfg, snapshot, catalogStore, logger)
+	oauth, err := resolveOAuthRuntime(context.Background(), cfg, catalogStore, logger)
 	if err != nil {
 		if catalogStore != nil {
 			_ = catalogStore.Close()
@@ -82,7 +82,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	anthropicTarget := protocolDefaultTarget(targets, defaults, "anthropic")
 	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
 
-	bufferedUpstream := handler.NewClientWithBearerTokenResolver(cfg.Anthropic.Version, oauth.bearerTokens)
+	bufferedUpstream := handler.NewClientWithBearerTokenResolver(config.DefaultAnthropicVersion, oauth.bearerTokens)
 	crossProtocol := handler.New(logger, bufferedUpstream, responseStateService(catalogStore))
 
 	openAIUpstream := handler.NewOpenAICompatProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
@@ -94,7 +94,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	openAI := handler.NewOpenAIHandler(router, openAIUpstream, realtimeBridge, crossProtocol).
 		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
 
-	anthropicUpstream := handler.NewAnthropicProxyWithBearerTokenResolver(logger, cfg.Anthropic.Version, oauth.bearerTokens)
+	anthropicUpstream := handler.NewAnthropicProxyWithBearerTokenResolver(logger, config.DefaultAnthropicVersion, oauth.bearerTokens)
 	anthropicAPI := handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol).
 		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
 

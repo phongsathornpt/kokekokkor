@@ -218,8 +218,9 @@ func scanJSONStringEnd(body []byte, start int) int {
 }
 
 func CloneWithBody(r *http.Request, body []byte) *http.Request {
+	// Request.Clone already deep-copies Header, so no second header clone is
+	// needed here.
 	clone := r.Clone(r.Context())
-	clone.Header = r.Header.Clone()
 	if len(body) == 0 {
 		clone.Body = http.NoBody
 		clone.ContentLength = 0
@@ -234,9 +235,41 @@ func CloneWithBody(r *http.Request, body []byte) *http.Request {
 	return clone
 }
 
+const streamCopyBufferSize = 32 << 10
+
+var flushCopyBufferPool = sync.Pool{
+	New: func() any {
+		buffer := make([]byte, streamCopyBufferSize)
+		return &buffer
+	},
+}
+
+var proxyCopyBufferPool = sync.Pool{
+	New: func() any {
+		buffer := make([]byte, streamCopyBufferSize)
+		return &buffer
+	},
+}
+
+type reverseProxyBufferPool struct{}
+
+func (reverseProxyBufferPool) Get() []byte {
+	return *proxyCopyBufferPool.Get().(*[]byte)
+}
+
+func (reverseProxyBufferPool) Put(buffer []byte) {
+	if cap(buffer) < streamCopyBufferSize {
+		return
+	}
+	buffer = buffer[:streamCopyBufferSize]
+	proxyCopyBufferPool.Put(&buffer)
+}
+
 func FlushCopy(w http.ResponseWriter, r io.Reader) error {
 	flusher, _ := w.(http.Flusher)
-	buffer := make([]byte, 32<<10)
+	bufferPtr := flushCopyBufferPool.Get().(*[]byte)
+	defer flushCopyBufferPool.Put(bufferPtr)
+	buffer := *bufferPtr
 	for {
 		n, readErr := r.Read(buffer)
 		if n > 0 {
@@ -446,7 +479,11 @@ type Proxy struct {
 // translation clients.
 func NewTransport() http.RoundTripper {
 	return &http.Transport{
-		Proxy:                  http.ProxyFromEnvironment,
+		Proxy: http.ProxyFromEnvironment,
+		// The gateway forwards bytes transparently: do not inject an
+		// Accept-Encoding header and decompress upstream responses on the
+		// client's behalf.
+		DisableCompression:     true,
 		ForceAttemptHTTP2:      true,
 		MaxIdleConns:           256,
 		MaxIdleConnsPerHost:    64,
@@ -470,8 +507,37 @@ func NewProxy(opts Options, bearerTokens BearerTokenResolver) *Proxy {
 	}
 }
 
+// proxyAttemptState carries the per-request values a cached ReverseProxy
+// needs. It lives inside proxyAttemptContext so the hot path does not allocate
+// separate Rewrite/ModifyResponse/ErrorHandler closure values per request.
+type proxyAttemptState struct {
+	target        provider.Target
+	bearerToken   string
+	allowFallback bool
+	err           error
+}
+
+type proxyAttemptContextKey struct{}
+
+type proxyAttemptContext struct {
+	context.Context
+	state proxyAttemptState
+}
+
+func (c *proxyAttemptContext) Value(key any) any {
+	if key == (proxyAttemptContextKey{}) {
+		return &c.state
+	}
+	return c.Context.Value(key)
+}
+
+type proxyEntry struct {
+	normal   *httputil.ReverseProxy
+	fallback *httputil.ReverseProxy
+}
+
 func (p *Proxy) ServeHTTPTo(w http.ResponseWriter, r *http.Request, target provider.Target, allowFallback bool) error {
-	upstreamURL, err := url.Parse(target.BaseURL)
+	entry, err := p.proxyEntry(target.BaseURL)
 	if err != nil {
 		return fmt.Errorf("invalid %s upstream %q: %w", p.label, target.ID, err)
 	}
@@ -480,72 +546,129 @@ func (p *Proxy) ServeHTTPTo(w http.ResponseWriter, r *http.Request, target provi
 		return err
 	}
 
-	base := p.reverseProxy(upstreamURL)
-	proxy := *base
-	var forwardErr error
-	// Headers the gateway owns must be rebuilt from the upstream response
-	// rather than created by the proxy's internal copy, which appends and would
-	// hand the client two values for one correlation ID.
-	proxy.ModifyResponse = upstreamHeaderRewriter
+	reqCtx := &proxyAttemptContext{
+		Context: r.Context(),
+		state: proxyAttemptState{
+			target:        target,
+			bearerToken:   bearerToken,
+			allowFallback: allowFallback,
+		},
+	}
+	proxy := entry.normal
 	if allowFallback {
-		proxy.ModifyResponse = func(response *http.Response) error {
-			if err := upstreamHeaderRewriter(response); err != nil {
-				return err
-			}
-			if RetryableStatus(response.StatusCode) {
-				return retryableStatusError{label: p.label, statusCode: response.StatusCode}
-			}
-			return nil
-		}
+		proxy = entry.fallback
 	}
-	proxy.ErrorHandler = func(_ http.ResponseWriter, request *http.Request, err error) {
-		forwardErr = err
-		var retryable retryableStatusError
-		reason := "transport_error"
-		if errors.As(err, &retryable) {
-			reason = "retryable_status"
-		}
-		p.logger.Warn(p.logPrefix()+"upstream attempt failed",
-			"provider", target.ID,
-			"upstream_model_fallback", allowFallback,
-			"fallback_reason", reason,
-			"request_id", request.Header.Get("X-Request-ID"),
-			"upstream_status", retryable.statusCode,
-			"error", err,
-			"method", request.Method,
-			"path", request.URL.Path,
-		)
-	}
+	// WithContext copies only the Request struct; ReverseProxy itself deep
+	// clones the request (URL + headers) before Rewrite, so the original
+	// inbound request stays untouched for fallback retries.
+	proxy.ServeHTTP(w, r.WithContext(reqCtx))
+	return reqCtx.state.err
+}
 
-	req := r.Clone(r.Context())
-	req.Header = r.Header.Clone()
-	for _, header := range p.stripHeaders {
-		req.Header.Del(header)
+func (p *Proxy) proxyEntry(baseURL string) (*proxyEntry, error) {
+	if cached, ok := p.proxies.Load(baseURL); ok {
+		return cached.(*proxyEntry), nil
 	}
-	for key, value := range p.defaults {
-		if value == "" {
-			continue
-		}
-		if req.Header.Get(key) == "" {
-			req.Header.Set(key, value)
-		}
+	targetURL, err := url.Parse(baseURL)
+	if err != nil {
+		return nil, err
 	}
-	if len(p.stripQuery) > 0 {
-		query := req.URL.Query()
-		stripped := false
-		for _, key := range p.stripQuery {
-			if query.Has(key) {
-				query.Del(key)
-				stripped = true
+	rewrite := func(pr *httputil.ProxyRequest) { p.rewriteUpstreamRequest(pr, targetURL) }
+	errorHandler := p.handleUpstreamError
+	entry := &proxyEntry{
+		// Headers the gateway owns must be rebuilt from the upstream response
+		// rather than created by the proxy's internal copy, which appends and
+		// would hand the client two values for one correlation ID.
+		//
+		// FlushInterval stays at zero: ReverseProxy already flushes immediately
+		// for SSE and unknown-length streams, while buffered JSON responses
+		// avoid allocating a per-request flush timer goroutine.
+		normal: &httputil.ReverseProxy{
+			Rewrite:        rewrite,
+			Transport:      p.Transport,
+			BufferPool:     reverseProxyBufferPool{},
+			ModifyResponse: upstreamHeaderRewriter,
+			ErrorHandler:   errorHandler,
+		},
+		fallback: &httputil.ReverseProxy{
+			Rewrite:        rewrite,
+			Transport:      p.Transport,
+			BufferPool:     reverseProxyBufferPool{},
+			ModifyResponse: p.modifyFallbackResponse,
+			ErrorHandler:   errorHandler,
+		},
+	}
+	actual, _ := p.proxies.LoadOrStore(baseURL, entry)
+	return actual.(*proxyEntry), nil
+}
+
+func (p *Proxy) rewriteUpstreamRequest(pr *httputil.ProxyRequest, target *url.URL) {
+	if state, ok := pr.In.Context().Value(proxyAttemptContextKey{}).(*proxyAttemptState); ok {
+		out := pr.Out
+		for _, header := range p.stripHeaders {
+			out.Header.Del(header)
+		}
+		for key, value := range p.defaults {
+			if value == "" || out.Header.Get(key) != "" {
+				continue
+			}
+			out.Header.Set(key, value)
+		}
+		if len(p.stripQuery) > 0 {
+			query := out.URL.Query()
+			stripped := false
+			for _, key := range p.stripQuery {
+				if query.Has(key) {
+					query.Del(key)
+					stripped = true
+				}
+			}
+			if stripped {
+				out.URL.RawQuery = query.Encode()
 			}
 		}
-		if stripped {
-			req.URL.RawQuery = query.Encode()
+		if p.apply != nil {
+			p.apply(out, state.bearerToken, state.target)
 		}
 	}
-	p.apply(req, bearerToken, target)
-	proxy.ServeHTTP(w, req)
-	return forwardErr
+	pr.SetURL(target)
+	pr.SetXForwarded()
+}
+
+func (p *Proxy) modifyFallbackResponse(response *http.Response) error {
+	if err := upstreamHeaderRewriter(response); err != nil {
+		return err
+	}
+	if RetryableStatus(response.StatusCode) {
+		return retryableStatusError{label: p.label, statusCode: response.StatusCode}
+	}
+	return nil
+}
+
+func (p *Proxy) handleUpstreamError(_ http.ResponseWriter, request *http.Request, err error) {
+	state, _ := request.Context().Value(proxyAttemptContextKey{}).(*proxyAttemptState)
+	var providerID string
+	var allowFallback bool
+	if state != nil {
+		state.err = err
+		providerID = state.target.ID
+		allowFallback = state.allowFallback
+	}
+	var retryable retryableStatusError
+	reason := "transport_error"
+	if errors.As(err, &retryable) {
+		reason = "retryable_status"
+	}
+	p.logger.Warn(p.logPrefix()+"upstream attempt failed",
+		"provider", providerID,
+		"upstream_model_fallback", allowFallback,
+		"fallback_reason", reason,
+		"request_id", request.Header.Get("X-Request-ID"),
+		"upstream_status", retryable.statusCode,
+		"error", err,
+		"method", request.Method,
+		"path", request.URL.Path,
+	)
 }
 
 // upstreamHeaderRewriter keeps the gateway's correlation ID authoritative on
@@ -579,16 +702,6 @@ func (p *Proxy) resolveBearerToken(ctx context.Context, providerID string) (stri
 		return "", nil
 	}
 	return token, nil
-}
-
-func (p *Proxy) reverseProxy(target *url.URL) *httputil.ReverseProxy {
-	key := target.String()
-	if cached, ok := p.proxies.Load(key); ok {
-		return cached.(*httputil.ReverseProxy)
-	}
-	proxy := &httputil.ReverseProxy{Rewrite: func(pr *httputil.ProxyRequest) { pr.SetURL(target); pr.SetXForwarded() }, Transport: p.Transport, FlushInterval: -1}
-	actual, _ := p.proxies.LoadOrStore(key, proxy)
-	return actual.(*httputil.ReverseProxy)
 }
 
 type retryableStatusError struct {

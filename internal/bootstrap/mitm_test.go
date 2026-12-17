@@ -16,10 +16,18 @@ import (
 	"testing"
 	"time"
 
+	"encoding/base64"
+	"fmt"
+
 	"github.com/phongsathornpt/kokekokkor/internal/config"
+	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/credential"
 	domainmitm "github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"github.com/phongsathornpt/kokekokkor/internal/handler"
+	"github.com/phongsathornpt/kokekokkor/internal/repository"
 	"github.com/phongsathornpt/kokekokkor/internal/security/mitmcert"
+	"github.com/phongsathornpt/kokekokkor/internal/security/secretbox"
 )
 
 func TestMITMServerEndToEndTLSAndRouting(t *testing.T) {
@@ -44,15 +52,50 @@ func TestMITMServerEndToEndTLSAndRouting(t *testing.T) {
 	_ = probe.Close()
 
 	dataDir := t.TempDir()
-	cfg := config.Config{
-		HTTP: config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 5 * time.Second},
-		Providers: []config.OpenAICompatible{
-			{ID: "mock-openai", BaseURL: upstream.URL, APIKey: "sk-test"},
+	dbPath := filepath.Join(dataDir, "kokekokkor.db")
+
+	rawKey := make([]byte, 32)
+	for i := range rawKey {
+		rawKey[i] = byte(i + 1)
+	}
+	keysJSON := fmt.Sprintf(`{"v1":"%s"}`, base64.StdEncoding.EncodeToString(rawKey))
+	t.Setenv("KOKEKOKKOR_CREDENTIAL_KEYS_JSON", keysJSON)
+	t.Setenv("KOKEKOKKOR_CREDENTIAL_ACTIVE_KEY_VERSION", "v1")
+
+	seedStore, err := repository.Open(context.Background(), dbPath)
+	if err != nil {
+		t.Fatalf("repository.Open: %v", err)
+	}
+	if err := seedStore.Replace(context.Background(), domaincatalog.Snapshot{
+		Providers: []domaincatalog.Provider{
+			{ID: "mock-openai", Protocol: provider.ProtocolOpenAI, BaseURL: upstream.URL, Enabled: true},
 		},
-		DefaultProviderID: "mock-openai",
-		ModelRoutes: map[string][]config.ModelRouteTarget{
+		Defaults: map[provider.Protocol]string{provider.ProtocolOpenAI: "mock-openai"},
+		Routes: map[string][]domaincatalog.RouteTarget{
 			"copilot-route": {{ProviderID: "mock-openai", Model: "gpt-4o-mini"}},
 		},
+	}); err != nil {
+		t.Fatalf("seed catalog: %v", err)
+	}
+	keyring, err := secretbox.NewKeyring("v1", map[string][]byte{"v1": rawKey})
+	if err != nil {
+		t.Fatalf("secretbox.NewKeyring: %v", err)
+	}
+	seedCredentials, err := seedStore.Credentials(context.Background(), keyring)
+	if err != nil {
+		t.Fatalf("seedStore.Credentials: %v", err)
+	}
+	if err := seedCredentials.Put(context.Background(), credential.Ref{ProviderID: "mock-openai", Kind: credential.KindAPIKey}, []byte("sk-test")); err != nil {
+		t.Fatalf("seed credential: %v", err)
+	}
+	if err := seedStore.Close(); err != nil {
+		t.Fatalf("close seed store: %v", err)
+	}
+
+	cfg := config.Config{
+		HTTP:        config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 5 * time.Second},
+		DatabaseDSN: dbPath,
+		DataDir:     dataDir,
 		MITM: config.MITM{
 			Enabled:    false,
 			ListenAddr: mitmAddr,

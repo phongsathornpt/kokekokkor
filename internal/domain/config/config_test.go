@@ -1,7 +1,6 @@
 package config
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
@@ -9,8 +8,6 @@ import (
 func validConfig() Config {
 	return Config{
 		HTTP:          HTTP{Addr: ":8080", ShutdownTimeout: 15 * time.Second},
-		Providers:     []OpenAICompatible{{ID: "primary", BaseURL: "https://primary.example/v1", APIKey: "sk-test"}},
-		ModelRoutes:   map[string][]ModelRouteTarget{"gpt-4o": {{ProviderID: "primary"}}},
 		GatewayAPIKey: "sk-gateway",
 	}
 }
@@ -41,86 +38,26 @@ func TestValidateRejectsBadHTTPBlock(t *testing.T) {
 	}
 }
 
-func TestValidateRejectsDuplicateProviderID(t *testing.T) {
+func TestValidateRejectsBadMITMListenAddress(t *testing.T) {
 	cfg := validConfig()
-	cfg.Providers = append(cfg.Providers, OpenAICompatible{ID: "primary", BaseURL: "https://other.example/v1"})
-	err := cfg.Validate()
-	if err == nil {
-		t.Fatal("duplicate provider ID accepted")
-	}
-	if !strings.Contains(err.Error(), "duplicate provider ID") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestValidateRejectsBadBaseURL(t *testing.T) {
-	for name, baseURL := range map[string]string{
-		"empty":     "",
-		"no scheme": "primary.example/v1",
-		"bad":       "://nope",
-		"no host":   "https://",
-	} {
-		cfg := validConfig()
-		cfg.Providers[0].BaseURL = baseURL
-		if err := cfg.Validate(); err == nil {
-			t.Fatalf("%s base URL %q accepted", name, baseURL)
-		}
-	}
-}
-
-func TestValidateRejectsRouteToUnknownProvider(t *testing.T) {
-	cfg := validConfig()
-	cfg.ModelRoutes["gpt-4o-mini"] = []ModelRouteTarget{{ProviderID: "ghost"}}
-	err := cfg.Validate()
-	if err == nil {
-		t.Fatal("route to unknown provider accepted")
-	}
-	if !strings.Contains(err.Error(), "unknown provider") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestValidateRejectsEmptyRouteTargets(t *testing.T) {
-	cfg := validConfig()
-	cfg.ModelRoutes["empty"] = nil
+	cfg.MITM = MITM{Enabled: true, ListenAddr: "not-a-host-port"}
 	if err := cfg.Validate(); err == nil {
-		t.Fatal("route without targets accepted")
+		t.Fatal("invalid MITM listen address accepted")
 	}
 }
 
-func TestValidateRejectsUnknownDefaultProvider(t *testing.T) {
+func TestValidateRejectsBadMITMUpstreamDNS(t *testing.T) {
 	cfg := validConfig()
-	cfg.DefaultProviderID = "ghost"
+	cfg.MITM = MITM{UpstreamDNS: "not-a-host-port"}
 	if err := cfg.Validate(); err == nil {
-		t.Fatal("unknown default provider accepted")
+		t.Fatal("invalid MITM upstream DNS accepted")
 	}
 }
 
-func TestValidateAcceptsConfiguredDefaultProvider(t *testing.T) {
+func TestValidateAcceptsMITMConfig(t *testing.T) {
 	cfg := validConfig()
-	cfg.DefaultProviderID = "primary"
+	cfg.MITM = MITM{Enabled: true, ListenAddr: "127.0.0.1:8443", UpstreamDNS: "1.1.1.1:53"}
 	if err := cfg.Validate(); err != nil {
-		t.Fatalf("configured default provider rejected: %v", err)
-	}
-}
-
-func TestValidateAnthropicAndGeminiProviders(t *testing.T) {
-	cfg := validConfig()
-	cfg.Anthropic = Anthropic{ID: "claude", BaseURL: "https://claude.example", Version: "2023-06-01"}
-	cfg.Gemini = Gemini{ID: "gem", BaseURL: "https://gem.example"}
-	if err := cfg.Validate(); err != nil {
-		t.Fatalf("valid multi-provider config rejected: %v", err)
-	}
-
-	noVersion := validConfig()
-	noVersion.Anthropic = Anthropic{ID: "claude", BaseURL: "https://claude.example"}
-	if err := noVersion.Validate(); err == nil {
-		t.Fatal("Anthropic provider without version accepted")
-	}
-
-	collision := validConfig()
-	collision.Anthropic = Anthropic{ID: "primary", BaseURL: "https://claude.example", Version: "2023-06-01"}
-	if err := collision.Validate(); err == nil {
-		t.Fatal("Anthropic provider reusing an OpenAI-compatible ID accepted")
+		t.Fatalf("valid MITM config rejected: %v", err)
 	}
 }

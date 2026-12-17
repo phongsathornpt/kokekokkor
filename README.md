@@ -58,7 +58,7 @@ curl http://localhost:8080/v1/chat/completions \
 - Admin UI: `http://localhost:8080/admin`
 - Health: `/health/live`, `/health/ready`, `/health/version`
 
-If `KOKEKOKKOR_API_KEY` is set, include `Authorization: Bearer <key>` on requests. See [Configuration](#configuration) for environment-variable deployments.
+If `KOKEKOKKOR_API_KEY` is set, include `Authorization: Bearer <key>` on requests. See [Configuration](#configuration) for the runtime environment variables.
 
 ### Docker
 
@@ -77,9 +77,9 @@ Error envelopes intentionally match the protocol, and the listener emits no `Acc
 
 ## Configuration
 
-All configuration is read from environment variables; see [.env.example](.env.example) for a template.
+Runtime settings are read from process environment variables. Providers, API keys, protocol defaults, and model routes are configured **only in the admin UI** and stored in SQLite — there are no environment-variable catalog shortcuts.
 
-### Core
+### Runtime
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -88,19 +88,6 @@ All configuration is read from environment variables; see [.env.example](.env.ex
 | `KOKEKOKKOR_API_KEY` | empty | Optional client-facing gateway bearer key |
 | `KOKEKOKKOR_DATA_DIR` | `~/.kokekokkor` | Directory for SQLite state, credential key, and admin password hash |
 | `KOKEKOKKOR_DATABASE_DSN` | `$KOKEKOKKOR_DATA_DIR/kokekokkor.db` | SQLite DSN override |
-| `KOKEKOKKOR_PROVIDERS_JSON` | empty | Multi-provider catalog JSON |
-| `KOKEKOKKOR_DEFAULT_PROVIDER_ID` | empty | Default OpenAI-compatible provider ID |
-| `KOKEKOKKOR_MODEL_ROUTES_JSON` | `{}` | Model aliases and ordered attempt plans |
-| `KOKEKOKKOR_OPENAI_BASE_URL` | empty | Single-provider OpenAI-compatible upstream URL |
-| `KOKEKOKKOR_OPENAI_API_KEY` | empty | Single-provider OpenAI-compatible API key |
-| `KOKEKOKKOR_OPENAI_PROVIDER_ID` | `default` | Provider ID for the OpenAI shortcut |
-| `KOKEKOKKOR_ANTHROPIC_BASE_URL` | empty | Anthropic upstream URL |
-| `KOKEKOKKOR_ANTHROPIC_API_KEY` | empty | Anthropic API key |
-| `KOKEKOKKOR_ANTHROPIC_PROVIDER_ID` | `anthropic` | Anthropic provider ID |
-| `KOKEKOKKOR_ANTHROPIC_VERSION` | `2023-06-01` | Added when the client omits `anthropic-version` |
-| `KOKEKOKKOR_GEMINI_BASE_URL` | empty | Gemini upstream URL |
-| `KOKEKOKKOR_GEMINI_API_KEY` | empty | Gemini API key |
-| `KOKEKOKKOR_GEMINI_PROVIDER_ID` | `gemini` | Gemini provider ID |
 
 Provider IDs must be unique across protocols. `/health/live` reflects process liveness; `/health/ready` succeeds when at least one usable protocol default or exact model route exists.
 
@@ -113,7 +100,7 @@ Provider IDs must be unique across protocols. `/health/live` reflects process li
 | `KOKEKOKKOR_CREDENTIAL_KEYS_JSON` | auto-generated local key file | Versioned base64 32-byte keys for rotation (requires active key version) |
 | `KOKEKOKKOR_CREDENTIAL_ACTIVE_KEY_VERSION` | `local` with generated key | Active key version for credential sealing |
 
-The database is created automatically and seeded once from the environment catalog when present; afterward the persisted catalog is authoritative. Without `KOKEKOKKOR_CREDENTIAL_KEYS_JSON`, a 0600 AES-256 key is generated at `$KOKEKOKKOR_DATA_DIR/credential.key` so dashboard-entered credentials are sealed automatically; existing credentials remain readable while rotating with environment keys.
+The SQLite catalog is created automatically and edited only through the admin dashboard. Without `KOKEKOKKOR_CREDENTIAL_KEYS_JSON`, a 0600 AES-256 key is generated at `$KOKEKOKKOR_DATA_DIR/credential.key` so dashboard-entered credentials are sealed automatically; existing credentials remain readable while rotating with environment keys.
 
 ## OAuth
 
@@ -127,7 +114,7 @@ KOKEKOKKOR_OAUTH_ANTIGRAVITY_CLIENT_SECRET
 KOKEKOKKOR_OAUTH_PROFILES_JSON
 ```
 
-`KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL` must be an absolute URL and use HTTPS except for loopback hosts. `KOKEKOKKOR_OAUTH_PROFILES_JSON` supports `kind: "generic"`, `"gemini"`, or `"antigravity"` profiles. Configured API keys remain the fallback when no OAuth token is available.
+`KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL` must be an absolute URL and use HTTPS except for loopback hosts. `KOKEKOKKOR_OAUTH_PROFILES_JSON` supports `kind: "generic"`, `"gemini"`, or `"antigravity"` profiles; each profile's `provider_id` matches a provider created in the admin UI. Configured API keys remain the fallback when no OAuth token is available.
 
 ## MITM interception
 
@@ -179,7 +166,7 @@ Issues and pull requests are welcome. Keep architecture and compatibility invari
 
 ## Security
 
-Report suspected vulnerabilities privately rather than opening a public issue with exploit details. Never commit real provider keys, OAuth secrets, or signing keys; use `.env` (gitignored) or a deployment secret store. Stored credentials are sealed with AES-GCM-256, and admin sessions use HttpOnly/SameSite cookies with CSRF validation and restrictive security headers.
+Report suspected vulnerabilities privately rather than opening a public issue with exploit details. Never commit real provider keys, OAuth secrets, or signing keys; supply runtime secrets from a deployment secret store. Stored credentials are sealed with AES-GCM-256, and admin sessions use HttpOnly/SameSite cookies with CSRF validation and restrictive security headers.
 
 ## License
 

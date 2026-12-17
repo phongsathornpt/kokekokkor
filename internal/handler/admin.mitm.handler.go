@@ -8,22 +8,19 @@ import (
 	"sort"
 	"strings"
 
+	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	domainmitm "github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
 	"github.com/phongsathornpt/kokekokkor/internal/web/model"
 )
 
-func (h *manageableAdminHandler) buildMITMData(ctx context.Context) (model.MITMData, error) {
+func (h *manageableAdminHandler) buildMITMData(ctx context.Context, snapshot domaincatalog.Snapshot, mitmStatus *domainmitm.Status) (model.MITMData, error) {
 	data := model.MITMData{CSRF: AdminCSRFToken(ctx)}
-	snapshot, err := h.loadSnapshot(ctx)
-	if err != nil {
-		return model.MITMData{}, err
-	}
 	data.Routes = buildRouteOptions(buildRouteViews(snapshot))
-	if h.mitm == nil {
+	if h.mitm == nil || mitmStatus == nil {
 		return data, nil
 	}
 	data.Configured = true
-	st := h.mitm.Status(ctx)
+	st := *mitmStatus
 	data.Running = st.Running
 	data.CertExists = st.CertExists
 	data.CertTrusted = st.CertTrusted

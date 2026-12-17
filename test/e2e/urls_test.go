@@ -2,9 +2,7 @@ package e2e_test
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -40,12 +38,11 @@ func setupE2E(t *testing.T, enableOAuth bool) *e2eEnv {
 	t.Helper()
 
 	const (
-		gatewayKey       = "gateway-test-secret"
-		adminPassword    = "admin-test-password"
-		openaiSecret     = "upstream-openai-secret"
-		anthropicSecret  = "upstream-anthropic-secret"
-		geminiSecret     = "upstream-gemini-secret"
-		anthropicVersion = "2023-06-01"
+		gatewayKey      = "gateway-test-secret"
+		adminPassword   = "admin-test-password"
+		openaiSecret    = "upstream-openai-secret"
+		anthropicSecret = "upstream-anthropic-secret"
+		geminiSecret    = "upstream-gemini-secret"
 	)
 
 	// 1. Mock OpenAI Upstream
@@ -135,44 +132,16 @@ func setupE2E(t *testing.T, enableOAuth bool) *e2eEnv {
 	t.Setenv("KOKEKOKKOR_ADMIN_PASSWORD", adminPassword)
 
 	if enableOAuth {
-		rawKey := make([]byte, 32)
-		for i := range rawKey {
-			rawKey[i] = byte(i + 1)
-		}
-		encodedKey := base64.StdEncoding.EncodeToString(rawKey)
-		keysJSON := fmt.Sprintf(`{"v1":"%s"}`, encodedKey)
-
-		t.Setenv("KOKEKOKKOR_CREDENTIAL_KEYS_JSON", keysJSON)
-		t.Setenv("KOKEKOKKOR_CREDENTIAL_ACTIVE_KEY_VERSION", "v1")
 		t.Setenv("KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL", "http://127.0.0.1:8080")
 		t.Setenv("KOKEKOKKOR_OAUTH_PROFILES_JSON", `[{"kind":"generic","provider_id":"openai","client_id":"e2e-client","authorization_url":"https://oauth.example.com/auth","token_url":"https://oauth.example.com/token"}]`)
 	}
 
 	cfg := config.Config{
-		HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
-		GatewayAPIKey:     gatewayKey,
-		DatabaseDSN:       dbPath,
-		DefaultProviderID: "openai",
-		Providers: []config.OpenAICompatible{
-			{ID: "openai", BaseURL: mockOpenAI.URL, APIKey: openaiSecret},
-		},
-		Anthropic: config.Anthropic{
-			ID:      "anthropic",
-			BaseURL: mockAnthropic.URL,
-			APIKey:  anthropicSecret,
-			Version: anthropicVersion,
-		},
-		Gemini: config.Gemini{
-			ID:      "gemini",
-			BaseURL: mockGemini.URL,
-			APIKey:  geminiSecret,
-		},
-		ModelRoutes: map[string][]config.ModelRouteTarget{
-			"route-to-anthropic": {{ProviderID: "anthropic", Model: "claude-3-5-sonnet"}},
-			"route-to-gemini":    {{ProviderID: "gemini", Model: "gemini-1.5-flash"}},
-		},
+		HTTP:          config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
+		GatewayAPIKey: gatewayKey,
+		DatabaseDSN:   dbPath,
+		DataDir:       t.TempDir(),
 	}
-
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	app, err := bootstrap.New(cfg, logger)
 	if err != nil {
@@ -247,6 +216,18 @@ func setupE2E(t *testing.T, enableOAuth bool) *e2eEnv {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+
+	// Configure providers, credentials, defaults, and routes through the admin
+	// UI, matching the supported first-run workflow.
+	admin := newAdminTestClient(t, serverURL, adminPassword)
+	admin.createProvider(t, "openai", "openai", mockOpenAI.URL, openaiSecret)
+	admin.createProvider(t, "anthropic", "anthropic", mockAnthropic.URL, anthropicSecret)
+	admin.createProvider(t, "gemini", "gemini", mockGemini.URL, geminiSecret)
+	admin.setDefault(t, "openai", "openai")
+	admin.setDefault(t, "anthropic", "anthropic")
+	admin.setDefault(t, "gemini", "gemini")
+	admin.setRoute(t, "route-to-anthropic", "anthropic:claude-3-5-sonnet")
+	admin.setRoute(t, "route-to-gemini", "gemini:gemini-1.5-flash")
 
 	return &e2eEnv{
 		serverURL:       serverURL,
@@ -571,11 +552,8 @@ func TestE2E_AdminURLs(t *testing.T) {
 		t.Setenv("KOKEKOKKOR_ADMIN_ENABLED", "")
 
 		cfg := config.Config{
-			HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
-			DefaultProviderID: "openai",
-			Providers: []config.OpenAICompatible{
-				{ID: "openai", BaseURL: env.mockOpenAI.URL, APIKey: "test"},
-			},
+			HTTP:        config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
+			DatabaseDSN: filepath.Join(t.TempDir(), "admin_extra.db"),
 		}
 		app, err := bootstrap.New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		if err != nil {
@@ -622,11 +600,8 @@ func TestE2E_AdminURLs(t *testing.T) {
 		t.Setenv("KOKEKOKKOR_ADMIN_ENABLED", "false")
 
 		cfg := config.Config{
-			HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
-			DefaultProviderID: "openai",
-			Providers: []config.OpenAICompatible{
-				{ID: "openai", BaseURL: env.mockOpenAI.URL, APIKey: "test"},
-			},
+			HTTP:        config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
+			DatabaseDSN: filepath.Join(t.TempDir(), "admin_extra.db"),
 		}
 		app, err := bootstrap.New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		if err != nil {

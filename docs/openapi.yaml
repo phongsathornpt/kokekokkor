@@ -35,7 +35,7 @@ info:
 
 servers:
   - url: http://127.0.0.1:8080
-    description: Local development. The checked-in .env binds loopback.
+    description: Local development server.
 
 tags:
   - name: Health

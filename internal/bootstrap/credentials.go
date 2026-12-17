@@ -27,16 +27,15 @@ func resolveCredentialEncryption(cfg config.Config, haveStore bool) (config.Cred
 }
 
 func resolveCredentials(ctx context.Context, cfg config.Config, snapshot domaincatalog.Snapshot, store *repository.Store) (*usecase.CredentialService, error) {
-	environment := environmentCredentials(cfg)
 	encryption, enabled, err := resolveCredentialEncryption(cfg, store != nil)
 	if err != nil {
 		return nil, err
 	}
 	if !enabled {
-		return usecase.NewCredentialService(nil, environment), nil
+		return usecase.NewCredentialService(nil, nil), nil
 	}
 	if store == nil {
-		return nil, fmt.Errorf("credential encryption requires KOKEKOKKOR_DATABASE_DSN")
+		return nil, fmt.Errorf("credential encryption requires SQLite persistence")
 	}
 	keyring, err := secretbox.NewKeyring(encryption.ActiveKeyVersion, encryption.Keys)
 	if err != nil {
@@ -55,31 +54,10 @@ func resolveCredentials(ctx context.Context, cfg config.Config, snapshot domainc
 		case err == nil:
 			resolved[provider.ID] = string(value)
 		case errors.Is(err, repository.ErrCredentialNotFound):
-			seed := environment[provider.ID]
-			if seed == "" {
-				continue
-			}
-			if err := credentialRepo.Put(ctx, ref, []byte(seed)); err != nil {
-				return nil, err
-			}
-			resolved[provider.ID] = seed
+			continue
 		default:
 			return nil, err
 		}
 	}
 	return usecase.NewCredentialService(credentialRepo, resolved), nil
-}
-
-func environmentCredentials(cfg config.Config) map[string]string {
-	credentials := make(map[string]string, len(cfg.Providers)+2)
-	for _, item := range cfg.Providers {
-		credentials[item.ID] = item.APIKey
-	}
-	if cfg.Anthropic.ID != "" {
-		credentials[cfg.Anthropic.ID] = cfg.Anthropic.APIKey
-	}
-	if cfg.Gemini.ID != "" {
-		credentials[cfg.Gemini.ID] = cfg.Gemini.APIKey
-	}
-	return credentials
 }

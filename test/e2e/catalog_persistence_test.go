@@ -19,10 +19,9 @@ import (
 	sqlitestore "github.com/phongsathornpt/kokekokkor/internal/repository"
 )
 
-// Scope A: a populated SQLite database is authoritative across restarts.
-// The second boot uses an empty environment catalog yet observes the same
-// providers, defaults, and routes; API keys still authenticate upstream.
-func TestE2E_PersistedCatalogSurvivesRestartWithEmptyEnv(t *testing.T) {
+// The admin UI is the only setup path: providers, credentials, defaults, and
+// routes entered there persist in SQLite and survive a restart.
+func TestE2E_AdminCatalogPersistsAcrossRestart(t *testing.T) {
 	mockUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer upstream-secret" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -49,22 +48,16 @@ func TestE2E_PersistedCatalogSurvivesRestartWithEmptyEnv(t *testing.T) {
 	keysJSON := fmt.Sprintf(`{"v1":"%s"}`, base64.StdEncoding.EncodeToString(rawKey))
 	t.Setenv("KOKEKOKKOR_CREDENTIAL_KEYS_JSON", keysJSON)
 	t.Setenv("KOKEKOKKOR_CREDENTIAL_ACTIVE_KEY_VERSION", "v1")
+	t.Setenv("KOKEKOKKOR_ADMIN_PASSWORD", "admin-test-password")
 
-	seed := config.Config{
-		HTTP:              config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
-		GatewayAPIKey:     "gateway-test-secret",
-		DatabaseDSN:       dbPath,
-		DefaultProviderID: "seed-provider",
-		Providers: []config.OpenAICompatible{
-			{ID: "seed-provider", BaseURL: mockUpstream.URL, APIKey: "upstream-secret"},
-		},
-		ModelRoutes: map[string][]config.ModelRouteTarget{
-			"seed-alias": {{ProviderID: "seed-provider", Model: "seed-model"}},
-		},
+	firstCfg := config.Config{
+		HTTP:          config.HTTP{Addr: "127.0.0.1:0", ShutdownTimeout: 15 * time.Second},
+		GatewayAPIKey: "gateway-test-secret",
+		DatabaseDSN:   dbPath,
 	}
-	first, err := bootstrap.New(seed, logger)
+	first, err := bootstrap.New(firstCfg, logger)
 	if err != nil {
-		t.Fatalf("seed bootstrap.New() error = %v", err)
+		t.Fatalf("bootstrap.New() error = %v", err)
 	}
 	firstListener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -73,7 +66,14 @@ func TestE2E_PersistedCatalogSurvivesRestartWithEmptyEnv(t *testing.T) {
 	firstCtx, firstCancel := context.WithCancel(context.Background())
 	defer firstCancel()
 	go func() { _ = first.RunListener(firstCtx, firstListener) }()
-	waitHealthy(t, "http://"+firstListener.Addr().String())
+	firstURL := "http://" + firstListener.Addr().String()
+	waitLive(t, firstURL)
+
+	admin := newAdminTestClient(t, firstURL, "admin-test-password")
+	admin.createProvider(t, "seed-provider", "openai", mockUpstream.URL, "upstream-secret")
+	admin.setDefault(t, "openai", "seed-provider")
+	admin.setRoute(t, "seed-alias", "seed-provider:seed-model")
+	waitHealthy(t, firstURL)
 
 	stored, err := sqlitestore.Open(context.Background(), dbPath)
 	if err != nil {
@@ -107,7 +107,7 @@ func TestE2E_PersistedCatalogSurvivesRestartWithEmptyEnv(t *testing.T) {
 	}
 	second, err := bootstrap.New(restart, logger)
 	if err != nil {
-		t.Fatalf("restart bootstrap.New() with empty env catalog error = %v", err)
+		t.Fatalf("restart bootstrap.New() error = %v", err)
 	}
 	secondListener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -144,20 +144,30 @@ func TestE2E_PersistedCatalogSurvivesRestartWithEmptyEnv(t *testing.T) {
 	}
 }
 
+func waitLive(t *testing.T, serverURL string) {
+	t.Helper()
+	waitForStatus(t, serverURL+"/health/live", http.StatusOK)
+}
+
 func waitHealthy(t *testing.T, serverURL string) {
+	t.Helper()
+	waitForStatus(t, serverURL+"/health/ready", http.StatusOK)
+}
+
+func waitForStatus(t *testing.T, target string, want int) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		resp, err := http.Get(serverURL + "/health/ready")
+		resp, err := http.Get(target)
 		if err == nil {
 			_, _ = io.Copy(io.Discard, resp.Body)
 			resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
+			if resp.StatusCode == want {
 				return
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s/health/ready", serverURL)
+			t.Fatalf("timed out waiting for %s to return %d", target, want)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

@@ -3,14 +3,12 @@ package handler
 import (
 	"context"
 
+	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
+	domainmitm "github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
 	"github.com/phongsathornpt/kokekokkor/internal/web/model"
 )
 
-func (h *manageableAdminHandler) buildOverviewData(ctx context.Context) (model.OverviewData, error) {
-	snapshot, err := h.loadSnapshot(ctx)
-	if err != nil {
-		return model.OverviewData{}, err
-	}
+func (h *manageableAdminHandler) buildOverviewData(ctx context.Context, snapshot domaincatalog.Snapshot, mitmStatus *domainmitm.Status) (model.OverviewData, error) {
 	providers, err := h.buildProviderViews(ctx, snapshot)
 	if err != nil {
 		return model.OverviewData{}, err
@@ -42,12 +40,11 @@ func (h *manageableAdminHandler) buildOverviewData(ctx context.Context) (model.O
 			data.DefaultSet++
 		}
 	}
-	if h.mitm != nil {
-		st := h.mitm.Status(ctx)
+	if mitmStatus != nil {
 		data.MITMConfigured = true
-		data.MITMRunning = st.Running
-		data.MITMCertExists = st.CertExists
-		data.MITMCertTrusted = st.CertTrusted
+		data.MITMRunning = mitmStatus.Running
+		data.MITMCertExists = mitmStatus.CertExists
+		data.MITMCertTrusted = mitmStatus.CertTrusted
 	}
 	return data, nil
 }
