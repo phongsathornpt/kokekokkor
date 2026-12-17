@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
@@ -13,9 +14,21 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
+func resolveCredentialEncryption(cfg config.Config, haveStore bool) (config.CredentialEncryption, bool, error) {
+	encryption, enabled, err := config.LoadCredentialEncryption()
+	if err != nil || enabled || !haveStore || cfg.DataDir == "" {
+		return encryption, enabled, err
+	}
+	encryption, err = config.LoadOrCreateLocalCredentialKey(filepath.Join(cfg.DataDir, "credential.key"))
+	if err != nil {
+		return config.CredentialEncryption{}, false, err
+	}
+	return encryption, true, nil
+}
+
 func resolveCredentials(ctx context.Context, cfg config.Config, snapshot domaincatalog.Snapshot, store *repository.Store) (*usecase.CredentialService, error) {
 	environment := environmentCredentials(cfg)
-	encryption, enabled, err := config.LoadCredentialEncryption()
+	encryption, enabled, err := resolveCredentialEncryption(cfg, store != nil)
 	if err != nil {
 		return nil, err
 	}

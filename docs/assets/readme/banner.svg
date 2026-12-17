@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="420" viewBox="0 0 1600 420" role="img" aria-label="kokekokkor — One gateway. Every model route.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#11111b"/>
+      <stop offset="0.55" stop-color="#181825"/>
+      <stop offset="1" stop-color="#1e1e2e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.12" cy="0.05" r="0.75">
+      <stop offset="0" stop-color="#89b4fa" stop-opacity="0.20"/>
+      <stop offset="0.55" stop-color="#89b4fa" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#89b4fa" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.92" cy="0.95" r="0.55">
+      <stop offset="0" stop-color="#a6e3a1" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#a6e3a1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#89b4fa"/>
+      <stop offset="1" stop-color="#74c7ec"/>
+    </linearGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#cdd6f4" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1600" height="420" rx="28" fill="url(#bg)"/>
+  <rect width="1600" height="420" rx="28" fill="url(#grid)"/>
+  <rect width="1600" height="420" rx="28" fill="url(#glow)"/>
+  <rect width="1600" height="420" rx="28" fill="url(#glow2)"/>
+  <rect x="1" y="1" width="1598" height="418" rx="27" fill="none" stroke="#313244" stroke-width="2"/>
+
+  <rect x="72" y="58" width="68" height="68" rx="18" fill="#181825" stroke="#89b4fa" stroke-opacity="0.45" stroke-width="2"/>
+  <g transform="translate(90 76)" fill="none" stroke="url(#mark)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="16" cy="16" r="6"/>
+    <path d="M16 3v5M16 24v5M3 16h5M24 16h5M7.5 7.5l3.5 3.5M21 21l3.5 3.5M24.5 7.5L21 11M11 21l-3.5 3.5"/>
+  </g>
+
+  <text x="160" y="88" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="40" font-weight="700" letter-spacing="-1.2" fill="#cdd6f4">kokekokkor</text>
+  <text x="161" y="114" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600" letter-spacing="3.2" fill="#89b4fa">GATEWAY ADMINISTRATION</text>
+
+  <text x="72" y="222" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="48" font-weight="700" letter-spacing="-1.8" fill="#cdd6f4">One gateway. Every model route.</text>
+  <text x="74" y="260" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="19" fill="#a6adc8">Transparent LLM gateway for OpenAI, Anthropic, and Gemini — with ordered fallback and local MITM controls.</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">
+    <rect x="72" y="300" width="198" height="38" rx="10" fill="#11111b" stroke="#313244"/>
+    <text x="88" y="324" fill="#bac2de">/v1/chat/completions</text>
+    <rect x="286" y="300" width="122" height="38" rx="10" fill="#11111b" stroke="#313244"/>
+    <text x="302" y="324" fill="#bac2de">/v1/messages</text>
+    <rect x="424" y="300" width="88" height="38" rx="10" fill="#11111b" stroke="#313244"/>
+    <text x="440" y="324" fill="#bac2de">/v1beta</text>
+    <rect x="528" y="300" width="88" height="38" rx="10" fill="#11111b" stroke="#313244"/>
+    <text x="544" y="324" fill="#bac2de">/admin</text>
+  </g>
+
+  <text x="72" y="388" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#6c7086">github.com/phongsathornpt/kokekokkor</text>
+
+  <!-- Route motif -->
+  <g>
+    <line x1="1264" y1="190" x2="1340" y2="130" stroke="#45475a" stroke-width="2"/>
+    <line x1="1264" y1="190" x2="1340" y2="190" stroke="#45475a" stroke-width="2"/>
+    <line x1="1264" y1="190" x2="1340" y2="250" stroke="#45475a" stroke-width="2"/>
+    <line x1="1264" y1="190" x2="1340" y2="310" stroke="#45475a" stroke-width="2"/>
+
+    <rect x="1128" y="158" width="140" height="64" rx="16" fill="#1e1e2e" stroke="#89b4fa" stroke-opacity="0.6" stroke-width="2"/>
+    <circle cx="1152" cy="190" r="5" fill="#a6e3a1"/>
+    <text x="1166" y="186" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#bac2de">routing</text>
+    <text x="1166" y="203" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#bac2de">plan</text>
+
+    <rect x="1340" y="104" width="190" height="52" rx="12" fill="#181825" stroke="#313244"/>
+    <circle cx="1362" cy="130" r="4" fill="#a6e3a1"/>
+    <text x="1376" y="134" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#cdd6f4">OpenAI-compatible</text>
+
+    <rect x="1340" y="164" width="190" height="52" rx="12" fill="#181825" stroke="#313244"/>
+    <circle cx="1362" cy="190" r="4" fill="#fab387"/>
+    <text x="1376" y="194" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#cdd6f4">Anthropic</text>
+
+    <rect x="1340" y="224" width="190" height="52" rx="12" fill="#181825" stroke="#313244"/>
+    <circle cx="1362" cy="250" r="4" fill="#89b4fa"/>
+    <text x="1376" y="254" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#cdd6f4">Gemini</text>
+
+    <rect x="1340" y="284" width="190" height="52" rx="12" fill="#181825" stroke="#313244"/>
+    <circle cx="1362" cy="310" r="4" fill="#cba6f7"/>
+    <text x="1376" y="314" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#cdd6f4">Realtime / Live</text>
+  </g>
+</svg>

@@ -4,10 +4,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
 func newThrottleTestAuth(now *time.Time) *SessionAuth {
@@ -171,6 +174,74 @@ func TestClientAddressIgnoresForwardedFor(t *testing.T) {
 	bare.RemoteAddr = ""
 	if got := clientAddress(bare); got != "" {
 		t.Errorf("clientAddress = %q, want empty", got)
+	}
+}
+
+func TestFirstRunAdminPasswordSetupAndRememberedPassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "admin-password")
+	store := usecase.NewAdminPasswordService(path)
+	auth := NewSessionAuth("", time.Hour, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}), store)
+
+	get := func(target string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		auth.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		return rec
+	}
+	post := func(target string, form url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, target, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.RemoteAddr = "203.0.113.9:1234"
+		rec := httptest.NewRecorder()
+		auth.ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec := get("/admin/login")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `action="/admin/setup"`) {
+		t.Fatalf("initial login page should render setup form: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := post("/admin/setup", url.Values{"password": {"short"}, "confirm_password": {"short"}}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("short password status = %d, want 400", rec.Code)
+	}
+	if rec := post("/admin/setup", url.Values{"password": {"long-enough-password"}, "confirm_password": {"different-password"}}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("mismatched confirm status = %d, want 400", rec.Code)
+	}
+	rec = post("/admin/setup", url.Values{"password": {"long-enough-password"}, "confirm_password": {"long-enough-password"}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin" {
+		t.Fatalf("setup status=%d location=%q, want 303 /admin", rec.Code, rec.Header().Get("Location"))
+	}
+	if !store.HasPassword() {
+		t.Fatal("setup did not persist the password")
+	}
+
+	// A new server instance reloads the saved hash: login form returns, and the
+	// chosen password authenticates without any environment configuration.
+	restarted := NewSessionAuth("", time.Hour, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}), usecase.NewAdminPasswordService(path))
+	loginReq := httptest.NewRequest(http.MethodGet, "/admin/login", nil)
+	loginRec := httptest.NewRecorder()
+	restarted.ServeHTTP(loginRec, loginReq)
+	if !strings.Contains(loginRec.Body.String(), `action="/admin/login"`) {
+		t.Fatalf("login page after setup missing login form: %s", loginRec.Body.String())
+	}
+	bad := httptest.NewRequest(http.MethodPost, "/admin/login", strings.NewReader(url.Values{"password": {"wrong-password"}}.Encode()))
+	bad.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	bad.RemoteAddr = "203.0.113.10:1234"
+	badRec := httptest.NewRecorder()
+	restarted.ServeHTTP(badRec, bad)
+	if badRec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong password status = %d, want 401", badRec.Code)
+	}
+	good := httptest.NewRequest(http.MethodPost, "/admin/login", strings.NewReader(url.Values{"password": {"long-enough-password"}}.Encode()))
+	good.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	good.RemoteAddr = "203.0.113.11:1234"
+	goodRec := httptest.NewRecorder()
+	restarted.ServeHTTP(goodRec, good)
+	if goodRec.Code != http.StatusSeeOther || goodRec.Header().Get("Location") != "/admin" {
+		t.Fatalf("saved password login status=%d location=%q, want 303 /admin", goodRec.Code, goodRec.Header().Get("Location"))
 	}
 }
 

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"net/http"
+	"path/filepath"
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
@@ -13,8 +14,19 @@ import (
 
 func resolveAdminHandler(cfg config.Config, snapshot domaincatalog.Snapshot, credentials *usecase.CredentialService, oauth oauthRuntime, store *repository.Store, router *provider.Table, mitmAdmins ...handler.MITMAdmin) (http.Handler, error) {
 	adminConfig := config.LoadAdmin(cfg.GatewayAPIKey)
-	if !adminConfig.Enabled || adminConfig.Password == "" {
+	if !adminConfig.Enabled {
 		return nil, nil
+	}
+	var passwordStore handler.AdminPasswordStore
+	adminPassword := adminConfig.Password
+	if adminPassword == "" {
+		if cfg.DataDir == "" {
+			// Programmatic callers without a data directory keep the legacy
+			// development fallback password.
+			adminPassword = config.DefaultAdminPassword
+		} else {
+			passwordStore = usecase.NewAdminPasswordService(filepath.Join(cfg.DataDir, "admin-password"))
+		}
 	}
 
 	var adminHandler http.Handler
@@ -38,5 +50,5 @@ func resolveAdminHandler(cfg config.Config, snapshot domaincatalog.Snapshot, cre
 	if oauth.handler != nil {
 		protected.Handle("POST /admin/oauth/{provider}/start", oauth.handler)
 	}
-	return handler.NewSessionAuth(adminConfig.Password, adminConfig.SessionTTL, protected), nil
+	return handler.NewSessionAuth(adminPassword, adminConfig.SessionTTL, protected, passwordStore), nil
 }

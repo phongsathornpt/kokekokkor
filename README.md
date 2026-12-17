@@ -1,251 +1,239 @@
-# kokekokkor
+<p align="center">
+  <img src="docs/assets/readme/banner.svg" alt="kokekokkor — One gateway. Every model route." width="100%" />
+</p>
 
-A high-performance LLM gateway written in Go 1.27. Native protocol traffic stays transparent whenever possible; cross-provider traffic enters an explicit canonical semantic layer only when protocols differ.
+<p align="center">
+  <a href="https://github.com/phongsathornpt/kokekokkor/actions/workflows/ci.yml"><img src="https://github.com/phongsathornpt/kokekokkor/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="Go 1.27" />
+  <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
+  <img src="https://img.shields.io/badge/Admin%20UI-templ%20%2B%20Catppuccin%20Mocha-89b4fa" alt="Admin UI: templ + Catppuccin Mocha" />
+  <img src="https://img.shields.io/badge/License-MIT-89b4fa" alt="MIT License" />
+</p>
 
-See [COMPATIBILITY.md](COMPATIBILITY.md) for the current cross-protocol support matrix and deliberate strict boundaries.
+**kokekokkor** is a transparent LLM gateway and reverse proxy written in Go. Native protocol traffic stays on a zero-overhead fast path; cross-provider traffic enters an explicit canonical intermediate representation only when protocols differ.
 
-## Implemented surface
+It speaks OpenAI, Anthropic, and Gemini on the client side, routes across multiple upstream providers with ordered fallback, manages encrypted credentials and OAuth tokens, and ships a local admin UI plus a MITM proxy for IDE tooling.
 
-kokekokkor currently includes:
+> Cross-protocol support is deliberately strict: unsupported semantics return an explicit compatibility error instead of being silently approximated. See [COMPATIBILITY.md](COMPATIBILITY.md) for the current matrix.
 
-- OpenAI-compatible `/v1/*` transparent reverse proxy
-- Anthropic Messages and token-counting passthrough
-- Gemini `/v1beta/*` passthrough, including native SSE and model-path routing
-- multiple providers, model aliases, ordered fallback, and immutable routing snapshots
-- buffered and streaming OpenAI Chat Completions <-> Anthropic Messages translation
-- buffered and streaming OpenAI Chat Completions <-> Gemini `generateContent` translation
-- buffered and streaming Anthropic Messages <-> Gemini translation for the portable subset
-- buffered and streaming OpenAI Responses -> Anthropic/Gemini translation
-- gateway-hosted translated Responses storage, `previous_response_id` continuation, conversation resources, background execution, retrieval/deletion, and cancellation for the portable transcript subset
-- structured JSON Schema output mapping
-- tool calls/results, parallel-tool policy where representable, portable documents, and tool-error mapping where representable
-- reasoning effort controls and provider reasoning summaries into OpenAI Responses
-- buffered refusal/content-block output mapped to OpenAI Responses refusal parts
-- opt-in exact streamed refusal mapping via `stream_options.buffer_refusals`
-- canonical stream failures mapped to OpenAI Responses `response.failed`
-- buffered bare OpenAI Responses `web_search` mapped to Gemini Google Search with portable search-call and URL-citation output
-- bounded exact-refusal buffering (8 MiB / 8,192 canonical events)
-- OpenAI-compatible Realtime WebSocket passthrough with routing, aliases, auth replacement, and fallback before upgrade
-- translated OpenAI Realtime -> Gemini Live sessions for portable text, function tools, and raw PCM16 audio
-- provider API-key auth plus OAuth/PKCE profiles with refreshable persisted credentials
-- encrypted SQLite credential persistence with key rotation support
-- SQLite-backed provider/routing catalog management
-- HTMX admin UI with authenticated sessions, CSRF protection, provider CRUD, route edits, credential controls, and OAuth connect/disconnect
-- request correlation IDs, structured access logs, liveness/readiness endpoints, and graceful shutdown
+## Contents
 
-Unsupported cross-protocol semantics fail explicitly rather than being silently discarded. Cross-protocol support is treated as complete when a semantic is either losslessly mapped or deliberately rejected. Translated Responses state is gateway-hosted for portable transcript state; opaque provider continuation material, provider-local files, provider UI payloads, and incompatible Realtime controls remain native-passthrough territory.
+- [Features](#features)
+- [Quick start](#quick-start)
+- [API reference](#api-reference)
+- [Configuration](#configuration)
+- [OAuth](#oauth)
+- [MITM interception](#mitm-interception)
+- [Development](#development)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
 
-## API reference
+## Features
 
-[docs/openapi.yaml](docs/openapi.yaml) is an OpenAPI 3.1 description of the whole listener. It separates two kinds of contract:
-
-- **The gateway's own surface** — `/health/*`, `/oauth/*`, `/admin/*` — specified in full, including the session cookie, CSRF token, form fields and status codes each mutation can return.
-- **The protocol facades** — `/v1/*`, `/v1beta/*` — documented as transparent pass-through. Their bodies belong to the upstream provider, so the spec records the routing, authentication and pre-flight rejection behaviour the gateway adds rather than the vendor payloads themselves.
-
-Because the facades are transparent, the three error envelopes differ on purpose: an OpenAI SDK must receive the OpenAI shape, an Anthropic SDK the Anthropic shape. Making them uniform would break drop-in compatibility.
-
-The listener is server-to-server: it emits no `Access-Control-Allow-*` headers and does not answer `OPTIONS` preflight requests, so a browser page served from another origin cannot call it directly. That is deliberate — the gateway authenticates with a long-lived bearer key, and permissive CORS would let any page in a browser that holds the key spend it. If a browser origin really is needed, terminate CORS in a reverse proxy in front of the gateway for that one allow-listed origin.
-
-```bash
-make api-lint   # validate the spec (Redocly, via npx)
-make api-docs   # render docs/api.html
-```
-
-The spec also carries an `x-known-gaps` extension listing contract defects found while writing it, alongside behaviours that are deliberate and will not change (for example `no-cors-headers`).
+- **Transparent native fast path** — same-protocol requests are proxied without decoding or buffering; SSE streams pass through incrementally.
+- **Cross-protocol translation** — OpenAI Chat Completions / Responses, Anthropic Messages, and Gemini `generateContent` are translated buffered and streaming through the canonical IR in `internal/translate`.
+- **Ordered routing and fallback** — model aliases and failover chains are resolved from an immutable, lock-free routing snapshot. Retryable statuses (`429`, `500`, `502`, `503`, `504`, `529`) and pre-commit compatibility errors may fall through; once response bytes or headers are committed, fallback is forbidden.
+- **Credentials and OAuth** — SQLite-persisted provider catalogs and credentials with AES-GCM-256 sealing, AAD binding to `(provider, kind, key version)`, and key rotation. OAuth uses authorization-code + PKCE with persisted, refreshable tokens; Gemini, Antigravity, and generic profiles are supported.
+- **Admin dashboard** — provider CRUD, route/default editing, credential controls, OAuth connect/disconnect, live diagnostics, flash toasts, and copy actions. Sessions are CSRF-protected and credentials are never rendered. The UI is feature-based under `internal/web/features/*` and uses embedded Tailwind/HTMX assets (no CDN, no CSS build step).
+- **MITM interception** — optional local HTTPS interception for Antigravity, GitHub Copilot, and Kiro: root CA management, hosts/DNS toggles, and per-tool IDE model → gateway route aliases.
+- **Realtime** — native OpenAI Realtime WebSocket passthrough, plus translated OpenAI Realtime → Gemini Live sessions for portable text, function tools, and raw PCM16 audio.
+- **Persistence and state** — pure-Go SQLite (`modernc.org/sqlite`, zero CGO) for catalog, tokens, response state, and MITM aliases/DNS; stored Responses support `previous_response_id`, conversations, background jobs, and cancellation.
+- **Observability** — structured JSON access logs, request correlation IDs, liveness/readiness/version endpoints, and graceful shutdown with streaming drain.
+- **Strict architecture** — flat clean architecture with `internal/archtest` enforcing layer imports, handler boundaries, and admin UI feature boundaries.
 
 ## Quick start
 
-OpenAI-compatible upstream:
+### Run locally
+
+Requirements: Go 1.27+.
 
 ```bash
-export KOKEKOKKOR_OPENAI_BASE_URL=https://api.openai.com
-export KOKEKOKKOR_OPENAI_API_KEY=your-upstream-key
-export KOKEKOKKOR_API_KEY=your-local-gateway-key
-
 go run ./cmd/kokekokkor
 ```
 
-Point an OpenAI-compatible client at `http://localhost:8080/v1` and use `KOKEKOKKOR_API_KEY` as the client-facing bearer token.
+Open [http://localhost:8080/admin](http://localhost:8080/admin) and set everything up from the web UI — no environment variables or exports are required.
 
-Anthropic and Gemini can be enabled alongside OpenAI-compatible providers:
+- **First visit**: create an admin password in the setup screen. It is hashed, stored locally, and remembered for future sign-ins; you stay signed in through an HttpOnly session cookie.
+- **Add providers**: open **Providers**, add an OpenAI-compatible, Anthropic, or Gemini provider (ID, protocol, base URL), save it, then enter its API key.
+- **Routing**: open **Routes & Defaults** to choose the fallback provider per protocol and add model routes with ordered failover targets.
+- **Persistence**: catalog, routes, sealed credentials, tokens, response state, and MITM settings are stored in `~/.kokekokkor/kokekokkor.db`. The local credential encryption key is generated automatically at `~/.kokekokkor/credential.key`.
 
-```bash
-export KOKEKOKKOR_ANTHROPIC_BASE_URL=https://api.anthropic.com
-export KOKEKOKKOR_ANTHROPIC_API_KEY=your-anthropic-key
-
-export KOKEKOKKOR_GEMINI_BASE_URL=https://generativelanguage.googleapis.com
-export KOKEKOKKOR_GEMINI_API_KEY=your-gemini-key
-```
-
-Native traffic keeps its native protocol and streaming format. Gateway credentials are stripped and replaced with the selected upstream provider credential before forwarding.
-
-## Multi-provider routing
-
-Configure OpenAI-compatible providers with `KOKEKOKKOR_PROVIDERS_JSON` and route client-visible model names with `KOKEKOKKOR_MODEL_ROUTES_JSON`:
+Once a provider and model route are configured in the dashboard, send a request through the OpenAI-compatible facade:
 
 ```bash
-export KOKEKOKKOR_PROVIDERS_JSON='[
-  {"id":"openai-primary","base_url":"https://api.openai.com","api_key":"openai-key"},
-  {"id":"openai-backup","base_url":"https://backup.example.com","api_key":"backup-key"}
-]'
-export KOKEKOKKOR_DEFAULT_PROVIDER_ID=openai-primary
-
-export KOKEKOKKOR_MODEL_ROUTES_JSON='{
-  "portable":[
-    {"provider":"anthropic","model":"claude-upstream"},
-    {"provider":"gemini","model":"gemini-upstream"},
-    {"provider":"openai-backup","model":"gpt-upstream"}
-  ]
-}'
+curl http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "my-route",
+    "messages": [{"role": "user", "content": "Hello from kokekokkor"}]
+  }'
 ```
 
-A route is an ordered attempt plan. Same-protocol attempts remain transparent. Cross-protocol attempts are decoded, compatibility-checked, translated, and re-encoded. Compatibility failures detected before an upstream request may fall through to the next target. Retryable transport/status failures may also fall through before downstream bytes are committed.
+- OpenAI-compatible clients: `http://localhost:8080/v1`
+- Anthropic clients: `http://localhost:8080/v1/messages`
+- Gemini clients: `http://localhost:8080/v1beta`
+- Admin UI: `http://localhost:8080/admin`
+- Health: `/health/live`, `/health/ready`, `/health/version`
 
-Once response bytes have been committed, the selected attempt is final. The gateway does not replay a partially delivered generation.
+If you choose to set `KOKEKOKKOR_API_KEY`, include `Authorization: Bearer <key>` on requests. Environment configuration remains available for automation and deployments — see [Configuration](#configuration).
 
-## Cross-protocol streaming
+### Docker
 
-Translated HTTP streams share a canonical event pipeline:
-
-```text
-upstream SSE
-  -> provider SSE decoder
-  -> canonical StreamEvent
-  -> compatibility policy
-  -> target-protocol SSE encoder
-  -> downstream client
+```bash
+docker build -t kokekokkor .
+docker run --rm -p 8080:8080 -v kokekokkor-data:/data kokekokkor
 ```
 
-Portable text, tool-call lifecycle, usage, finish reasons, and supported reasoning summaries remain incremental. Provider-specific opaque continuation state is not fabricated across protocols.
+Open [http://localhost:8080/admin](http://localhost:8080/admin) and configure providers, API keys, routes, and the admin password in the web UI. The named volume keeps `~/.kokekokkor` state (SQLite database, generated credential key, and admin password hash) at `/data` across container restarts.
 
-OpenAI Realtime keeps native OpenAI-compatible WebSocket traffic transparent. When an OpenAI Realtime route targets Gemini, kokekokkor instead uses a bounded bidirectional WebSocket bridge through a canonical realtime session model. The portable subset currently covers text, function tools, and raw 16-bit PCM audio. Controls without an exact Gemini Live equivalent, including `response.cancel`, remain explicit compatibility errors rather than mutating conversation history to imitate cancellation.
+### Multi-provider routing
 
-## Persistence, admin, and credentials
+Providers and model aliases are managed from the dashboard:
 
-Set `KOKEKOKKOR_DATABASE_DSN` to enable SQLite-backed runtime catalog persistence. On first boot an empty database is seeded once from the environment catalog; on later boots the persisted catalog is authoritative and environment catalog variables are ignored. When both exist and disagree, the gateway logs which providers, defaults, and routes differ and keeps serving the persisted snapshot. Clearing or restoring an environment value does not overwrite runtime edits made through the admin API. Encrypted provider credentials require both:
+1. Open **Providers** and add each upstream provider (`id`, protocol, base URL). Save the provider, then paste its API key.
+2. Open **Routes & Defaults** and pick a default provider for OpenAI, Anthropic, or Gemini.
+3. Add a model route such as `portable` with ordered targets in the form `provider[:model], ...`.
+4. Send client requests using the route alias as `model`.
 
-```text
-KOKEKOKKOR_CREDENTIAL_KEYS_JSON
-KOKEKOKKOR_CREDENTIAL_ACTIVE_KEY_VERSION
+Each route is an ordered attempt plan. Same-protocol attempts stay transparent; cross-protocol attempts are decoded, compatibility-checked, translated, and re-encoded. Pre-commit failures may fall through to the next target; once downstream bytes are committed, the selected attempt is final.
+
+## API reference
+
+[docs/openapi.yaml](docs/openapi.yaml) is an OpenAPI 3.1 description of the whole listener:
+
+- **Gateway surface** — `/health/*`, `/oauth/*`, `POST /admin/*` are specified in full, including session cookie, CSRF token, form fields, and mutation status codes.
+- **Protocol facades** — `/v1/*` and `/v1beta/*` are transparent pass-throughs; the spec records routing, authentication, and pre-flight rejection behavior the gateway adds rather than vendor payloads.
+
+Because the facades are transparent, error envelopes intentionally differ per protocol: OpenAI SDKs receive the OpenAI shape, Anthropic SDKs the Anthropic shape. The listener is server-to-server and emits no `Access-Control-Allow-*` headers or `OPTIONS` preflight responses; terminate CORS in a reverse proxy for an explicit allow-listed origin if needed.
+
+```bash
+make api-lint   # validate docs/openapi.yaml with Redocly
+make api-docs   # render docs/api.html
 ```
 
-Credential keys are versioned 32-byte values encoded as base64. Existing encrypted credentials can remain readable while the active version changes, allowing rotation without storing plaintext provider secrets.
+`docs/openapi.yaml` also carries an `x-known-gaps` extension listing contract defects and deliberate non-changes.
 
-The admin surface is enabled by default with a default password of `admin` (or `KOKEKOKKOR_ADMIN_PASSWORD` / `KOKEKOKKOR_API_KEY` when configured). It can be disabled by setting `KOKEKOKKOR_ADMIN_ENABLED=false`. Navigating to `/` redirects to `/admin`. The browser session uses CSRF protection and does not render stored secret values.
+## Configuration
 
-## OAuth
+All configuration is read from environment variables. See [.env.example](.env.example) for a ready-to-copy template.
 
-OAuth uses authorization-code + PKCE and persisted token sets. Configure the public callback base URL and one or more profiles:
-
-```text
-KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL
-KOKEKOKKOR_OAUTH_PROFILES_JSON
-```
-
-`KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID` remains available as a backward-compatible Gemini shorthand. Generic profiles may provide explicit authorization/token endpoints, scopes, and authorization parameters. Refreshed access tokens are persisted and used for native and translated provider calls; configured API keys remain the fallback when no OAuth token is available.
-
-## Core configuration
+### Core
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `KOKEKOKKOR_ADDR` | `:8080` | HTTP listen address |
-| `KOKEKOKKOR_API_KEY` | empty | Optional client-facing gateway key |
-| `KOKEKOKKOR_DATABASE_DSN` | empty | Optional SQLite persistence DSN |
-| `KOKEKOKKOR_PROVIDERS_JSON` | empty | OpenAI-compatible provider catalog |
-| `KOKEKOKKOR_DEFAULT_PROVIDER_ID` | empty | Default OpenAI-compatible provider |
+| `KOKEKOKKOR_SHUTDOWN_TIMEOUT` | `15s` | Graceful shutdown drain timeout |
+| `KOKEKOKKOR_API_KEY` | empty | Optional client-facing gateway bearer key |
+| `KOKEKOKKOR_DATA_DIR` | `~/.kokekokkor` | Local directory for SQLite state, generated credential key, and admin password hash |
+| `KOKEKOKKOR_DATABASE_DSN` | `$KOKEKOKKOR_DATA_DIR/kokekokkor.db` | SQLite DSN; override to use a custom database path |
+| `KOKEKOKKOR_PROVIDERS_JSON` | empty | Multi-provider catalog JSON |
+| `KOKEKOKKOR_DEFAULT_PROVIDER_ID` | empty | Default OpenAI-compatible provider ID |
 | `KOKEKOKKOR_MODEL_ROUTES_JSON` | `{}` | Model aliases and ordered attempt plans |
-| `KOKEKOKKOR_OPENAI_BASE_URL` | empty | Legacy single OpenAI-compatible upstream |
-| `KOKEKOKKOR_OPENAI_API_KEY` | empty | Legacy single OpenAI-compatible key |
-| `KOKEKOKKOR_ANTHROPIC_PROVIDER_ID` | `anthropic` | Anthropic provider ID |
+| `KOKEKOKKOR_OPENAI_BASE_URL` | empty | Single-provider OpenAI-compatible upstream shortcut |
+| `KOKEKOKKOR_OPENAI_API_KEY` | empty | Single-provider OpenAI-compatible API key |
+| `KOKEKOKKOR_OPENAI_PROVIDER_ID` | `default` | Provider ID used with the OpenAI shortcut |
 | `KOKEKOKKOR_ANTHROPIC_BASE_URL` | empty | Anthropic upstream URL |
-| `KOKEKOKKOR_ANTHROPIC_API_KEY` | empty | Anthropic upstream key |
+| `KOKEKOKKOR_ANTHROPIC_API_KEY` | empty | Anthropic API key |
+| `KOKEKOKKOR_ANTHROPIC_PROVIDER_ID` | `anthropic` | Anthropic provider ID |
 | `KOKEKOKKOR_ANTHROPIC_VERSION` | `2023-06-01` | Added when the client omits `anthropic-version` |
-| `KOKEKOKKOR_GEMINI_PROVIDER_ID` | `gemini` | Gemini provider ID |
 | `KOKEKOKKOR_GEMINI_BASE_URL` | empty | Gemini upstream URL |
-| `KOKEKOKKOR_GEMINI_API_KEY` | empty | Gemini upstream key |
-| `KOKEKOKKOR_ADMIN_ENABLED` | `true` | Enable or disable the admin dashboard |
-| `KOKEKOKKOR_ADMIN_PASSWORD` | `admin` (or gateway API key) | Admin login password |
-| `KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL` | empty | Public base URL used for OAuth callbacks |
-| `KOKEKOKKOR_OAUTH_PROFILES_JSON` | empty | OAuth profile definitions |
-| `KOKEKOKKOR_CREDENTIAL_KEYS_JSON` | empty | Versioned base64 encryption keys |
-| `KOKEKOKKOR_CREDENTIAL_ACTIVE_KEY_VERSION` | empty | Active credential encryption key version |
+| `KOKEKOKKOR_GEMINI_API_KEY` | empty | Gemini API key |
+| `KOKEKOKKOR_GEMINI_PROVIDER_ID` | `gemini` | Gemini provider ID |
 
-Provider IDs must be unique across protocols. `/health/live` reflects process liveness. `/health/ready` succeeds when the runtime has at least one usable protocol default or exact model route.
+Provider IDs must be unique across protocols. `/health/live` reflects process liveness; `/health/ready` succeeds when the runtime has at least one usable protocol default or exact model route.
+
+### Admin and credentials
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `KOKEKOKKOR_ADMIN_ENABLED` | `true` | Enable or disable the admin dashboard |
+| `KOKEKOKKOR_ADMIN_PASSWORD` | first-run setup in admin UI | Optional static admin password override; when unset, the first visit creates and remembers the password in `$KOKEKOKKOR_DATA_DIR/admin-password` |
+| `KOKEKOKKOR_CREDENTIAL_KEYS_JSON` | auto-generated local key file | Optional versioned base64 32-byte encryption keys for rotation (requires active key version) |
+| `KOKEKOKKOR_CREDENTIAL_ACTIVE_KEY_VERSION` | `local` with generated key | Active key version for credential sealing |
+
+By default everything is configured through the web UI. The SQLite database is created automatically and seeded once from the environment catalog when present; later boots treat the persisted catalog as authoritative. When `KOKEKOKKOR_CREDENTIAL_KEYS_JSON` is not set, kokekokkor generates and stores a local AES-256 key in `$KOKEKOKKOR_DATA_DIR/credential.key` (0600) so credentials entered in the dashboard are sealed automatically. Existing credentials remain readable while rotating to a new active version with the environment variables.
+
+The admin surface is enabled by default; navigating to `/` redirects to `/admin`. Sessions are CSRF-protected and stored secrets are never rendered. On a fresh data directory the first login page asks you to create an admin password; enter it once and it is remembered for later sign-ins. Set `KOKEKOKKOR_ADMIN_PASSWORD` only when you want to override the stored password from the environment.
+
+## OAuth
+
+OAuth uses authorization-code + PKCE with persisted token sets. Configure the public callback base URL and at least one profile or client ID:
+
+```text
+KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL
+KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID
+KOKEKOKKOR_OAUTH_ANTIGRAVITY_CLIENT_ID
+KOKEKOKKOR_OAUTH_ANTIGRAVITY_CLIENT_SECRET
+KOKEKOKKOR_OAUTH_PROFILES_JSON
+```
+
+`KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL` must be an absolute URL and must use HTTPS except for loopback hosts. `KOKEKOKKOR_OAUTH_PROFILES_JSON` supports `kind: "generic"`, `"gemini"`, or `"antigravity"` profiles with explicit authorization/token endpoints, scopes, and authorization parameters. Refreshed access tokens are persisted and used for native and translated provider calls; configured API keys remain the fallback when no OAuth token is available.
+
+## MITM interception
+
+kokekokkor can optionally intercept local IDE HTTPS traffic for **Antigravity**, **GitHub Copilot**, and **Kiro**, mapping IDE model names to gateway routes through a local Root CA and hosts overrides.
+
+```text
+KOKEKOKKOR_MITM_ENABLED=true
+KOKEKOKKOR_MITM_ADDR=127.0.0.1:443
+KOKEKOKKOR_MITM_DATA_DIR=~/.kokekokkor
+KOKEKOKKOR_MITM_UPSTREAM_DNS=8.8.8.8:53
+KOKEKOKKOR_MITM_DEBUG_DUMP=false
+```
+
+CLI helpers:
+
+```bash
+kokekokkor mitm status
+kokekokkor mitm cert install
+kokekokkor mitm cert uninstall
+kokekokkor mitm dns enable <antigravity|copilot|kiro>
+kokekokkor mitm dns disable <antigravity|copilot|kiro>
+kokekokkor mitm dns disable-all
+```
+
+Binding port 443, trusting the Root CA, and editing hosts files may require elevated privileges or `setcap`. Intercepting IDE traffic may violate provider terms of service; use at your own risk. MITM status, root CA download, DNS toggles, and alias management are also available from the `/admin/mitm` page when the subsystem is configured.
 
 ## Development
 
 ```bash
-make dev
-make test
-make race
-make fuzz
-make vet
-make build
-```
-`make dev` starts Air live reload (`air -c .air.toml`): edit any non-test Go file and the gateway rebuilds into `./tmp/kokekokkor` and restarts with `SIGINT`, honoring graceful shutdown. Test files are excluded from rebuilds; run `make test` separately. Since `config.Load()` reads process env only, export variables first (e.g. `set -a; source .env; set +a; make dev`). With no `KOKEKOKKOR_DATABASE_DSN` the catalog is in-memory and admin edits reset on each rebuild; point it at a file (e.g. `dev.db`, gitignored via `dev*.db`) to keep catalog edits across reloads.
-
-The checked-in `.env` binds `127.0.0.1` and leaves OAuth off. Both are deliberate:
-the built-in fallback admin password (`admin`) is refused when the listen
-address is reachable from other hosts, and enabling OAuth also requires a real
-client (`KOKEKOKKOR_OAUTH_GEMINI_CLIENT_ID` or `KOKEKOKKOR_OAUTH_PROFILES_JSON`)
-plus credential encryption keys. Set `KOKEKOKKOR_ADMIN_PASSWORD` (or
-`KOKEKOKKOR_API_KEY`) before binding any other address.
-
-`make fuzz` runs each protocol request decoder fuzz target for 10 seconds by default; override with `FUZZ_TIME=30s make fuzz` for a longer local pass. CI enforces `gofmt`, `go vet ./...`, `go test -race ./...`, a short mutation-based fuzz smoke pass, and `go build ./...` on pull requests.
-
-## Architecture
-
-Strict flat clean architecture (one package per layer):
-
-```text
-router -> handler -> usecase -> repository -> domain/entity + domain/dto
+make dev       # Air live reload + templ generation
+make run       # go run ./cmd/kokekokkor
+make build     # build ./bin/kokekokkor
+make test      # unit + archtest + Playwright E2E
+make race      # go test -race ./...
+make fuzz      # short decoder fuzz smoke pass
+make vet       # go vet ./...
+make lint      # pinned staticcheck
+make modcheck  # go mod tidy -diff + go mod verify
+make templ     # regenerate internal/web/**/*_templ.go
+make api-lint  # validate docs/openapi.yaml
+make api-docs  # render docs/api.html
 ```
 
-`internal/router` owns only the HTTP route tree (`Deps`/`New`, stdlib
-`net/http` mux behind `pkg/middleware` auth/correlation/logging).
-`internal/handler` owns the thin wire edge as a single package in 9 dotted files (validate -> usecase -> respond only, no repository/SQL/secretbox; see `handler/doc.go`):
-`openai/anthropic/gemini/health/translate/runtime/routing/admin/wire.handler.go`, pure translation
-(`translate_*`, net/http-free), runtime orchestration (`runtime_*`), routing/upstream/
-forward helpers, native proxies, admin/OAuth/server/auth surfaces, and shared
-wire/transport (SSE/wireutil/WS/realtime bridge). `internal/usecase` owns application services
-(`CatalogService`, `CredentialService`, `OAuthService`, token resolver,
-OAuth memory store) on `entity`/`dto` types only. `internal/repository`
-owns persistence contracts (`Catalog`, `Credential`, `Token`,
-`ResponseState`) plus the SQLite store on `entity` types. `internal/domain/dto` owns application DTOs and converters
-(`ExchangeRequest`, `TokenSet`, `UpstreamRequest/Response`);
-`internal/domain/entity` is alias-only over the pure domain packages.
-`internal/archtest.TestFlatCleanArch` enforces the layering with a
-parser-based import/tag guard; keep its allow-lists narrow rather than widening them to fit new code.
+`make dev` runs Air (`air -c .air.toml`) and generates templ code before rebuilding into `./tmp/kokekokkor`. Generated `*_templ.go` files are committed; run `make templ` after editing any `.templ` file. Playwright browser tests live in `test/e2e` and use the bundled Chromium driver.
 
-```text
-client
-  -> stdlib net/http (listener timeouts + route tree) / WebSocket transport
-  -> router route tree (gateway auth, request correlation, access logging)
-  -> protocol handler
-  -> immutable routing plan
-       same protocol
-         -> transparent reverse proxy
-       different HTTP protocol
-         -> decode wire request
-         -> canonical semantic IR
-         -> compatibility policy
-         -> encode upstream request
-         -> upstream HTTP
-              non-stream -> buffered response translation
-              stream     -> provider SSE -> StreamEvent -> target SSE
-       OpenAI Realtime -> Gemini Live
-         -> canonical realtime controls / stream events
-         -> bounded bidirectional WebSocket bridge
-  -> client
-```
+## Contributing
 
-Native passthrough is the fidelity path. Cross-protocol translation is
-intentionally conservative: exact semantics are preserved where a real
-mapping exists, and everything else is rejected rather than approximated
-invisibly.
+Issues and pull requests are welcome. Before opening a PR:
 
-The HTTP edge is the Go standard library `net/http` only: `internal/router`
-mounts the flat route tree, and `internal/handler.NewServer` sets the
-listener timeouts. The admin dashboard pins
-`@tailwindcss/browser@4.1.18` and `htmx.org@4.0.2` via CDN with an SRI
-hash; `make dev` (`air -c .air.toml`) rebuilds into `./tmp/kokekokkor`.
+- Keep architecture and compatibility invariants intact — unsupported cross-protocol features must return `llm.CompatibilityError`, never approximate silently.
+- Run `make test`, `make race`, `make vet`, and `make lint` (plus `make templ` if you edited templates).
+- Preserve the admin UI feature boundaries enforced by `TestWebFeatureBoundaries`; do not add feature-to-feature imports or reintroduce `html/template` files under `internal/handler`.
+- Read [AGENTS.md](AGENTS.md) for the repository guardrails and verification workflow.
+
+## Security
+
+Please report suspected vulnerabilities privately rather than opening a public issue with exploit details. Never commit real provider keys, OAuth secrets, or signing keys; use `.env` (gitignored) or your deployment secret store. Credentials stored in SQLite are sealed with AES-GCM-256, and admin sessions use HttpOnly/SameSite cookies with CSRF validation and restrictive security headers.
+
+## License
+
+MIT © 2026 [phongsathornpt](https://github.com/phongsathornpt). See [LICENSE](LICENSE).
+
+## Acknowledgements
+
+- [Catppuccin](https://github.com/catppuccin/catppuccin) Mocha palette for the admin UI theme
+- [templ](https://templ.guide/) for typed Go templates
+- [htmx](https://htmx.org/) and [Tailwind CSS](https://tailwindcss.com/) for embedded admin interactions and utilities
+- Go standard library `net/http`, `modernc.org/sqlite`, and the Go community

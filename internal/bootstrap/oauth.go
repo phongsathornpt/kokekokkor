@@ -32,7 +32,7 @@ func resolveOAuthRuntime(ctx context.Context, cfg config.Config, snapshot domain
 		return oauthRuntime{}, fmt.Errorf("OAuth requires KOKEKOKKOR_DATABASE_DSN")
 	}
 
-	encryption, encryptionEnabled, err := config.LoadCredentialEncryption()
+	encryption, encryptionEnabled, err := resolveCredentialEncryption(cfg, store != nil)
 	if err != nil {
 		return oauthRuntime{}, err
 	}
