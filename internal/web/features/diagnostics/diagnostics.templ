@@ -16,20 +16,20 @@ templ Page(data model.DiagnosticsData) {
 					}
 					<div>
 						<h2 class="text-sm font-semibold text-[var(--ctp-text)]">Gateway Runtime</h2>
-						<p class="mt-0.5 text-[11px] text-[var(--ctp-overlay2)]">Build version, toolchain, and storage mode.</p>
+						<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Build version, toolchain, and storage mode.</p>
 					</div>
 				</div>
 				<dl class="mt-5 grid gap-2.5 text-xs">
-					<div class="flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5">
-						<dt class="shrink-0 text-[var(--ctp-subtext0)]">Build version</dt>
-						<dd class="flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[var(--ctp-subtext1)]">
+					<div class="flex min-w-0 flex-col gap-1.5 border-b border-[var(--ctp-surface0)]/50 pb-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-[var(--space-card-sm)]">
+						<dt class="shrink-0 text-[var(--ctp-body)]">Build version</dt>
+						<dd class="flex min-w-0 flex-col items-start gap-2 font-mono text-[var(--ctp-subtext1)] sm:flex-row sm:items-center sm:justify-end sm:text-right">
 							<span class="min-w-0 break-words">{ data.BuildVersion }</span>
 							@shared.CopyButton(data.BuildVersion, "Copy build version")
 						</dd>
 					</div>
-					<div class="flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5"><dt class="shrink-0 text-[var(--ctp-subtext0)]">Go toolchain</dt><dd class="min-w-0 font-mono text-[var(--ctp-subtext1)]">{ data.GoVersion }</dd></div>
+					<div class="flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5"><dt class="shrink-0 text-[var(--ctp-body)]">Go toolchain</dt><dd class="min-w-0 font-mono text-[var(--ctp-subtext1)]">{ data.GoVersion }</dd></div>
 					<div class="flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5">
-						<dt class="text-[var(--ctp-subtext0)]">Catalog mode</dt>
+						<dt class="text-[var(--ctp-body)]">Catalog mode</dt>
 						<dd class="font-mono text-[var(--ctp-subtext1)]">
 							if data.Editable {
 								SQLite writable
@@ -39,7 +39,7 @@ templ Page(data model.DiagnosticsData) {
 						</dd>
 					</div>
 					<div class="flex min-w-0 items-center justify-between gap-[var(--space-card-sm)]">
-						<dt class="text-[var(--ctp-subtext0)]">Credential sealing</dt>
+						<dt class="text-[var(--ctp-body)]">Credential sealing</dt>
 						<dd class="font-mono text-[var(--ctp-subtext1)]">
 							if data.CredentialEditable {
 								AES-GCM-256 enabled
@@ -57,12 +57,12 @@ templ Page(data model.DiagnosticsData) {
 					}
 					<div>
 						<h2 class="text-sm font-semibold text-[var(--ctp-text)]">MITM Certificate &amp; Privilege</h2>
-						<p class="mt-0.5 text-[11px] text-[var(--ctp-overlay2)]">Root CA path, listener address, and fingerprint.</p>
+						<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Root CA path, listener address, and fingerprint.</p>
 					</div>
 				</div>
 				<dl class="mt-5 grid gap-2.5 text-xs">
 					<div class="flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5">
-						<dt class="text-[var(--ctp-subtext0)]">Listener</dt>
+						<dt class="text-[var(--ctp-body)]">Listener</dt>
 						<dd class="font-mono text-[var(--ctp-subtext1)]">
 							if data.MITMListenAddr != "" {
 								{ data.MITMListenAddr }
@@ -72,7 +72,7 @@ templ Page(data model.DiagnosticsData) {
 						</dd>
 					</div>
 					<div class="flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5">
-						<dt class="text-[var(--ctp-subtext0)]">Elevated privilege</dt>
+						<dt class="text-[var(--ctp-body)]">Elevated privilege</dt>
 						<dd class="font-mono text-[var(--ctp-subtext1)]">
 							if data.MITMIsAdmin {
 								yes
@@ -81,22 +81,22 @@ templ Page(data model.DiagnosticsData) {
 							}
 						</dd>
 					</div>
-					<div class="flex min-w-0 items-start justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5">
-						<dt class="shrink-0 text-[var(--ctp-subtext0)]">Root CA path</dt>
-						<dd class="flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[var(--ctp-subtext1)]">
+					<div class="flex min-w-0 flex-col gap-1.5 border-b border-[var(--ctp-surface0)]/50 pb-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-[var(--space-card-sm)]">
+						<dt class="shrink-0 text-[var(--ctp-body)]">Root CA path</dt>
+						<dd class="flex min-w-0 flex-col items-start gap-2 font-mono text-[var(--ctp-subtext1)] sm:flex-row sm:items-start sm:justify-end sm:text-right">
 							if data.MITMCertPath != "" {
-								<span class="min-w-0 break-words">{ data.MITMCertPath }</span>
+								<span class="min-w-0 break-all sm:break-words">{ data.MITMCertPath }</span>
 								@shared.CopyButton(data.MITMCertPath, "Copy root CA path")
 							} else {
 								n/a
 							}
 						</dd>
 					</div>
-					<div class="flex min-w-0 items-start justify-between gap-[var(--space-card-sm)]">
-						<dt class="shrink-0 text-[var(--ctp-subtext0)]">SHA-1 fingerprint</dt>
-						<dd class="flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[var(--ctp-subtext1)]">
+					<div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-[var(--space-card-sm)]">
+						<dt class="shrink-0 text-[var(--ctp-body)]">SHA-1 fingerprint</dt>
+						<dd class="flex min-w-0 flex-col items-start gap-2 font-mono text-[var(--ctp-subtext1)] sm:flex-row sm:items-start sm:justify-end sm:text-right">
 							if data.MITMCertFingerprint != "" {
-								<span class="min-w-0 break-all">{ data.MITMCertFingerprint }</span>
+								<span class="min-w-0 break-all sm:break-words">{ data.MITMCertFingerprint }</span>
 								@shared.CopyButton(data.MITMCertFingerprint, "Copy SHA-1 fingerprint")
 							} else {
 								not generated
@@ -114,7 +114,7 @@ templ Page(data model.DiagnosticsData) {
 				}
 				<div>
 					<h2 class="text-sm font-semibold text-[var(--ctp-text)]">Recent MITM Debug Dumps</h2>
-					<p class="mt-0.5 text-[11px] text-[var(--ctp-overlay2)]">Populated when <code class="break-words font-mono text-[var(--ctp-subtext1)]">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p>
+					<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Populated when <code class="break-words font-mono text-[var(--ctp-subtext1)]">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p>
 				</div>
 			</div>
 			<div class="mt-5 grid gap-2">
@@ -125,8 +125,8 @@ templ Page(data model.DiagnosticsData) {
 				} else {
 					for _, dump := range data.Dumps {
 						<details class="group rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/50 p-3">
-							<summary class="flex items-center justify-between font-mono text-xs text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden"><span>{ dump.Name }</span><span class="text-[var(--ctp-overlay2)]">{ dump.Size } B</span></summary>
-							<pre class="mt-2 overflow-x-auto text-[11px] text-[var(--ctp-subtext0)]">{ dump.Preview }</pre>
+							<summary class="flex items-center justify-between font-mono text-xs text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden"><span>{ dump.Name }</span><span class="text-[var(--ctp-muted)]">{ dump.Size } B</span></summary>
+							<pre class="mt-2 overflow-x-auto text-[11px] text-[var(--ctp-body)]">{ dump.Preview }</pre>
 						</details>
 					}
 				}

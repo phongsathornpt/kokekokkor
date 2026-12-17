@@ -28,6 +28,22 @@ templ IconTile(tone string) {
 	<span class={ "inline-flex h-9 w-9 flex-none items-center justify-center rounded-xl " + IconTileClass(tone) } aria-hidden="true">{ children... }</span>
 }
 
+templ ThemeControls() {
+	<div class="flex items-center gap-1.5">
+		<select data-theme-select aria-label="Theme" class="h-8 w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2.5 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/55">
+			<option value="mocha">Mocha</option>
+			<option value="macchiato">Macchiato</option>
+			<option value="frappe">Frappé</option>
+			<option value="latte">Latte</option>
+		</select>
+		<select data-density-select aria-label="Density" class="h-8 w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2.5 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/55">
+			<option value="comfortable">Comfortable</option>
+			<option value="compact">Compact</option>
+			<option value="spacious">Spacious</option>
+		</select>
+	</div>
+}
+
 templ CopyButton(value, label string) {
 	<button type="button" data-copy={ value } aria-label={ label } title={ label } class="shrink-0 rounded-md border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 font-sans text-[10px] font-medium text-[var(--ctp-subtext1)] transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-surface0)] hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Copy</button>
 }
@@ -36,6 +52,6 @@ templ PageHeader(eyebrow, title, description string) {
 	<div class="mb-6">
 		<div class={ EyebrowClass }>{ eyebrow }</div>
 		<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">{ title }</h1>
-		<p class="mt-1 text-sm text-[var(--ctp-subtext0)]">{ description }</p>
+		<p class="mt-1 text-sm text-[var(--ctp-body)]">{ description }</p>
 	</div>
 }

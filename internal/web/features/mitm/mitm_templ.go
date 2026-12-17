@@ -97,7 +97,7 @@ func Page(data model.MITMData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\">Workspace</div><h1 class=\"mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]\" id=\"mitm\">MITM Interception</h1><p class=\"mt-1 max-w-[65ch] text-sm text-[var(--ctp-subtext0)]\">Intercept IDE HTTPS traffic on ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\">Workspace</div><h1 class=\"mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]\" id=\"mitm\">MITM Interception</h1><p class=\"mt-1 max-w-[65ch] text-sm text-[var(--ctp-body)]\">Intercept IDE HTTPS traffic on ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -172,7 +172,7 @@ func Page(data model.MITMData) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.CertExists, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var9), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.CertExists, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-body)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var9), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -205,7 +205,7 @@ func Page(data model.MITMData) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.CertTrusted, "text-[var(--ctp-green)]", "text-[var(--ctp-yellow)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var10), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.CertTrusted, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-yellow-ink)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var10), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -238,7 +238,7 @@ func Page(data model.MITMData) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.Running, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var11), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.Running, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-body)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var11), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -246,7 +246,7 @@ func Page(data model.MITMData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shared.IconWarning("mt-0.5 h-4 w-4 flex-none text-[var(--ctp-yellow)]/80").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.IconWarning("mt-0.5 h-4 w-4 flex-none text-[var(--ctp-yellow-ink)]").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -538,18 +538,18 @@ func Page(data model.MITMData) templ.Component {
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = shared.Pill(shared.Tone(tool.DNSActive, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var23), templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = shared.Pill(shared.Tone(tool.DNSActive, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-body)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var23), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "</div><p class=\"mt-3 text-xs leading-relaxed text-[var(--ctp-subtext0)]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "</div><p class=\"mt-3 text-xs leading-relaxed text-[var(--ctp-body)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var24 string
 				templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinStringErrs(tool.Description)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 122, Col: 92}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 122, Col: 88}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var24))
 				if templ_7745c5c3_Err != nil {
@@ -713,7 +713,7 @@ func Page(data model.MITMData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "</div><div class=\"mb-3 grid gap-1.5\"><div class=\"text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--ctp-overlay2)]\">Active mappings</div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "</div><div class=\"mb-3 grid gap-1.5\"><div class=\"text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--ctp-muted)]\">Active mappings</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -755,14 +755,14 @@ func Page(data model.MITMData) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, " <span class=\"text-[var(--ctp-overlay2)]\">-&gt;</span> <span class=\"text-[var(--ctp-blue)]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, " <span class=\"text-[var(--ctp-muted)]\">-&gt;</span> <span class=\"text-[var(--ctp-blue-ink)]\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var35 string
 						templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.JoinStringErrs(alias.Target)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 155, Col: 211}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 155, Col: 212}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var35))
 						if templ_7745c5c3_Err != nil {
@@ -810,7 +810,7 @@ func Page(data model.MITMData) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "<button type=\"submit\" class=\"rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[var(--ctp-red)]/80 transition-colors hover:bg-[var(--ctp-red)]/10 hover:text-[var(--ctp-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\">Remove</button></form></div>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "<button type=\"submit\" class=\"rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[var(--ctp-red-ink)] transition-colors hover:bg-[var(--ctp-red)]/10 hover:text-[var(--ctp-red-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\">Remove</button></form></div>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -968,7 +968,7 @@ func Page(data model.MITMData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "</div></form><details class=\"group mt-3 border-t border-[var(--ctp-surface0)]/70 pt-3\"><summary class=\"flex items-center justify-between text-[11px] font-medium text-[var(--ctp-subtext0)] hover:text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden\"><span>Bulk edit aliases</span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "</div></form><details class=\"group mt-3 border-t border-[var(--ctp-surface0)]/70 pt-3\"><summary class=\"flex items-center justify-between text-[11px] font-medium text-[var(--ctp-body)] hover:text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden\"><span>Bulk edit aliases</span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

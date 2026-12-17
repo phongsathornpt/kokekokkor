@@ -11,7 +11,7 @@ templ Page(data model.ProvidersData) {
 			<div>
 				<div class={ shared.EyebrowClass }>Workspace</div>
 				<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">Providers</h1>
-				<p class="mt-1 text-sm text-[var(--ctp-subtext0)]">Manage upstream endpoints, sealed API keys, OAuth connections, and live reachability checks.</p>
+				<p class="mt-1 text-sm text-[var(--ctp-body)]">Manage upstream endpoints, sealed API keys, OAuth connections, and live reachability checks.</p>
 			</div>
 		</div>
 
@@ -21,17 +21,17 @@ templ Page(data model.ProvidersData) {
 				<input id="provider-search" type="search" data-filter-search="providers" placeholder="Search providers by id, protocol, or URL..." class={ shared.InputClass }/>
 			</div>
 			<div class="flex items-center gap-1 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)] p-1" role="group" aria-label="Filter by protocol">
-				<button type="button" data-filter-protocol="all" aria-pressed="true" class="rounded-lg bg-[var(--ctp-blue)]/15 px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-blue)] transition-colors">All</button>
-				<button type="button" data-filter-protocol="openai" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-subtext0)] transition-colors hover:text-[var(--ctp-text)]">OpenAI</button>
-				<button type="button" data-filter-protocol="anthropic" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-subtext0)] transition-colors hover:text-[var(--ctp-text)]">Anthropic</button>
-				<button type="button" data-filter-protocol="gemini" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-subtext0)] transition-colors hover:text-[var(--ctp-text)]">Gemini</button>
+				<button type="button" data-filter-protocol="all" aria-pressed="true" class="rounded-lg bg-[var(--ctp-blue)]/15 px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-blue-ink)] transition-colors">All</button>
+				<button type="button" data-filter-protocol="openai" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">OpenAI</button>
+				<button type="button" data-filter-protocol="anthropic" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Anthropic</button>
+				<button type="button" data-filter-protocol="gemini" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Gemini</button>
 			</div>
 			<select data-filter-status aria-label="Filter by status" class="w-auto rounded-[10px] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-[var(--control-px)] py-[var(--control-py)] text-xs text-[var(--ctp-text)]">
 				<option value="all">All statuses</option>
 				<option value="enabled">Enabled</option>
 				<option value="disabled">Disabled</option>
 			</select>
-			<span class="ml-auto shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-overlay2)]" data-filter-count="providers">{ len(data.Providers) } providers</span>
+			<span class="ml-auto shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-muted)]" data-filter-count="providers">{ len(data.Providers) } providers</span>
 		</div>
 
 		if len(data.Providers) == 0 {
@@ -43,7 +43,7 @@ templ Page(data model.ProvidersData) {
 				<div class="overflow-x-auto">
 					<table data-responsive-table class="w-full min-w-[760px] border-collapse text-left text-xs">
 						<thead>
-							<tr class="border-b border-[var(--ctp-surface0)]/70 text-[11px] uppercase tracking-[0.08em] text-[var(--ctp-overlay2)]">
+							<tr class="border-b border-[var(--ctp-surface0)]/70 text-[11px] uppercase tracking-[0.08em] text-[var(--ctp-muted)]">
 								<th class="px-4 py-3 font-medium">Provider</th>
 								<th class="px-4 py-3 font-medium">Endpoint</th>
 								<th class="px-4 py-3 font-medium">Credentials</th>
@@ -53,7 +53,7 @@ templ Page(data model.ProvidersData) {
 						</thead>
 						<tbody>
 							for _, p := range data.Providers {
-								<tr class="border-b border-[var(--ctp-surface0)]/40 align-middle transition-colors hover:bg-[var(--ctp-surface0)]/20" data-provider-id={ p.ID } data-provider-row={ p.ID } data-protocol={ p.Protocol } data-status={ shared.Tone(p.Enabled, "enabled", "disabled") }>
+								<tr class="border-b border-[var(--ctp-surface0)]/40 align-middle transition-colors hover:bg-[var(--ctp-surface0)]/20" data-provider-id={ p.ID } data-provider-row={ p.ID } data-protocol={ p.Protocol } data-base-url={ p.BaseURL } data-status={ shared.Tone(p.Enabled, "enabled", "disabled") }>
 									<td data-cell="provider" class="px-4 py-3">
 										<div class="flex items-center gap-3">
 											@shared.IconTile(shared.Tone(p.Enabled, "blue", "neutral")) {
@@ -64,7 +64,7 @@ templ Page(data model.ProvidersData) {
 													<strong class="truncate text-sm font-semibold text-[var(--ctp-text)]">{ p.ID }</strong>
 													@shared.Pill("") { { p.Protocol } }
 												</div>
-												<div class="mt-0.5 text-[11px] text-[var(--ctp-overlay2)]">
+												<div class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">
 													if p.APIKey {
 														API key configured
 													} else {
@@ -82,14 +82,14 @@ templ Page(data model.ProvidersData) {
 									</td>
 									<td data-cell="credentials" class="px-4 py-3">
 										<div class="flex flex-wrap items-center gap-1.5">
-											<span class={ "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ", shared.Tone(p.APIKey, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green)]", "border-[var(--ctp-surface0)] bg-[var(--ctp-surface0)]/30 text-[var(--ctp-subtext0)]") }>
+											<span class={ "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ", shared.Tone(p.APIKey, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)] bg-[var(--ctp-surface0)]/30 text-[var(--ctp-body)]") }>
 												if p.APIKey {
 													API key
 												} else {
 													no key
 												}
 											</span>
-											<span class={ "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ", shared.Tone(p.OAuthConnected, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green)]", "border-[var(--ctp-surface0)] bg-[var(--ctp-surface0)]/30 text-[var(--ctp-subtext0)]") }>
+											<span class={ "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ", shared.Tone(p.OAuthConnected, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-surface0)] bg-[var(--ctp-surface0)]/30 text-[var(--ctp-body)]") }>
 												if p.OAuthConnected {
 													OAuth
 												} else if p.OAuthAvailable {
@@ -101,7 +101,7 @@ templ Page(data model.ProvidersData) {
 										</div>
 									</td>
 									<td data-cell="status" class="px-4 py-3">
-										<span class={ "inline-flex items-center gap-1.5 font-medium ", shared.Tone(p.Enabled, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]") }>
+										<span class={ "inline-flex items-center gap-1.5 font-medium ", shared.Tone(p.Enabled, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-body)]") }>
 											@shared.Dot(shared.Tone(p.Enabled, "ok", ""), "")
 											if p.Enabled {
 												enabled
@@ -140,9 +140,9 @@ templ Page(data model.ProvidersData) {
 				<summary class="flex items-center justify-between gap-4">
 					<span>
 						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext1)]">Add provider</span>
-						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-overlay2)]">Register a new upstream endpoint and protocol.</span>
+						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-muted)]">Register a new upstream endpoint and protocol.</span>
 					</span>
-					@shared.IconChevron("h-4 w-4 text-[var(--ctp-overlay2)] transition-transform group-open:rotate-180")
+					@shared.IconChevron("h-4 w-4 text-[var(--ctp-muted)] transition-transform group-open:rotate-180")
 				</summary>
 				<form class="mt-5 grid gap-[var(--gap-grid-sm)] sm:grid-cols-2 xl:grid-cols-5 xl:items-end" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
 					@shared.CSRF(data.CSRF)

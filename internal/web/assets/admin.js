@@ -174,7 +174,8 @@ function filterProviders() {
   const query = providerFilter.query.trim().toLowerCase();
   let visible = 0;
   rows.forEach((row) => {
-    const matchesQuery = !query || row.textContent.toLowerCase().includes(query);
+    const haystack = [row.dataset.providerRow, row.dataset.protocol, row.dataset.baseUrl].join(" ").toLowerCase();
+    const matchesQuery = !query || haystack.includes(query);
     const matchesProtocol = providerFilter.protocol === "all" || row.dataset.protocol === providerFilter.protocol;
     const matchesStatus = providerFilter.status === "all" || row.dataset.status === providerFilter.status;
     const match = matchesQuery && matchesProtocol && matchesStatus;

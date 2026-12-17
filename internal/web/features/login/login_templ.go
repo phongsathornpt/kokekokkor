@@ -83,7 +83,7 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span> <span><span class=\"block text-base font-semibold tracking-[-.02em] text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[var(--ctp-overlay2)]\">Gateway administration</span></span></div><div class=\"relative max-w-[34rem] py-12\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span> <span><span class=\"block text-base font-semibold tracking-[-.02em] text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[var(--ctp-muted)]\">Gateway administration</span></span></div><div class=\"relative max-w-[34rem] py-12\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -105,7 +105,7 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\">Control plane</div><p class=\"mt-4 text-[clamp(2rem,3.2vw,3rem)] font-semibold leading-[1.05] tracking-[-.035em] text-[var(--ctp-text)]\">One gateway for every model route.</p><p class=\"mt-[1.15rem] max-w-[46ch] text-[.9rem] leading-[1.65] text-[var(--ctp-subtext0)]\">Operate upstream providers, ordered failover chains, and local IDE interception from a single offline-administered surface.</p><ul class=\"mt-9 grid list-none gap-[.85rem] p-0\"><li class=\"flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[var(--ctp-subtext1)]\"><span class=\"mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\">Control plane</div><p class=\"mt-4 text-[clamp(2rem,3.2vw,3rem)] font-semibold leading-[1.05] tracking-[-.035em] text-[var(--ctp-text)]\">One gateway for every model route.</p><p class=\"mt-[1.15rem] max-w-[46ch] text-[.9rem] leading-[1.65] text-[var(--ctp-body)]\">Operate upstream providers, ordered failover chains, and local IDE interception from a single offline-administered surface.</p><ul class=\"mt-9 grid list-none gap-[.85rem] p-0\"><li class=\"flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[var(--ctp-subtext1)]\"><span class=\"mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -113,7 +113,7 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</span> <span>Cross-protocol routing for OpenAI, Anthropic, and Gemini.</span></li><li class=\"flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[var(--ctp-subtext1)]\"><span class=\"mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</span> <span>Cross-protocol routing for OpenAI, Anthropic, and Gemini.</span></li><li class=\"flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[var(--ctp-subtext1)]\"><span class=\"mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -121,7 +121,7 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</span> <span>Credentials sealed with AES-GCM-256 and never rendered.</span></li><li class=\"flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[var(--ctp-subtext1)]\"><span class=\"mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</span> <span>Credentials sealed with AES-GCM-256 and never rendered.</span></li><li class=\"flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[var(--ctp-subtext1)]\"><span class=\"mt-[.05rem] inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -129,7 +129,7 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</span> <span>MITM proxy, root CA, and hosts controls with audit-friendly status.</span></li></ul></div><div class=\"relative flex flex-wrap gap-x-5 gap-y-2 text-[.7rem] text-[var(--ctp-overlay2)]\"><span class=\"inline-flex items-center gap-[.45rem]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</span> <span>MITM proxy, root CA, and hosts controls with audit-friendly status.</span></li></ul></div><div class=\"relative flex flex-wrap gap-x-5 gap-y-2 text-[.7rem] text-[var(--ctp-muted)]\"><span class=\"inline-flex items-center gap-[.45rem]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -137,7 +137,15 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span>Local control plane</span></span> <span>Embedded assets · no external requests</span></div></section><section class=\"relative flex items-center justify-center bg-[radial-gradient(ellipse_70%_45%_at_85%_-5%,rgba(137,180,250,0.08),transparent_60%)] px-5 py-10 min-[900px]:p-12\"><div class=\"w-full max-w-[25rem]\"><div class=\"mb-8 flex items-center gap-[var(--gap-grid-sm)] min-[900px]:hidden\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span>Local control plane</span></span> <span>Embedded assets · no external requests</span></div></section><section class=\"relative flex items-center justify-center bg-[radial-gradient(ellipse_70%_45%_at_85%_-5%,rgba(137,180,250,0.08),transparent_60%)] px-5 py-10 min-[900px]:p-12\"><div class=\"absolute right-5 top-5 z-10 min-[900px]:right-8 min-[900px]:top-6\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = shared.ThemeControls().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</div><div class=\"w-full max-w-[25rem]\"><div class=\"mb-8 flex items-center gap-[var(--gap-grid-sm)] min-[900px]:hidden\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -146,7 +154,7 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span class=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -159,7 +167,7 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -167,12 +175,12 @@ func Page(data model.LoginData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</span> <span><span class=\"block text-base font-semibold tracking-[-.02em] text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[var(--ctp-overlay2)]\">Gateway administration</span></span></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</span> <span><span class=\"block text-base font-semibold tracking-[-.02em] text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[var(--ctp-muted)]\">Gateway administration</span></span></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if data.Setup {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div class=\"mb-6\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<div class=\"mb-6\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -181,7 +189,7 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<div class=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -194,25 +202,25 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\">First-run setup</div><h1 class=\"m-0 text-[1.75rem] font-semibold leading-[1.15] tracking-[-.03em] text-[var(--ctp-text)]\">Create admin password</h1><p class=\"mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[var(--ctp-subtext0)]\">Choose a password for the admin dashboard. It is stored locally and remembered for future sign-ins.</p></div><form method=\"post\" action=\"/admin/setup\" class=\"grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] bg-gradient-to-b from-[var(--ctp-surface0)]/45 to-[var(--ctp-mantle)]/30 p-6 shadow-[0_30px_70px_-30px_rgba(17,17,27,0.85),inset_0_1px_0_rgba(205,214,244,0.05)]\"><div class=\"grid gap-2\"><label for=\"admin-password\" class=\"text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]\">New password</label> <span class=\"relative flex items-center\"><input id=\"admin-password\" type=\"password\" name=\"password\" placeholder=\"At least 8 characters\" minlength=\"8\" autocomplete=\"new-password\" required autofocus class=\"h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-overlay1)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15\"> <button type=\"button\" data-toggle-password=\"admin-password\" aria-pressed=\"false\" class=\"absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext0)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\">Show</button></span></div><div class=\"grid gap-2\"><label for=\"admin-password-confirm\" class=\"text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]\">Confirm password</label> <input id=\"admin-password-confirm\" type=\"password\" name=\"confirm_password\" placeholder=\"Repeat password\" minlength=\"8\" autocomplete=\"new-password\" required class=\"h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-overlay1)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\">First-run setup</div><h1 class=\"m-0 text-[1.75rem] font-semibold leading-[1.15] tracking-[-.03em] text-[var(--ctp-text)]\">Create admin password</h1><p class=\"mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[var(--ctp-body)]\">Choose a password for the admin dashboard. It is stored locally and remembered for future sign-ins.</p></div><form method=\"post\" action=\"/admin/setup\" class=\"grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] bg-gradient-to-b from-[var(--ctp-surface0)]/45 to-[var(--ctp-mantle)]/30 p-6 shadow-[0_30px_70px_-30px_rgba(17,17,27,0.85),inset_0_1px_0_rgba(205,214,244,0.05)]\"><div class=\"grid gap-2\"><label for=\"admin-password\" class=\"text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]\">New password</label> <span class=\"relative flex items-center\"><input id=\"admin-password\" type=\"password\" name=\"password\" placeholder=\"At least 8 characters\" minlength=\"8\" autocomplete=\"new-password\" required autofocus class=\"h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15\"> <button type=\"button\" data-toggle-password=\"admin-password\" aria-pressed=\"false\" class=\"absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\">Show</button></span></div><div class=\"grid gap-2\"><label for=\"admin-password-confirm\" class=\"text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]\">Confirm password</label> <input id=\"admin-password-confirm\" type=\"password\" name=\"confirm_password\" placeholder=\"Repeat password\" minlength=\"8\" autocomplete=\"new-password\" required class=\"h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if data.Message != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<div class=\"error rounded-[.6rem] border border-[var(--ctp-red)]/40 bg-[var(--ctp-red)]/10 px-[.8rem] py-[.65rem] text-[.8rem] leading-[1.45] text-[var(--ctp-red)]\" role=\"alert\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div class=\"error rounded-[.6rem] border border-[var(--ctp-red)]/40 bg-[var(--ctp-red)]/10 px-[.8rem] py-[.65rem] text-[.8rem] leading-[1.45] text-[var(--ctp-red-ink)]\" role=\"alert\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var10 string
 				templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(data.Message)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/login/login.templ`, Line: 99, Col: 201}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/login/login.templ`, Line: 102, Col: 205}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -222,7 +230,7 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<button type=\"submit\" class=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<button type=\"submit\" class=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -235,7 +243,7 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\">Create password")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\">Create password")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -243,20 +251,20 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</button></form><div class=\"mt-[1.1rem] flex items-start gap-[.6rem] text-[.75rem] leading-[1.55] text-[var(--ctp-overlay2)]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</button></form><div class=\"mt-[1.1rem] flex items-start gap-[.6rem] text-[.75rem] leading-[1.55] text-[var(--ctp-muted)]\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shared.IconLock("mt-[.05rem] h-3.5 w-3.5 flex-none text-[var(--ctp-blue)]/80").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.IconLock("mt-[.05rem] h-3.5 w-3.5 flex-none text-[var(--ctp-blue-ink)]").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<span>The password is hashed and saved locally. You can sign in on future visits with the same password.</span></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<span>The password is hashed and saved locally. You can sign in on future visits with the same password.</span></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<div class=\"mb-6\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div class=\"mb-6\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -265,7 +273,7 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div class=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<div class=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -278,25 +286,25 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\">Admin access</div><h1 class=\"m-0 text-[1.75rem] font-semibold leading-[1.15] tracking-[-.03em] text-[var(--ctp-text)]\">Sign in to kokekokkor</h1><p class=\"mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[var(--ctp-subtext0)]\">Enter your gateway admin password to manage providers, routes, and MITM.</p></div><form method=\"post\" action=\"/admin/login\" class=\"grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] bg-gradient-to-b from-[var(--ctp-surface0)]/45 to-[var(--ctp-mantle)]/30 p-6 shadow-[0_30px_70px_-30px_rgba(17,17,27,0.85),inset_0_1px_0_rgba(205,214,244,0.05)]\"><div class=\"grid gap-2\"><label for=\"admin-password\" class=\"text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]\">Password</label> <span class=\"relative flex items-center\"><input id=\"admin-password\" type=\"password\" name=\"password\" placeholder=\"Enter admin password\" autocomplete=\"current-password\" required autofocus class=\"h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-overlay1)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15\"> <button type=\"button\" data-toggle-password=\"admin-password\" aria-pressed=\"false\" class=\"absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext0)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\">Show</button></span></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\">Admin access</div><h1 class=\"m-0 text-[1.75rem] font-semibold leading-[1.15] tracking-[-.03em] text-[var(--ctp-text)]\">Sign in to kokekokkor</h1><p class=\"mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[var(--ctp-body)]\">Enter your gateway admin password to manage providers, routes, and MITM.</p></div><form method=\"post\" action=\"/admin/login\" class=\"grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] bg-gradient-to-b from-[var(--ctp-surface0)]/45 to-[var(--ctp-mantle)]/30 p-6 shadow-[0_30px_70px_-30px_rgba(17,17,27,0.85),inset_0_1px_0_rgba(205,214,244,0.05)]\"><div class=\"grid gap-2\"><label for=\"admin-password\" class=\"text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]\">Password</label> <span class=\"relative flex items-center\"><input id=\"admin-password\" type=\"password\" name=\"password\" placeholder=\"Enter admin password\" autocomplete=\"current-password\" required autofocus class=\"h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15\"> <button type=\"button\" data-toggle-password=\"admin-password\" aria-pressed=\"false\" class=\"absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\">Show</button></span></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if data.Message != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<div class=\"error rounded-[.6rem] border border-[var(--ctp-red)]/40 bg-[var(--ctp-red)]/10 px-[.8rem] py-[.65rem] text-[.8rem] leading-[1.45] text-[var(--ctp-red)]\" role=\"alert\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<div class=\"error rounded-[.6rem] border border-[var(--ctp-red)]/40 bg-[var(--ctp-red)]/10 px-[.8rem] py-[.65rem] text-[.8rem] leading-[1.45] text-[var(--ctp-red-ink)]\" role=\"alert\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var15 string
 				templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(data.Message)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/login/login.templ`, Line: 127, Col: 201}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/login/login.templ`, Line: 130, Col: 205}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -306,7 +314,7 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<button type=\"submit\" class=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<button type=\"submit\" class=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -319,7 +327,7 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\">Sign in")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\">Sign in")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -327,20 +335,20 @@ func Page(data model.LoginData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</button></form><div class=\"mt-[1.1rem] flex items-start gap-[.6rem] text-[.75rem] leading-[1.55] text-[var(--ctp-overlay2)]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</button></form><div class=\"mt-[1.1rem] flex items-start gap-[.6rem] text-[.75rem] leading-[1.55] text-[var(--ctp-muted)]\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shared.IconLock("mt-[.05rem] h-3.5 w-3.5 flex-none text-[var(--ctp-blue)]/80").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.IconLock("mt-[.05rem] h-3.5 w-3.5 flex-none text-[var(--ctp-blue-ink)]").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<span>Session cookies are HttpOnly and SameSite=Strict. Failed attempts are rate-limited per client address.</span></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<span>Session cookies are HttpOnly and SameSite=Strict. Failed attempts are rate-limited per client address.</span></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div></section></main></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</div></section></main></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -34,7 +34,7 @@ func Topbar(chrome model.Chrome) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-30 hidden h-14 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/80 px-8 backdrop-blur-xl md:flex\"><div class=\"flex items-center gap-2.5 text-xs\"><span class=\"inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-30 hidden h-[72px] items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/80 px-8 backdrop-blur-xl lg:flex\"><div class=\"flex items-center gap-2.5 text-xs\"><span class=\"inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -65,7 +65,7 @@ func Topbar(chrome model.Chrome) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span> <span class=\"text-[var(--ctp-overlay2)]\">Gateway</span> <span class=\"text-[var(--ctp-surface2)]\">/</span> <span class=\"font-medium text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span> <span class=\"text-[var(--ctp-muted)]\">Gateway</span> <span class=\"text-[var(--ctp-surface2)]\">/</span> <span class=\"font-medium text-[var(--ctp-subtext1)]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -82,7 +82,7 @@ func Topbar(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ThemeControls().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = shared.ThemeControls().Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -98,50 +98,21 @@ func Topbar(chrome model.Chrome) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = shared.Dot("", "").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.Dot("ok", "").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span>Local control plane</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span class=\"whitespace-nowrap\">Local control plane</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = shared.Pill("").Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = shared.Pill("h-8 px-3").Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></header>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		return nil
-	})
-}
-
-func ThemeControls() templ.Component {
-	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
-		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
-		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
-			return templ_7745c5c3_CtxErr
-		}
-		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
-		if !templ_7745c5c3_IsBuffer {
-			defer func() {
-				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err == nil {
-					templ_7745c5c3_Err = templ_7745c5c3_BufErr
-				}
-			}()
-		}
-		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var4 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var4 == nil {
-			templ_7745c5c3_Var4 = templ.NopComponent
-		}
-		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"flex items-center gap-1.5\"><select data-theme-select aria-label=\"Theme\" class=\"w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\"><option value=\"mocha\">Mocha</option> <option value=\"macchiato\">Macchiato</option> <option value=\"frappe\">Frappé</option> <option value=\"latte\">Latte</option></select> <select data-density-select aria-label=\"Density\" class=\"w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\"><option value=\"comfortable\">Comfortable</option> <option value=\"compact\">Compact</option> <option value=\"spacious\">Spacious</option></select></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -34,7 +34,7 @@ func MobileHeader(chrome model.Chrome) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-40 border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/90 backdrop-blur-xl md:hidden\"><div class=\"flex h-16 items-center justify-between gap-[var(--gap-grid-sm)] px-4\"><div class=\"flex min-w-0 items-center gap-2.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"sticky top-0 z-40 border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/90 backdrop-blur-xl lg:hidden\"><div class=\"flex h-16 items-center justify-between gap-[var(--gap-grid-sm)] px-4\"><div class=\"flex min-w-0 items-center gap-2.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -64,14 +64,14 @@ func MobileHeader(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span> <span class=\"min-w-0\"><span class=\"block truncate text-sm font-semibold tracking-tight text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-0.5 block truncate text-[10px] uppercase tracking-[0.1em] text-[var(--ctp-overlay2)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span> <span class=\"min-w-0\"><span class=\"block truncate text-sm font-semibold tracking-tight text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-0.5 block truncate text-[10px] uppercase tracking-[0.1em] text-[var(--ctp-muted)]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(SectionLabel(chrome.ActiveSection))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/mobile_menu.templ`, Line: 17, Col: 143}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/mobile_menu.templ`, Line: 17, Col: 140}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
@@ -128,7 +128,7 @@ func MobileDrawer(chrome model.Chrome) templ.Component {
 			templ_7745c5c3_Var7 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div id=\"mobile-nav\" class=\"fixed inset-0 z-50 hidden md:hidden\" data-drawer><div class=\"absolute inset-0 bg-black/55 backdrop-blur-sm\" data-drawer-close></div><aside class=\"relative flex h-full w-[min(20rem,86vw)] flex-col border-r border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] shadow-2xl shadow-black/40\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Navigation menu\"><div class=\"flex h-[72px] items-center justify-between gap-3 border-b border-[var(--ctp-surface0)]/50 px-5\"><div class=\"flex min-w-0 items-center gap-2.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div id=\"mobile-nav\" class=\"fixed inset-0 z-50 hidden lg:hidden\" data-drawer><div class=\"absolute inset-0 bg-black/55 backdrop-blur-sm\" data-drawer-close></div><aside class=\"relative flex h-full w-[min(20rem,86vw)] flex-col border-r border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] shadow-2xl shadow-black/40\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Navigation menu\"><div class=\"flex h-[72px] items-center justify-between gap-3 border-b border-[var(--ctp-surface0)]/50 px-5\"><div class=\"flex min-w-0 items-center gap-2.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -158,7 +158,7 @@ func MobileDrawer(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</span> <span class=\"min-w-0\"><span class=\"block text-[15px] font-semibold tracking-tight text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-0.5 block text-[10px] uppercase tracking-[0.12em] text-[var(--ctp-overlay2)]\">Gateway administration</span></span></div><button type=\"button\" data-drawer-close aria-label=\"Close menu\" class=\"rounded-lg p-2 text-[var(--ctp-subtext0)] transition-colors hover:bg-[var(--ctp-surface0)]/60 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" class=\"h-4 w-4\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"></path></svg></button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</span> <span class=\"min-w-0 flex-1\"><span class=\"block text-[15px] font-semibold tracking-tight text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-0.5 block truncate text-[10px] uppercase tracking-[0.04em] text-[var(--ctp-muted)]\">Gateway administration</span></span></div><button type=\"button\" data-drawer-close aria-label=\"Close menu\" class=\"rounded-lg p-2 text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/60 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" class=\"h-4 w-4\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"></path></svg></button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -170,7 +170,7 @@ func MobileDrawer(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ThemeControls().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = shared.ThemeControls().Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

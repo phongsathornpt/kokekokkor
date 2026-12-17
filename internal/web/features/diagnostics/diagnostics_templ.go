@@ -90,7 +90,7 @@ func Page(data model.DiagnosticsData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div><h2 class=\"text-sm font-semibold text-[var(--ctp-text)]\">Gateway Runtime</h2><p class=\"mt-0.5 text-[11px] text-[var(--ctp-overlay2)]\">Build version, toolchain, and storage mode.</p></div></div><dl class=\"mt-5 grid gap-2.5 text-xs\"><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"shrink-0 text-[var(--ctp-subtext0)]\">Build version</dt><dd class=\"flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[var(--ctp-subtext1)]\"><span class=\"min-w-0 break-words\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div><h2 class=\"text-sm font-semibold text-[var(--ctp-text)]\">Gateway Runtime</h2><p class=\"mt-0.5 text-[11px] text-[var(--ctp-muted)]\">Build version, toolchain, and storage mode.</p></div></div><dl class=\"mt-5 grid gap-2.5 text-xs\"><div class=\"flex min-w-0 flex-col gap-1.5 border-b border-[var(--ctp-surface0)]/50 pb-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-[var(--space-card-sm)]\"><dt class=\"shrink-0 text-[var(--ctp-body)]\">Build version</dt><dd class=\"flex min-w-0 flex-col items-start gap-2 font-mono text-[var(--ctp-subtext1)] sm:flex-row sm:items-center sm:justify-end sm:text-right\"><span class=\"min-w-0 break-words\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -111,20 +111,20 @@ func Page(data model.DiagnosticsData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</dd></div><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"shrink-0 text-[var(--ctp-subtext0)]\">Go toolchain</dt><dd class=\"min-w-0 font-mono text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</dd></div><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"shrink-0 text-[var(--ctp-body)]\">Go toolchain</dt><dd class=\"min-w-0 font-mono text-[var(--ctp-subtext1)]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(data.GoVersion)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 30, Col: 273}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 30, Col: 269}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</dd></div><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"text-[var(--ctp-subtext0)]\">Catalog mode</dt><dd class=\"font-mono text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</dd></div><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"text-[var(--ctp-body)]\">Catalog mode</dt><dd class=\"font-mono text-[var(--ctp-subtext1)]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -139,7 +139,7 @@ func Page(data model.DiagnosticsData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</dd></div><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)]\"><dt class=\"text-[var(--ctp-subtext0)]\">Credential sealing</dt><dd class=\"font-mono text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</dd></div><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)]\"><dt class=\"text-[var(--ctp-body)]\">Credential sealing</dt><dd class=\"font-mono text-[var(--ctp-subtext1)]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -202,7 +202,7 @@ func Page(data model.DiagnosticsData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div><h2 class=\"text-sm font-semibold text-[var(--ctp-text)]\">MITM Certificate &amp; Privilege</h2><p class=\"mt-0.5 text-[11px] text-[var(--ctp-overlay2)]\">Root CA path, listener address, and fingerprint.</p></div></div><dl class=\"mt-5 grid gap-2.5 text-xs\"><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"text-[var(--ctp-subtext0)]\">Listener</dt><dd class=\"font-mono text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div><h2 class=\"text-sm font-semibold text-[var(--ctp-text)]\">MITM Certificate &amp; Privilege</h2><p class=\"mt-0.5 text-[11px] text-[var(--ctp-muted)]\">Root CA path, listener address, and fingerprint.</p></div></div><dl class=\"mt-5 grid gap-2.5 text-xs\"><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"text-[var(--ctp-body)]\">Listener</dt><dd class=\"font-mono text-[var(--ctp-subtext1)]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -222,7 +222,7 @@ func Page(data model.DiagnosticsData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</dd></div><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"text-[var(--ctp-subtext0)]\">Elevated privilege</dt><dd class=\"font-mono text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</dd></div><div class=\"flex min-w-0 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"text-[var(--ctp-body)]\">Elevated privilege</dt><dd class=\"font-mono text-[var(--ctp-subtext1)]\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -237,19 +237,19 @@ func Page(data model.DiagnosticsData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</dd></div><div class=\"flex min-w-0 items-start justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/50 pb-2.5\"><dt class=\"shrink-0 text-[var(--ctp-subtext0)]\">Root CA path</dt><dd class=\"flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</dd></div><div class=\"flex min-w-0 flex-col gap-1.5 border-b border-[var(--ctp-surface0)]/50 pb-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-[var(--space-card-sm)]\"><dt class=\"shrink-0 text-[var(--ctp-body)]\">Root CA path</dt><dd class=\"flex min-w-0 flex-col items-start gap-2 font-mono text-[var(--ctp-subtext1)] sm:flex-row sm:items-start sm:justify-end sm:text-right\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if data.MITMCertPath != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<span class=\"min-w-0 break-words\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<span class=\"min-w-0 break-all sm:break-words\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var11 string
 			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(data.MITMCertPath)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 88, Col: 61}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 88, Col: 74}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 			if templ_7745c5c3_Err != nil {
@@ -269,19 +269,19 @@ func Page(data model.DiagnosticsData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</dd></div><div class=\"flex min-w-0 items-start justify-between gap-[var(--space-card-sm)]\"><dt class=\"shrink-0 text-[var(--ctp-subtext0)]\">SHA-1 fingerprint</dt><dd class=\"flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[var(--ctp-subtext1)]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</dd></div><div class=\"flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-[var(--space-card-sm)]\"><dt class=\"shrink-0 text-[var(--ctp-body)]\">SHA-1 fingerprint</dt><dd class=\"flex min-w-0 flex-col items-start gap-2 font-mono text-[var(--ctp-subtext1)] sm:flex-row sm:items-start sm:justify-end sm:text-right\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if data.MITMCertFingerprint != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<span class=\"min-w-0 break-all\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<span class=\"min-w-0 break-all sm:break-words\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var12 string
 			templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(data.MITMCertFingerprint)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 99, Col: 66}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 99, Col: 81}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 			if templ_7745c5c3_Err != nil {
@@ -349,7 +349,7 @@ func Page(data model.DiagnosticsData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<div><h2 class=\"text-sm font-semibold text-[var(--ctp-text)]\">Recent MITM Debug Dumps</h2><p class=\"mt-0.5 text-[11px] text-[var(--ctp-overlay2)]\">Populated when <code class=\"break-words font-mono text-[var(--ctp-subtext1)]\">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p></div></div><div class=\"mt-5 grid gap-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<div><h2 class=\"text-sm font-semibold text-[var(--ctp-text)]\">Recent MITM Debug Dumps</h2><p class=\"mt-0.5 text-[11px] text-[var(--ctp-muted)]\">Populated when <code class=\"break-words font-mono text-[var(--ctp-subtext1)]\">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p></div></div><div class=\"mt-5 grid gap-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -391,27 +391,27 @@ func Page(data model.DiagnosticsData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</span><span class=\"text-[var(--ctp-overlay2)]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</span><span class=\"text-[var(--ctp-muted)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var19 string
 				templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(dump.Size)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 128, Col: 216}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 128, Col: 213}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, " B</span></summary><pre class=\"mt-2 overflow-x-auto text-[11px] text-[var(--ctp-subtext0)]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, " B</span></summary><pre class=\"mt-2 overflow-x-auto text-[11px] text-[var(--ctp-body)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var20 string
 				templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(dump.Preview)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 129, Col: 94}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/diagnostics/diagnostics.templ`, Line: 129, Col: 90}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 				if templ_7745c5c3_Err != nil {

@@ -6,9 +6,9 @@ import (
 )
 
 templ Topbar(chrome model.Chrome) {
-	<header class="sticky top-0 z-30 hidden h-14 items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/80 px-8 backdrop-blur-xl md:flex">
+	<header class="sticky top-0 z-30 hidden h-[72px] items-center justify-between gap-[var(--space-card-sm)] border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/80 px-8 backdrop-blur-xl lg:flex">
 		<div class="flex items-center gap-2.5 text-xs">
-			<span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue)]" aria-hidden="true">
+			<span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]" aria-hidden="true">
 				switch chrome.ActiveSection {
 					case "providers":
 						@shared.IconProviders("h-3.5 w-3.5")
@@ -22,32 +22,16 @@ templ Topbar(chrome model.Chrome) {
 						@shared.IconOverview("h-3.5 w-3.5")
 				}
 			</span>
-			<span class="text-[var(--ctp-overlay2)]">Gateway</span>
+			<span class="text-[var(--ctp-muted)]">Gateway</span>
 			<span class="text-[var(--ctp-surface2)]">/</span>
 			<span class="font-medium text-[var(--ctp-subtext1)]">{ SectionLabel(chrome.ActiveSection) }</span>
 		</div>
 		<div class="flex items-center gap-2.5">
-			@ThemeControls()
-			@shared.Pill("") {
-				@shared.Dot("", "")
-				<span>Local control plane</span>
+			@shared.ThemeControls()
+			@shared.Pill("h-8 px-3") {
+				@shared.Dot("ok", "")
+				<span class="whitespace-nowrap">Local control plane</span>
 			}
 		</div>
 	</header>
-}
-
-templ ThemeControls() {
-	<div class="flex items-center gap-1.5">
-		<select data-theme-select aria-label="Theme" class="w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">
-			<option value="mocha">Mocha</option>
-			<option value="macchiato">Macchiato</option>
-			<option value="frappe">Frappé</option>
-			<option value="latte">Latte</option>
-		</select>
-		<select data-density-select aria-label="Density" class="w-auto rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-2 py-1 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">
-			<option value="comfortable">Comfortable</option>
-			<option value="compact">Compact</option>
-			<option value="spacious">Spacious</option>
-		</select>
-	</div>
 }

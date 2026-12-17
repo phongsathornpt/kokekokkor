@@ -6,7 +6,7 @@ import (
 )
 
 templ MobileHeader(chrome model.Chrome) {
-	<header class="sticky top-0 z-40 border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/90 backdrop-blur-xl md:hidden">
+	<header class="sticky top-0 z-40 border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/90 backdrop-blur-xl lg:hidden">
 		<div class="flex h-16 items-center justify-between gap-[var(--gap-grid-sm)] px-4">
 			<div class="flex min-w-0 items-center gap-2.5">
 				<span class={ shared.BrandMarkClass + " h-8 w-8 rounded-lg" } aria-hidden="true">
@@ -14,7 +14,7 @@ templ MobileHeader(chrome model.Chrome) {
 				</span>
 				<span class="min-w-0">
 					<span class="block truncate text-sm font-semibold tracking-tight text-[var(--ctp-text)]">kokekokkor</span>
-					<span class="mt-0.5 block truncate text-[10px] uppercase tracking-[0.1em] text-[var(--ctp-overlay2)]">{ SectionLabel(chrome.ActiveSection) }</span>
+					<span class="mt-0.5 block truncate text-[10px] uppercase tracking-[0.1em] text-[var(--ctp-muted)]">{ SectionLabel(chrome.ActiveSection) }</span>
 				</span>
 			</div>
 			<button type="button" data-open-drawer="mobile-nav" aria-controls="mobile-nav" aria-expanded="false" class={ shared.ButtonClass("", "px-3 py-2") }>
@@ -26,7 +26,7 @@ templ MobileHeader(chrome model.Chrome) {
 }
 
 templ MobileDrawer(chrome model.Chrome) {
-	<div id="mobile-nav" class="fixed inset-0 z-50 hidden md:hidden" data-drawer>
+	<div id="mobile-nav" class="fixed inset-0 z-50 hidden lg:hidden" data-drawer>
 		<div class="absolute inset-0 bg-black/55 backdrop-blur-sm" data-drawer-close></div>
 		<aside class="relative flex h-full w-[min(20rem,86vw)] flex-col border-r border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] shadow-2xl shadow-black/40" role="dialog" aria-modal="true" aria-label="Navigation menu">
 			<div class="flex h-[72px] items-center justify-between gap-3 border-b border-[var(--ctp-surface0)]/50 px-5">
@@ -34,18 +34,18 @@ templ MobileDrawer(chrome model.Chrome) {
 					<span class={ shared.BrandMarkClass + " h-9 w-9 rounded-xl" } aria-hidden="true">
 						@shared.IconLogo("h-[18px] w-[18px]")
 					</span>
-					<span class="min-w-0">
+					<span class="min-w-0 flex-1">
 						<span class="block text-[15px] font-semibold tracking-tight text-[var(--ctp-text)]">kokekokkor</span>
-						<span class="mt-0.5 block text-[10px] uppercase tracking-[0.12em] text-[var(--ctp-overlay2)]">Gateway administration</span>
+						<span class="mt-0.5 block truncate text-[10px] uppercase tracking-[0.04em] text-[var(--ctp-muted)]">Gateway administration</span>
 					</span>
 				</div>
-				<button type="button" data-drawer-close aria-label="Close menu" class="rounded-lg p-2 text-[var(--ctp-subtext0)] transition-colors hover:bg-[var(--ctp-surface0)]/60 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">
+				<button type="button" data-drawer-close aria-label="Close menu" class="rounded-lg p-2 text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/60 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-4 w-4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
 				</button>
 			</div>
 			@SidebarNav(chrome)
 			<div class="border-t border-[var(--ctp-surface0)]/70 p-3">
-				@ThemeControls()
+				@shared.ThemeControls()
 			</div>
 			@SidebarFooter(chrome)
 		</aside>

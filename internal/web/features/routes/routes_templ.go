@@ -176,7 +176,7 @@ func Page(data model.RoutesData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<div><div class=\"text-[11px] text-[var(--ctp-overlay2)]\">Default provider</div><div class=\"mt-0.5 flex items-center gap-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<div><div class=\"text-[11px] text-[var(--ctp-muted)]\">Default provider</div><div class=\"mt-0.5 flex items-center gap-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -222,7 +222,7 @@ func Page(data model.RoutesData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"text-[var(--ctp-overlay2)]\">none</span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"text-[var(--ctp-muted)]\">none</span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -367,7 +367,7 @@ func Page(data model.RoutesData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</div></section><section class=\"mt-10 border-t border-[var(--ctp-surface0)]/70 pt-9\"><div class=\"mb-4 flex flex-wrap items-end justify-between gap-[var(--gap-grid-sm)]\"><div><h2 class=\"text-xl font-semibold tracking-tight text-[var(--ctp-text)]\" id=\"routes\">Model Routes</h2><p class=\"mt-1 text-sm text-[var(--ctp-subtext0)]\">Ordered failover chains and cross-protocol model aliases.</p></div><div class=\"flex w-full items-center gap-2 sm:w-auto\"><label class=\"sr-only\" for=\"route-search\">Search model routes</label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</div></section><section class=\"mt-10 border-t border-[var(--ctp-surface0)]/70 pt-9\"><div class=\"mb-4 flex flex-wrap items-end justify-between gap-[var(--gap-grid-sm)]\"><div><h2 class=\"text-xl font-semibold tracking-tight text-[var(--ctp-text)]\" id=\"routes\">Model Routes</h2><p class=\"mt-1 text-sm text-[var(--ctp-body)]\">Ordered failover chains and cross-protocol model aliases.</p></div><div class=\"flex w-full items-center gap-2 sm:w-auto\"><label class=\"sr-only\" for=\"route-search\">Search model routes</label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -389,14 +389,14 @@ func Page(data model.RoutesData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\"> <span class=\"shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-overlay2)]\" data-filter-count=\"routes\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\"> <span class=\"shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-muted)]\" data-filter-count=\"routes\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var22 string
 		templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(len(data.Routes))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/routes/routes.templ`, Line: 74, Col: 129}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/routes/routes.templ`, Line: 74, Col: 126}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 		if templ_7745c5c3_Err != nil {
@@ -488,7 +488,7 @@ func Page(data model.RoutesData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<div><div class=\"text-[11px] text-[var(--ctp-overlay2)]\">Model route</div><strong class=\"font-mono text-sm font-semibold text-[var(--ctp-text)]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<div><div class=\"text-[11px] text-[var(--ctp-muted)]\">Model route</div><strong class=\"font-mono text-sm font-semibold text-[var(--ctp-text)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -770,15 +770,15 @@ func Page(data model.RoutesData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\" open><summary class=\"flex items-center justify-between gap-[var(--space-card-sm)]\"><span><span class=\"block text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext1)]\">Add route</span> <span class=\"mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-overlay2)]\">Define a model alias with an ordered failover chain.</span></span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\" open><summary class=\"flex items-center justify-between gap-[var(--space-card-sm)]\"><span><span class=\"block text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext1)]\">Add route</span> <span class=\"mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-muted)]\">Define a model alias with an ordered failover chain.</span></span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shared.IconChevron("h-4 w-4 text-[var(--ctp-overlay2)] transition-transform group-open:rotate-180").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.IconChevron("h-4 w-4 text-[var(--ctp-muted)] transition-transform group-open:rotate-180").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</summary><p class=\"mt-3 text-[11px] text-[var(--ctp-overlay2)]\">Format: <code class=\"font-mono text-[var(--ctp-subtext1)]\">provider</code> or <code class=\"font-mono text-[var(--ctp-subtext1)]\">provider:model</code>, ordered and separated by commas.</p><form class=\"mt-3 grid gap-[var(--gap-grid-sm)] sm:grid-cols-3 lg:items-end\" hx-post=\"/admin/routes\" hx-target=\"#admin-alerts\" hx-swap=\"innerHTML\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</summary><p class=\"mt-3 text-[11px] text-[var(--ctp-muted)]\">Format: <code class=\"font-mono text-[var(--ctp-subtext1)]\">provider</code> or <code class=\"font-mono text-[var(--ctp-subtext1)]\">provider:model</code>, ordered and separated by commas.</p><form class=\"mt-3 grid gap-[var(--gap-grid-sm)] sm:grid-cols-3 lg:items-end\" hx-post=\"/admin/routes\" hx-target=\"#admin-alerts\" hx-swap=\"innerHTML\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -905,7 +905,7 @@ func Page(data model.RoutesData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<p class=\"mt-4 text-sm text-[var(--ctp-subtext0)]\">Catalog editing requires SQLite persistence.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<p class=\"mt-4 text-sm text-[var(--ctp-body)]\">Catalog editing requires SQLite persistence.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

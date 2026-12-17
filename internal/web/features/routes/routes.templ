@@ -33,14 +33,14 @@ templ Page(data model.RoutesData) {
 									}
 							}
 							<div>
-								<div class="text-[11px] text-[var(--ctp-overlay2)]">Default provider</div>
+								<div class="text-[11px] text-[var(--ctp-muted)]">Default provider</div>
 								<div class="mt-0.5 flex items-center gap-2">
 									@shared.Pill("uppercase tracking-[0.08em]") { { d.Protocol } }
 									<strong class="text-sm text-[var(--ctp-text)]">
 										if d.ProviderID != "" {
 											{ d.ProviderID }
 										} else {
-											<span class="text-[var(--ctp-overlay2)]">none</span>
+											<span class="text-[var(--ctp-muted)]">none</span>
 										}
 									</strong>
 								</div>
@@ -66,12 +66,12 @@ templ Page(data model.RoutesData) {
 		<div class="mb-4 flex flex-wrap items-end justify-between gap-[var(--gap-grid-sm)]">
 			<div>
 				<h2 class="text-xl font-semibold tracking-tight text-[var(--ctp-text)]" id="routes">Model Routes</h2>
-				<p class="mt-1 text-sm text-[var(--ctp-subtext0)]">Ordered failover chains and cross-protocol model aliases.</p>
+				<p class="mt-1 text-sm text-[var(--ctp-body)]">Ordered failover chains and cross-protocol model aliases.</p>
 			</div>
 			<div class="flex w-full items-center gap-2 sm:w-auto">
 				<label class="sr-only" for="route-search">Search model routes</label>
 				<input id="route-search" type="search" data-filter-search="routes" placeholder="Search routes..." class={ shared.FieldInputClass("w-full sm:w-[200px]") }/>
-				<span class="shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-overlay2)]" data-filter-count="routes">{ len(data.Routes) } routes</span>
+				<span class="shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-muted)]" data-filter-count="routes">{ len(data.Routes) } routes</span>
 			</div>
 		</div>
 		<div class="grid gap-[var(--gap-grid-sm)]">
@@ -88,7 +88,7 @@ templ Page(data model.RoutesData) {
 									@shared.IconRoutes("h-4 w-4")
 								}
 								<div>
-									<div class="text-[11px] text-[var(--ctp-overlay2)]">Model route</div>
+									<div class="text-[11px] text-[var(--ctp-muted)]">Model route</div>
 									<strong class="font-mono text-sm font-semibold text-[var(--ctp-text)]">{ r.Model }</strong>
 								</div>
 							</div>
@@ -125,11 +125,11 @@ templ Page(data model.RoutesData) {
 				<summary class="flex items-center justify-between gap-[var(--space-card-sm)]">
 					<span>
 						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext1)]">Add route</span>
-						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-overlay2)]">Define a model alias with an ordered failover chain.</span>
+						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-muted)]">Define a model alias with an ordered failover chain.</span>
 					</span>
-					@shared.IconChevron("h-4 w-4 text-[var(--ctp-overlay2)] transition-transform group-open:rotate-180")
+					@shared.IconChevron("h-4 w-4 text-[var(--ctp-muted)] transition-transform group-open:rotate-180")
 				</summary>
-				<p class="mt-3 text-[11px] text-[var(--ctp-overlay2)]">Format: <code class="font-mono text-[var(--ctp-subtext1)]">provider</code> or <code class="font-mono text-[var(--ctp-subtext1)]">provider:model</code>, ordered and separated by commas.</p>
+				<p class="mt-3 text-[11px] text-[var(--ctp-muted)]">Format: <code class="font-mono text-[var(--ctp-subtext1)]">provider</code> or <code class="font-mono text-[var(--ctp-subtext1)]">provider:model</code>, ordered and separated by commas.</p>
 				<form class="mt-3 grid gap-[var(--gap-grid-sm)] sm:grid-cols-3 lg:items-end" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
 					@shared.CSRF(data.CSRF)
 					<label class={ shared.FieldLabelClass }>Model alias
@@ -145,7 +145,7 @@ templ Page(data model.RoutesData) {
 				</form>
 			</details>
 		} else {
-			<p class="mt-4 text-sm text-[var(--ctp-subtext0)]">Catalog editing requires SQLite persistence.</p>
+			<p class="mt-4 text-sm text-[var(--ctp-body)]">Catalog editing requires SQLite persistence.</p>
 		}
 	</section>
 }

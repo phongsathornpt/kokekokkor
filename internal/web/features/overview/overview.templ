@@ -10,7 +10,7 @@ templ Page(data model.OverviewData) {
 		<div class="max-w-2xl">
 			<div class={ shared.EyebrowClass }>Overview</div>
 			<h1 class="mt-2 text-[26px] font-semibold tracking-tight text-[var(--ctp-text)]">Gateway overview</h1>
-			<p class="mt-1 text-sm text-[var(--ctp-subtext0)]">Control plane for model routing and local interception.</p>
+			<p class="mt-1 text-sm text-[var(--ctp-body)]">Control plane for model routing and local interception.</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-1.5">
 			<span class={ shared.CodeChipClass }>/v1/chat/completions</span>
@@ -19,22 +19,18 @@ templ Page(data model.OverviewData) {
 		</div>
 	</section>
 
-	<section class="grid gap-[var(--gap-grid)] xl:grid-cols-12">
-		<div class={ shared.PanelClass(false, "p-[var(--space-card)] xl:col-span-8") }>
+	<section class="grid items-start gap-[var(--gap-grid)] lg:grid-cols-12">
+		<div class={ shared.PanelClass(false, "p-[var(--space-card)] lg:col-span-8") }>
 			<div class="flex flex-wrap items-start justify-between gap-4">
-				<div>
-					<div class="text-xs font-medium text-[var(--ctp-subtext0)]">Routing readiness</div>
+				<div class="min-w-0 flex-1">
+					<div class="text-xs font-medium text-[var(--ctp-body)]">Routing readiness</div>
 					<div class="mt-2 flex items-end gap-2">
-						<span class="text-[38px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">{ data.ProviderEnabled }<span class="text-xl font-normal text-[var(--ctp-overlay2)]"> / { data.ProviderTotal }</span></span>
-						<span class="mb-1 text-xs text-[var(--ctp-subtext0)]">providers enabled</span>
+						<span class="text-[38px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">{ data.ProviderEnabled }<span class="text-xl font-normal text-[var(--ctp-muted)]"> / { data.ProviderTotal }</span></span>
+						<span class="mb-1 text-xs text-[var(--ctp-body)]">providers enabled</span>
 					</div>
-					if data.KeyConfigured == 1 {
-						<p class="mt-2 text-xs text-[var(--ctp-subtext0)]">1 key configured · { data.OAuthConnected } OAuth connected</p>
-					} else {
-						<p class="mt-2 text-xs text-[var(--ctp-subtext0)]">{ data.KeyConfigured } keys configured · { data.OAuthConnected } OAuth connected</p>
-					}
+					<p class="mt-2 text-xs text-[var(--ctp-body)]">Upstream availability and fallback readiness.</p>
 				</div>
-				<span class={ "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium ", shared.Tone(data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green)]", "border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 text-[var(--ctp-yellow)]") }>
+				<span class={ "inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium ", shared.Tone(data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal, "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", "border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 text-[var(--ctp-yellow-ink)]") }>
 					@shared.Dot(shared.Tone(data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal, "ok", "warn"), "")
 					if data.DefaultTotal > 0 && data.DefaultSet == data.DefaultTotal {
 						<span>Routing ready</span>
@@ -47,16 +43,16 @@ templ Page(data model.OverviewData) {
 			<div class="mt-6 grid gap-3">
 				<div class="flex items-center justify-between text-xs">
 					<span class="font-medium text-[var(--ctp-subtext1)]">Protocol readiness</span>
-					<span class="font-mono text-[11px] text-[var(--ctp-overlay2)]">{ data.DefaultSet }/{ data.DefaultTotal } configured</span>
+					<span class="font-mono text-[11px] text-[var(--ctp-muted)]">{ data.DefaultSet }/{ data.DefaultTotal } configured</span>
 				</div>
 				for _, d := range data.Defaults {
 					<div>
 						<div class="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
-							<span class="font-mono uppercase tracking-wider text-[var(--ctp-subtext0)]">{ d.Protocol }</span>
+							<span class="font-mono uppercase tracking-wider text-[var(--ctp-body)]">{ d.Protocol }</span>
 							if d.ProviderID != "" {
 								<span class="truncate font-mono text-[var(--ctp-subtext1)]">{ d.ProviderID }</span>
 							} else {
-								<span class="font-mono text-[var(--ctp-overlay2)]">unassigned</span>
+								<span class="font-mono text-[var(--ctp-muted)]">unassigned</span>
 							}
 						</div>
 						<div class="h-1.5 overflow-hidden rounded-full bg-[var(--ctp-surface0)]">
@@ -71,33 +67,33 @@ templ Page(data model.OverviewData) {
 			</div>
 		</div>
 
-		<div class="grid gap-[var(--gap-grid-sm)] xl:col-span-4">
+		<div class="grid gap-[var(--gap-grid-sm)] sm:grid-cols-3 lg:col-span-4 lg:grid-cols-1">
 			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
 				@shared.IconTile("blue") {
 					@shared.IconLock("h-4 w-4")
 				}
 				<div class="min-w-0">
-					<div class="text-[11px] text-[var(--ctp-subtext0)]">API keys</div>
+					<div class="text-[11px] text-[var(--ctp-body)]">API keys</div>
 					<div class="mt-0.5 text-xl font-semibold leading-none text-[var(--ctp-text)]">{ data.KeyConfigured }</div>
 				</div>
-				<span class="ml-auto text-[11px] text-[var(--ctp-overlay2)]">configured</span>
+				<span class="ml-auto text-[11px] text-[var(--ctp-muted)]">configured</span>
 			</div>
 			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
 				@shared.IconTile("green") {
 					@shared.IconShieldCheck("h-4 w-4")
 				}
 				<div class="min-w-0">
-					<div class="text-[11px] text-[var(--ctp-subtext0)]">OAuth</div>
+					<div class="text-[11px] text-[var(--ctp-body)]">OAuth</div>
 					<div class="mt-0.5 text-xl font-semibold leading-none text-[var(--ctp-text)]">{ data.OAuthConnected }</div>
 				</div>
-				<span class="ml-auto text-[11px] text-[var(--ctp-overlay2)]">connected</span>
+				<span class="ml-auto text-[11px] text-[var(--ctp-muted)]">connected</span>
 			</div>
 			<div class="flex items-center gap-3 rounded-2xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/60 p-4">
 				@shared.IconTile(shared.Tone(data.MITMRunning, "green", shared.Tone(data.MITMCertExists, "yellow", "neutral"))) {
 					@shared.IconShield("h-4 w-4")
 				}
 				<div class="min-w-0">
-					<div class="text-[11px] text-[var(--ctp-subtext0)]">MITM</div>
+					<div class="text-[11px] text-[var(--ctp-body)]">MITM</div>
 					<div class="mt-0.5 text-xl font-semibold leading-none text-[var(--ctp-text)]">
 						if data.MITMConfigured {
 							if data.MITMRunning {
@@ -110,7 +106,7 @@ templ Page(data model.OverviewData) {
 						}
 					</div>
 				</div>
-				<span class="ml-auto text-[11px] text-[var(--ctp-overlay2)]">
+				<span class="ml-auto text-[11px] text-[var(--ctp-muted)]">
 					if data.MITMCertTrusted {
 						CA trusted
 					} else if data.MITMCertExists {
@@ -123,80 +119,19 @@ templ Page(data model.OverviewData) {
 		</div>
 	</section>
 
-	<section class="mt-[var(--space-section)] grid grid-cols-2 gap-[var(--gap-grid)] xl:grid-cols-4">
-		<a href="/admin/providers" hx-boost="true" hx-push-url="true" class={ shared.PanelClass(true, "p-[var(--space-card)]") }>
-			<div class="flex items-start justify-between gap-3">
-				@shared.IconTile("blue") {
-					@shared.IconProviders("h-4 w-4")
-				}
-				@shared.Pill("") { Providers }
-			</div>
-			<div class="mt-4 font-mono text-[28px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">{ data.ProviderEnabled }<span class="text-base font-normal text-[var(--ctp-overlay2)]">/{ data.ProviderTotal }</span></div>
-			<p class="mt-2 text-[11px] text-[var(--ctp-subtext0)]">enabled providers</p>
-		</a>
-		<a href="/admin/routes" hx-boost="true" hx-push-url="true" class={ shared.PanelClass(true, "p-[var(--space-card)]") }>
-			<div class="flex items-start justify-between gap-3">
-				@shared.IconTile("purple") {
-					@shared.IconRoutes("h-4 w-4")
-				}
-				@shared.Pill("") { Defaults }
-			</div>
-			<div class="mt-4 font-mono text-[28px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">{ data.DefaultSet }<span class="text-base font-normal text-[var(--ctp-overlay2)]">/{ data.DefaultTotal }</span></div>
-			<p class="mt-2 text-[11px] text-[var(--ctp-subtext0)]">protocol targets</p>
-		</a>
-		<a href="/admin/routes#routes" hx-boost="true" hx-push-url="true" class={ shared.PanelClass(true, "p-[var(--space-card)]") }>
-			<div class="flex items-start justify-between gap-3">
-				@shared.IconTile("green") {
-					@shared.IconRoutes("h-4 w-4")
-				}
-				@shared.Pill("") { Routes }
-			</div>
-			<div class="mt-4 font-mono text-[28px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">{ data.RouteTotal }</div>
-			<p class="mt-2 text-[11px] text-[var(--ctp-subtext0)]">failover chains</p>
-		</a>
-		<a href="/admin/mitm" hx-boost="true" hx-push-url="true" class={ shared.PanelClass(true, "p-[var(--space-card)]") }>
-			<div class="flex items-start justify-between gap-3">
-				@shared.IconTile(shared.Tone(data.MITMRunning, "green", shared.Tone(data.MITMCertExists, "yellow", "neutral"))) {
-					@shared.IconShield("h-4 w-4")
-				}
-				@shared.Pill("") { MITM }
-			</div>
-			<div class="mt-4 font-mono text-[28px] font-semibold leading-none tracking-tight text-[var(--ctp-text)]">
-				if data.MITMConfigured {
-					if data.MITMRunning {
-						Active
-					} else {
-						Idle
-					}
-				} else {
-					Off
-				}
-			</div>
-			<p class="mt-2 text-[11px] text-[var(--ctp-subtext0)]">
-				if data.MITMCertTrusted {
-					CA trusted
-				} else if data.MITMCertExists {
-					CA untrusted
-				} else {
-					CA not minted
-				}
-			</p>
-		</a>
-	</section>
-
-	<section class="mt-[var(--space-section)] grid gap-[var(--gap-grid)] lg:grid-cols-2">
+	<section class="mt-[var(--space-section)] grid items-start gap-[var(--gap-grid)] xl:grid-cols-2">
 		<div class={ shared.PanelClass(false, "p-[var(--space-card)]") }>
 			<div class="mb-4 flex items-center justify-between gap-3">
 				<div>
 					<h2 class="text-base font-semibold tracking-tight text-[var(--ctp-text)]" id="providers">Configured providers</h2>
-					<p class="mt-0.5 text-[11px] text-[var(--ctp-subtext0)]">Live status of upstream endpoints.</p>
+					<p class="mt-0.5 text-[11px] text-[var(--ctp-body)]">Live status of upstream endpoints.</p>
 				</div>
 				<a href="/admin/providers" hx-boost="true" hx-push-url="true" class={ shared.ButtonClass("primary", "") }>Manage Providers</a>
 			</div>
 			<div class="grid gap-2.5">
 				if len(data.Providers) == 0 {
 					@shared.EmptyState("") {
-						No providers configured yet. Open <a href="/admin/providers" hx-boost="true" hx-push-url="true" class="text-[var(--ctp-blue)] underline underline-offset-2">Providers</a> to add one.
+						No providers configured yet. Open <a href="/admin/providers" hx-boost="true" hx-push-url="true" class="text-[var(--ctp-blue-ink)] underline underline-offset-2">Providers</a> to add one.
 					}
 				} else {
 					for _, p := range data.Providers {
@@ -209,10 +144,10 @@ templ Page(data model.OverviewData) {
 									<strong class="truncate text-sm font-semibold text-[var(--ctp-text)]">{ p.ID }</strong>
 									@shared.Pill("") { { p.Protocol } }
 								</div>
-								<code class="mt-1 block truncate font-mono text-[11px] text-[var(--ctp-subtext0)]">{ p.BaseURL }</code>
+								<code class="mt-1 block truncate font-mono text-[11px] text-[var(--ctp-body)]">{ p.BaseURL }</code>
 							</div>
 							<div class="flex shrink-0 flex-col items-end gap-1 text-[11px]">
-								<span class={ "inline-flex items-center gap-1.5 font-medium ", shared.Tone(p.Enabled, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]") }>
+								<span class={ "inline-flex items-center gap-1.5 font-medium ", shared.Tone(p.Enabled, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-body)]") }>
 									@shared.Dot(shared.Tone(p.Enabled, "ok", ""), "")
 									if p.Enabled {
 										enabled
@@ -220,7 +155,7 @@ templ Page(data model.OverviewData) {
 										disabled
 									}
 								</span>
-								<span class="text-[var(--ctp-overlay2)]">
+								<span class="text-[var(--ctp-muted)]">
 									if p.APIKey {
 										key set
 									} else {
@@ -237,7 +172,7 @@ templ Page(data model.OverviewData) {
 		<div class={ shared.PanelClass(false, "p-[var(--space-card)]") }>
 			<div class="mb-4">
 				<h2 class="text-base font-semibold tracking-tight text-[var(--ctp-text)]">Shortcuts</h2>
-				<p class="mt-0.5 text-[11px] text-[var(--ctp-subtext0)]">Jump to configuration areas.</p>
+				<p class="mt-0.5 text-[11px] text-[var(--ctp-body)]">Jump to configuration areas.</p>
 			</div>
 			<div class="grid gap-2.5">
 				<a href="/admin/providers" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
@@ -246,7 +181,7 @@ templ Page(data model.OverviewData) {
 					}
 					<div class="min-w-0">
 						<div class="text-sm font-medium text-[var(--ctp-text)]">Providers</div>
-						<div class="text-[11px] text-[var(--ctp-subtext0)]">Endpoints, API keys, OAuth connections</div>
+						<div class="text-[11px] text-[var(--ctp-body)]">Endpoints, API keys, OAuth connections</div>
 					</div>
 				</a>
 				<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
@@ -255,7 +190,7 @@ templ Page(data model.OverviewData) {
 					}
 					<div class="min-w-0">
 						<div class="text-sm font-medium text-[var(--ctp-text)]">Routes &amp; Defaults</div>
-						<div class="text-[11px] text-[var(--ctp-subtext0)]">Protocol fallbacks and ordered model aliases</div>
+						<div class="text-[11px] text-[var(--ctp-body)]">Protocol fallbacks and ordered model aliases</div>
 					</div>
 				</a>
 				<a href="/admin/mitm" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
@@ -264,7 +199,7 @@ templ Page(data model.OverviewData) {
 					}
 					<div class="min-w-0">
 						<div class="text-sm font-medium text-[var(--ctp-text)]">MITM Interception</div>
-						<div class="text-[11px] text-[var(--ctp-subtext0)]">Root CA, hosts overrides, IDE model aliases</div>
+						<div class="text-[11px] text-[var(--ctp-body)]">Root CA, hosts overrides, IDE model aliases</div>
 					</div>
 				</a>
 				<a href="/admin/diagnostics" hx-boost="true" hx-push-url="true" class="flex items-center gap-3 rounded-xl border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/40 p-3 transition-colors hover:border-[var(--ctp-surface1)]">
@@ -273,13 +208,19 @@ templ Page(data model.OverviewData) {
 					}
 					<div class="min-w-0">
 						<div class="text-sm font-medium text-[var(--ctp-text)]">Diagnostics</div>
-						<div class="text-[11px] text-[var(--ctp-subtext0)]">Runtime metadata and certificate fingerprint</div>
+						<div class="text-[11px] text-[var(--ctp-body)]">Runtime metadata and certificate fingerprint</div>
 					</div>
 				</a>
 			</div>
 			<div class="mt-4 flex items-center justify-between border-t border-[var(--ctp-surface0)]/50 pt-3">
-				<span class="text-[11px] text-[var(--ctp-overlay2)]">Configured routes</span>
-				<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ctp-blue)] hover:underline">Configure Routes
+				<span class="text-[11px] text-[var(--ctp-muted)]">
+					if data.RouteTotal == 1 {
+						1 model route
+					} else {
+						{ data.RouteTotal } model routes
+					}
+				</span>
+				<a href="/admin/routes" hx-boost="true" hx-push-url="true" class="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ctp-blue-ink)] hover:underline">Configure Routes
 					@shared.IconArrowRight("h-3 w-3")
 				</a>
 			</div>
