@@ -77,7 +77,7 @@ Error envelopes intentionally match the protocol, and the listener emits no `Acc
 
 ## Configuration
 
-Runtime settings are read from environment variables; see [.env.example](.env.example) for a template. Providers, API keys, protocol defaults, and model routes are configured **only in the admin UI** and stored in SQLite — there are no environment-variable catalog shortcuts.
+Runtime settings are read from process environment variables. Providers, API keys, protocol defaults, and model routes are configured **only in the admin UI** and stored in SQLite — there are no environment-variable catalog shortcuts.
 
 ### Runtime
 
@@ -166,7 +166,7 @@ Issues and pull requests are welcome. Keep architecture and compatibility invari
 
 ## Security
 
-Report suspected vulnerabilities privately rather than opening a public issue with exploit details. Never commit real provider keys, OAuth secrets, or signing keys; use `.env` (gitignored) or a deployment secret store. Stored credentials are sealed with AES-GCM-256, and admin sessions use HttpOnly/SameSite cookies with CSRF validation and restrictive security headers.
+Report suspected vulnerabilities privately rather than opening a public issue with exploit details. Never commit real provider keys, OAuth secrets, or signing keys; supply runtime secrets from a deployment secret store. Stored credentials are sealed with AES-GCM-256, and admin sessions use HttpOnly/SameSite cookies with CSRF validation and restrictive security headers.
 
 ## License
 
