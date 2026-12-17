@@ -1,4 +1,49 @@
 const FLASH_KEY = "kokekokkor:admin:flash";
+const THEME_KEY = "kokekokkor:theme";
+const DENSITY_KEY = "kokekokkor:density";
+
+function applyAppearance(theme, density) {
+  const root = document.documentElement;
+  if (theme) {
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme === "latte" ? "light" : "dark";
+  }
+  if (density) {
+    root.dataset.density = density;
+  }
+  document.querySelectorAll("[data-theme-select]").forEach((select) => {
+    select.value = root.dataset.theme || "mocha";
+  });
+  document.querySelectorAll("[data-density-select]").forEach((select) => {
+    select.value = root.dataset.density || "comfortable";
+  });
+}
+
+applyAppearance();
+
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!target || !target.matches) {
+    return;
+  }
+  if (target.matches("[data-theme-select]")) {
+    applyAppearance(target.value, null);
+    try {
+      localStorage.setItem(THEME_KEY, target.value);
+    } catch {
+      // localStorage may be unavailable in locked-down browser contexts.
+    }
+    return;
+  }
+  if (target.matches("[data-density-select]")) {
+    applyAppearance(null, target.value);
+    try {
+      localStorage.setItem(DENSITY_KEY, target.value);
+    } catch {
+      // localStorage may be unavailable in locked-down browser contexts.
+    }
+  }
+});
 
 function clearAlerts() {
   const alerts = document.getElementById("admin-alerts");

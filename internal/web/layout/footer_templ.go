@@ -29,7 +29,7 @@ func Footer() templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<footer class=\"mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#313244]/70 pt-8 text-xs text-[#9399b2]\"><span>kokekokkor · transparent LLM gateway</span> <span>HTMX v4 · Tailwind v4 · offline embedded assets</span></footer>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<footer class=\"mt-12 flex flex-wrap items-center justify-between gap-[var(--space-card-sm)] border-t border-[var(--ctp-surface0)]/70 pt-8 text-xs text-[var(--ctp-overlay2)]\"><span>kokekokkor · transparent LLM gateway</span> <span>HTMX v4 · Tailwind v4 · offline embedded assets</span></footer>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

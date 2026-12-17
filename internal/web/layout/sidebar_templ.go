@@ -34,7 +34,7 @@ func Sidebar(chrome model.Chrome) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<aside class=\"fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-[#313244]/70 bg-[#181825]/95 backdrop-blur-xl md:flex\" aria-label=\"Primary sidebar\"><a href=\"/admin\" hx-boost=\"true\" hx-push-url=\"true\" class=\"flex items-center gap-3 px-5 pb-5 pt-5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<aside class=\"fixed inset-y-0 left-0 z-40 hidden w-[var(--sidebar-width)] flex-col border-r border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/95 backdrop-blur-xl md:flex\" aria-label=\"Primary sidebar\"><a href=\"/admin\" hx-boost=\"true\" hx-push-url=\"true\" class=\"flex items-center gap-[var(--gap-grid-sm)] px-5 pb-5 pt-5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -64,12 +64,12 @@ func Sidebar(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span> <span><span class=\"block text-[15px] font-semibold tracking-tight text-[#cdd6f4]\">kokekokkor</span> <span class=\"mt-0.5 block whitespace-nowrap text-[11px] uppercase tracking-[0.06em] text-[#9399b2]\">Gateway administration</span></span></a><nav class=\"flex-1 overflow-y-auto px-3 pb-3\" hx-boost=\"true\" hx-push-url=\"true\" aria-label=\"Admin sections\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span> <span><span class=\"block text-[15px] font-semibold tracking-tight text-[var(--ctp-text)]\">kokekokkor</span> <span class=\"mt-0.5 block whitespace-nowrap text-[11px] uppercase tracking-[0.06em] text-[var(--ctp-overlay2)]\">Gateway administration</span></span></a><nav class=\"flex-1 overflow-y-auto px-3 pb-3\" hx-boost=\"true\" hx-push-url=\"true\" aria-label=\"Admin sections\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for idx, group := range NavGroups(chrome) {
-			var templ_7745c5c3_Var4 = []any{"px-[.65rem] pb-[.45rem] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9399b2] " + shared.Tone(idx == 0, "pt-2", "pt-5")}
+			var templ_7745c5c3_Var4 = []any{"px-[.65rem] pb-[.45rem] text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ctp-overlay2)] " + shared.Tone(idx == 0, "pt-2", "pt-5")}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var4...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -94,7 +94,7 @@ func Sidebar(chrome model.Chrome) templ.Component {
 			var templ_7745c5c3_Var6 string
 			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(group.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/sidebar.templ`, Line: 22, Col: 168}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/sidebar.templ`, Line: 22, Col: 180}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 			if templ_7745c5c3_Err != nil {
@@ -195,7 +195,7 @@ func Sidebar(chrome model.Chrome) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if item.ShowBadge {
-					var templ_7745c5c3_Var11 = []any{shared.NavCountClass(item.Current) + shared.Tone(item.BadgeAccent, " text-[#a6e3a1]", "")}
+					var templ_7745c5c3_Var11 = []any{shared.NavCountClass(item.Current) + shared.Tone(item.BadgeAccent, " text-[var(--ctp-green)]", "")}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var11...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -220,7 +220,7 @@ func Sidebar(chrome model.Chrome) templ.Component {
 					var templ_7745c5c3_Var13 string
 					templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(item.Badge)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/sidebar.templ`, Line: 44, Col: 126}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout/sidebar.templ`, Line: 44, Col: 135}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 					if templ_7745c5c3_Err != nil {
@@ -246,15 +246,15 @@ func Sidebar(chrome model.Chrome) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</nav><div class=\"border-t border-[#313244]/70 p-3\"><div class=\"mb-3 flex items-start gap-2.5 rounded-xl border border-[#313244]/70 bg-[#181825]/70 px-3 py-2.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</nav><div class=\"border-t border-[var(--ctp-surface0)]/70 p-3\"><div class=\"mb-3 flex items-start gap-2.5 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/70 px-3 py-2.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = shared.IconLock("mt-0.5 h-4 w-4 flex-none text-[#89b4fa]/80").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = shared.IconLock("mt-0.5 h-4 w-4 flex-none text-[var(--ctp-blue)]/80").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div><div class=\"text-[11px] font-medium text-[#bac2de]\">Secrets are never rendered</div><div class=\"mt-0.5 text-[11px] leading-relaxed text-[#9399b2]\">Credentials stay sealed at rest.</div></div></div><form method=\"post\" action=\"/admin/logout\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div><div class=\"text-[11px] font-medium text-[var(--ctp-subtext1)]\">Secrets are never rendered</div><div class=\"mt-0.5 text-[11px] leading-relaxed text-[var(--ctp-overlay2)]\">Credentials stay sealed at rest.</div></div></div><form method=\"post\" action=\"/admin/logout\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

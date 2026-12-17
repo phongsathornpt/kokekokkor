@@ -1,0 +1,65 @@
+package shared
+
+// ThemeStyles defines Catppuccin palette tokens and density variables. Themes
+// and densities are switched via html[data-theme] / html[data-density].
+templ ThemeStyles() {
+	<style>
+		html[data-theme="mocha"], :root {
+			--ctp-crust: #11111b; --ctp-mantle: #181825; --ctp-base: #1e1e2e;
+			--ctp-surface0: #313244; --ctp-surface1: #45475a; --ctp-surface2: #585b70;
+			--ctp-overlay0: #6c7086; --ctp-overlay1: #7f849c; --ctp-overlay2: #9399b2;
+			--ctp-subtext0: #a6adc8; --ctp-subtext1: #bac2de; --ctp-text: #cdd6f4;
+			--ctp-blue: #89b4fa; --ctp-sapphire: #74c7ec; --ctp-lavender: #b4befe;
+			--ctp-green: #a6e3a1; --ctp-yellow: #f9e2af; --ctp-red: #f38ba8; --ctp-maroon: #eba0ac;
+			--ctp-yellow-shade: #f9e2af; --ctp-green-shade: #a6e3a1;
+		}
+		html[data-theme="macchiato"] {
+			--ctp-crust: #181926; --ctp-mantle: #1e2030; --ctp-base: #24273a;
+			--ctp-surface0: #363a4f; --ctp-surface1: #494d64; --ctp-surface2: #5b6078;
+			--ctp-overlay0: #6e738d; --ctp-overlay1: #8087a2; --ctp-overlay2: #939ab7;
+			--ctp-subtext0: #a5adcb; --ctp-subtext1: #b8c0e0; --ctp-text: #cad3f5;
+			--ctp-blue: #8aadf4; --ctp-sapphire: #7dc4e4; --ctp-lavender: #b7bdf8;
+			--ctp-green: #a6da95; --ctp-yellow: #eed49f; --ctp-red: #ed8796; --ctp-maroon: #ee99a0;
+		}
+		html[data-theme="frappe"] {
+			--ctp-crust: #232634; --ctp-mantle: #292c3c; --ctp-base: #303446;
+			--ctp-surface0: #414559; --ctp-surface1: #51576d; --ctp-surface2: #626880;
+			--ctp-overlay0: #737994; --ctp-overlay1: #838ba7; --ctp-overlay2: #949cbb;
+			--ctp-subtext0: #a5adce; --ctp-subtext1: #b5bfe2; --ctp-text: #c6d0f5;
+			--ctp-blue: #8caaee; --ctp-sapphire: #85c1dc; --ctp-lavender: #babbf1;
+			--ctp-green: #a6d189; --ctp-yellow: #e5c890; --ctp-red: #e78284; --ctp-maroon: #ea999c;
+		}
+		html[data-theme="latte"] {
+			--ctp-crust: #dce0e8; --ctp-mantle: #e6e9ef; --ctp-base: #eff1f5;
+			--ctp-surface0: #ccd0da; --ctp-surface1: #bcc0cc; --ctp-surface2: #acb0be;
+			--ctp-overlay0: #9ca0b0; --ctp-overlay1: #8c8fa1; --ctp-overlay2: #7c7f93;
+			--ctp-subtext0: #6c6f85; --ctp-subtext1: #5c5f77; --ctp-text: #4c4f69;
+			--ctp-blue: #1e66f5; --ctp-sapphire: #209fb5; --ctp-lavender: #7287fd;
+			--ctp-green: #40a02b; --ctp-yellow: #df8e1d; --ctp-red: #d20f39; --ctp-maroon: #e64553;
+		}
+		:root, html[data-density="comfortable"] {
+			--space-card: 1.25rem; --space-card-sm: 1rem;
+			--gap-grid: 1rem; --gap-grid-sm: .75rem;
+			--space-section: 2.25rem;
+			--control-px: .75rem; --control-py: .55rem;
+			--sidebar-width: 15rem;
+		}
+		html[data-density="compact"] {
+			--space-card: .875rem; --space-card-sm: .75rem;
+			--gap-grid: .625rem; --gap-grid-sm: .5rem;
+			--space-section: 1.5rem;
+			--control-px: .6rem; --control-py: .38rem;
+			--sidebar-width: 13.5rem;
+		}
+		html[data-density="spacious"] {
+			--space-card: 1.5rem; --space-card-sm: 1.25rem;
+			--gap-grid: 1.25rem; --gap-grid-sm: 1rem;
+			--space-section: 2.75rem;
+			--control-px: .85rem; --control-py: .65rem;
+			--sidebar-width: 16rem;
+		}
+		html[data-theme="latte"] body {
+			background-image: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(30,102,245,.10), transparent 62%);
+		}
+	</style>
+}

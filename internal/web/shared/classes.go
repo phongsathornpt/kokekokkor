@@ -5,15 +5,15 @@ package shared
 // runtime compiles it without a build step.
 
 const (
-	EyebrowClass         = "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#89b4fa]"
-	FieldLabelClass      = "grid gap-[.35rem] text-[11px] font-medium text-[#a6adc8]"
-	CodeChipClass        = "inline-flex items-center rounded-lg border border-[#313244] bg-[#11111b] px-[.55rem] py-[.24rem] font-mono text-[11px] leading-[1.35] text-[#bac2de] [overflow-wrap:anywhere]"
-	BrandMarkClass       = "inline-flex items-center justify-center border border-[#89b4fa]/30 bg-[radial-gradient(circle_at_30%_20%,rgba(137,180,250,0.35),rgba(24,24,37,0.9))] text-[#89b4fa] shadow-[inset_0_1px_0_rgba(205,214,244,0.08)]"
-	EmptyStateClass      = "rounded-xl border border-dashed border-[#45475a] p-6 text-center text-sm text-[#a6adc8]"
-	EmptyStateSmallClass = "rounded-lg border border-dashed border-[#45475a]/70 px-2.5 py-2 text-[11px] text-[#9399b2]"
-	InputClass           = "min-w-0 w-full rounded-[10px] border border-[#313244] bg-[#11111b] px-3 py-[.55rem] text-[13px] leading-[1.35] text-[#cdd6f4] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#7f849c] hover:border-[#45475a] focus:border-[#89b4fa] focus:outline-none focus:ring-[3px] focus:ring-[#89b4fa]/20"
-	SpinnerClass         = "htmx-indicator hidden h-3 w-3 animate-spin rounded-full border-2 border-[#45475a] border-t-[#89b4fa] [&.htmx-request]:inline-flex [.htmx-request_&]:inline-flex motion-reduce:animate-none"
-	BodyClass            = "min-h-[100dvh] bg-[#11111b] bg-[radial-gradient(ellipse_65%_40%_at_18%_-8%,rgba(137,180,250,0.10),transparent_62%)] text-[#cdd6f4] antialiased selection:bg-[#89b4fa]/30 selection:text-[#cdd6f4]"
+	EyebrowClass         = "text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ctp-blue)]"
+	FieldLabelClass      = "grid gap-[.35rem] text-[11px] font-medium text-[var(--ctp-subtext0)]"
+	CodeChipClass        = "inline-flex items-center rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-[.55rem] py-[.24rem] font-mono text-[11px] leading-[1.35] text-[var(--ctp-subtext1)] [overflow-wrap:anywhere]"
+	BrandMarkClass       = "inline-flex items-center justify-center border border-[var(--ctp-blue)]/30 bg-[radial-gradient(circle_at_30%_20%,rgba(137,180,250,0.35),rgba(24,24,37,0.9))] text-[var(--ctp-blue)] shadow-[inset_0_1px_0_rgba(205,214,244,0.08)]"
+	EmptyStateClass      = "rounded-xl border border-dashed border-[var(--ctp-surface1)] p-6 text-center text-sm text-[var(--ctp-subtext0)]"
+	EmptyStateSmallClass = "rounded-lg border border-dashed border-[var(--ctp-surface1)]/70 px-2.5 py-2 text-[11px] text-[var(--ctp-overlay2)]"
+	InputClass           = "min-w-0 w-full rounded-[10px] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-[var(--control-px)] py-[var(--control-py)] text-[13px] leading-[1.35] text-[var(--ctp-text)] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-overlay1)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:outline-none focus:ring-[3px] focus:ring-[var(--ctp-blue)]/20"
+	SpinnerClass         = "htmx-indicator hidden h-3 w-3 animate-spin rounded-full border-2 border-[var(--ctp-surface1)] border-t-[var(--ctp-blue)] [&.htmx-request]:inline-flex [.htmx-request_&]:inline-flex motion-reduce:animate-none"
+	BodyClass            = "min-h-[100dvh] bg-[var(--ctp-crust)] bg-[radial-gradient(ellipse_65%_40%_at_18%_-8%,rgba(137,180,250,0.10),transparent_62%)] text-[var(--ctp-text)] antialiased selection:bg-[var(--ctp-blue)]/30 selection:text-[var(--ctp-text)]"
 )
 
 // Tone picks between two class/tone tokens based on a condition.
@@ -34,9 +34,9 @@ func FieldInputClass(extra string) string {
 
 // PanelClass returns the shared panel surface; interactive adds hover lift.
 func PanelClass(interactive bool, extra string) string {
-	base := "min-w-0 rounded-2xl border border-[#313244] bg-[#1e1e2e] bg-gradient-to-b from-[#313244]/40 to-[#1e1e2e] shadow-[inset_0_1px_0_rgba(205,214,244,0.04)]"
+	base := "min-w-0 rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] bg-gradient-to-b from-[var(--ctp-surface0)]/40 to-[var(--ctp-base)] shadow-[inset_0_1px_0_rgba(205,214,244,0.04)]"
 	if interactive {
-		base += " transition-[border-color,transform,background-color] duration-200 hover:-translate-y-px hover:border-[#45475a]"
+		base += " transition-[border-color,transform,background-color] duration-200 hover:-translate-y-px hover:border-[var(--ctp-surface1)]"
 	}
 	if extra == "" {
 		return base
@@ -46,22 +46,22 @@ func PanelClass(interactive bool, extra string) string {
 
 // ButtonClass returns shared button styling for a variant.
 func ButtonClass(variant, extra string) string {
-	base := "inline-flex items-center justify-center gap-[.45rem] rounded-[10px] border px-[.85rem] py-[.55rem] text-xs leading-[1.1] font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:scale-[.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55 motion-reduce:transition-none"
+	base := "inline-flex items-center justify-center gap-[.45rem] rounded-[10px] border px-[var(--control-px)] py-[var(--control-py)] text-xs leading-[1.1] font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:scale-[.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none"
 	switch variant {
 	case "primary":
-		base += " border-[#89b4fa] bg-gradient-to-b from-[#89b4fa] to-[#74c7ec] text-[#11111b] shadow-[0_8px_20px_-10px_rgba(137,180,250,0.55)] hover:border-[#b4befe] hover:from-[#b4befe] hover:to-[#89b4fa] hover:text-[#11111b]"
+		base += " border-[var(--ctp-blue)] bg-gradient-to-b from-[var(--ctp-blue)] to-[var(--ctp-sapphire)] text-[var(--ctp-crust)] shadow-[0_8px_20px_-10px_rgba(137,180,250,0.55)] hover:border-[var(--ctp-lavender)] hover:from-[var(--ctp-lavender)] hover:to-[var(--ctp-blue)] hover:text-[var(--ctp-crust)]"
 	case "light":
-		base += " border-[#b4befe] bg-[#b4befe] text-[#11111b] hover:border-[#cdd6f4] hover:bg-[#cdd6f4] hover:text-[#11111b]"
+		base += " border-[var(--ctp-lavender)] bg-[var(--ctp-lavender)] text-[var(--ctp-crust)] hover:border-[var(--ctp-text)] hover:bg-[var(--ctp-text)] hover:text-[var(--ctp-crust)]"
 	case "danger":
-		base += " border-[#f38ba8]/40 bg-[#f38ba8]/10 text-[#f38ba8] hover:border-[#f38ba8]/60 hover:bg-[#f38ba8]/15 hover:text-[#eba0ac]"
+		base += " border-[var(--ctp-red)]/40 bg-[var(--ctp-red)]/10 text-[var(--ctp-red)] hover:border-[var(--ctp-red)]/60 hover:bg-[var(--ctp-red)]/15 hover:text-[var(--ctp-maroon)]"
 	case "danger-soft":
-		base += " border-[#f38ba8]/25 bg-[#f38ba8]/5 text-[#f38ba8]/90 hover:border-[#f38ba8]/50 hover:bg-[#f38ba8]/10 hover:text-[#f38ba8]"
+		base += " border-[var(--ctp-red)]/25 bg-[var(--ctp-red)]/5 text-[var(--ctp-red)]/90 hover:border-[var(--ctp-red)]/50 hover:bg-[var(--ctp-red)]/10 hover:text-[var(--ctp-red)]"
 	case "danger-ghost":
-		base += " border-transparent bg-transparent text-[#f38ba8]/75 hover:border-transparent hover:bg-[#f38ba8]/10 hover:text-[#f38ba8]"
+		base += " border-transparent bg-transparent text-[var(--ctp-red)]/75 hover:border-transparent hover:bg-[var(--ctp-red)]/10 hover:text-[var(--ctp-red)]"
 	case "ghost":
-		base += " border-transparent bg-transparent text-[#a6adc8] hover:border-transparent hover:bg-[#313244]/70 hover:text-[#cdd6f4]"
+		base += " border-transparent bg-transparent text-[var(--ctp-subtext0)] hover:border-transparent hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)]"
 	default:
-		base += " border-[#313244] bg-[#181825] text-[#bac2de] hover:border-[#45475a] hover:bg-[#313244] hover:text-[#cdd6f4]"
+		base += " border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] text-[var(--ctp-subtext1)] hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-surface0)] hover:text-[var(--ctp-text)]"
 	}
 	if extra == "" {
 		return base
@@ -71,7 +71,7 @@ func ButtonClass(variant, extra string) string {
 
 // PillClass returns the shared pill/badge surface.
 func PillClass(extra string) string {
-	base := "inline-flex items-center gap-[.4rem] rounded-full border border-[#313244] bg-[#181825]/85 px-[.65rem] py-[.28rem] font-mono text-[11px] leading-[1.2] text-[#bac2de]"
+	base := "inline-flex items-center gap-[.4rem] rounded-full border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)]/85 px-[.65rem] py-[.28rem] font-mono text-[11px] leading-[1.2] text-[var(--ctp-subtext1)]"
 	if extra == "" {
 		return base
 	}
@@ -83,11 +83,11 @@ func DotClass(tone, extra string) string {
 	base := "h-2 w-2 flex-none rounded-full"
 	switch tone {
 	case "ok":
-		base += " bg-[#a6e3a1] shadow-[0_0_8px_rgba(166,227,161,0.45)]"
+		base += " bg-[var(--ctp-green)] shadow-[0_0_8px_rgba(166,227,161,0.45)]"
 	case "warn":
-		base += " bg-[#f9e2af] shadow-[0_0_8px_rgba(249,226,175,0.4)]"
+		base += " bg-[var(--ctp-yellow)] shadow-[0_0_8px_rgba(249,226,175,0.4)]"
 	default:
-		base += " bg-[#585b70]"
+		base += " bg-[var(--ctp-surface2)]"
 	}
 	if extra == "" {
 		return base
@@ -99,15 +99,15 @@ func DotClass(tone, extra string) string {
 func NavLinkClass(active bool) string {
 	base := "flex items-center gap-[.6rem] rounded-[10px] px-[.65rem] py-2 text-xs font-medium transition-colors duration-150"
 	if active {
-		return base + " bg-gradient-to-r from-[#89b4fa]/15 to-[#89b4fa]/5 text-[#cdd6f4] shadow-[inset_0_0_0_1px_rgba(137,180,250,0.25)]"
+		return base + " bg-gradient-to-r from-[var(--ctp-blue)]/15 to-[var(--ctp-blue)]/5 text-[var(--ctp-text)] shadow-[inset_0_0_0_1px_rgba(137,180,250,0.25)]"
 	}
-	return base + " text-[#a6adc8] hover:bg-[#313244]/60 hover:text-[#cdd6f4]"
+	return base + " text-[var(--ctp-subtext0)] hover:bg-[var(--ctp-surface0)]/60 hover:text-[var(--ctp-text)]"
 }
 
 // NavIconClass returns the nav icon color/opacity for active state.
 func NavIconClass(active bool) string {
 	if active {
-		return "h-[15px] w-[15px] flex-none text-[#89b4fa] opacity-100"
+		return "h-[15px] w-[15px] flex-none text-[var(--ctp-blue)] opacity-100"
 	}
 	return "h-[15px] w-[15px] flex-none opacity-75"
 }
@@ -115,9 +115,9 @@ func NavIconClass(active bool) string {
 // NavCountClass returns the nav badge count style.
 func NavCountClass(active bool) string {
 	if active {
-		return "ml-auto font-mono text-[11px] text-[#b4befe]"
+		return "ml-auto font-mono text-[11px] text-[var(--ctp-lavender)]"
 	}
-	return "ml-auto font-mono text-[11px] text-[#9399b2]"
+	return "ml-auto font-mono text-[11px] text-[var(--ctp-overlay2)]"
 }
 
 // PageBodyClass is used by the full-page login layout as well.

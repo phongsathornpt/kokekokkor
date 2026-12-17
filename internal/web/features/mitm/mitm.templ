@@ -13,11 +13,11 @@ templ Page(data model.MITMData) {
 	</datalist>
 	if data.Configured {
 		<section>
-			<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+			<div class="mb-6 flex flex-wrap items-end justify-between gap-[var(--space-card-sm)]">
 				<div>
 					<div class={ shared.EyebrowClass }>Workspace</div>
-					<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[#cdd6f4]" id="mitm">MITM Interception</h1>
-					<p class="mt-1 max-w-[65ch] text-sm text-[#a6adc8]">
+					<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]" id="mitm">MITM Interception</h1>
+					<p class="mt-1 max-w-[65ch] text-sm text-[var(--ctp-subtext0)]">
 						Intercept IDE HTTPS traffic on
 						<code class={ shared.CodeChipClass }>
 							if data.ListenAddr != "" {
@@ -30,7 +30,7 @@ templ Page(data model.MITMData) {
 					</p>
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5">
-					@shared.Pill(shared.Tone(data.CertExists, "text-[#a6e3a1]", "text-[#a6adc8]")) {
+					@shared.Pill(shared.Tone(data.CertExists, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")) {
 						@shared.Dot(shared.Tone(data.CertExists, "ok", ""), "")
 						if data.CertExists {
 							<span>Cert: ready</span>
@@ -38,7 +38,7 @@ templ Page(data model.MITMData) {
 							<span>Cert: missing</span>
 						}
 					}
-					@shared.Pill(shared.Tone(data.CertTrusted, "text-[#a6e3a1]", "text-[#f9e2af]")) {
+					@shared.Pill(shared.Tone(data.CertTrusted, "text-[var(--ctp-green)]", "text-[var(--ctp-yellow)]")) {
 						@shared.Dot(shared.Tone(data.CertTrusted, "ok", "warn"), "")
 						if data.CertTrusted {
 							<span>Trust: trusted</span>
@@ -46,7 +46,7 @@ templ Page(data model.MITMData) {
 							<span>Trust: untrusted</span>
 						}
 					}
-					@shared.Pill(shared.Tone(data.Running, "text-[#a6e3a1]", "text-[#a6adc8]")) {
+					@shared.Pill(shared.Tone(data.Running, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")) {
 						@shared.Dot(shared.Tone(data.Running, "ok", ""), "")
 						if data.Running {
 							<span>Server: running</span>
@@ -57,13 +57,13 @@ templ Page(data model.MITMData) {
 				</div>
 			</div>
 
-			<div class="mb-6 flex flex-col gap-4 rounded-2xl border border-[#f9e2af]/20 bg-[#f9e2af]/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-				<div class="flex items-start gap-2.5 text-xs leading-relaxed text-[#bac2de]">
-					@shared.IconWarning("mt-0.5 h-4 w-4 flex-none text-[#f9e2af]/80")
+			<div class="mb-6 flex flex-col gap-[var(--space-card-sm)] rounded-2xl border border-[var(--ctp-yellow)]/20 bg-[var(--ctp-yellow)]/5 p-[var(--space-card-sm)] sm:flex-row sm:items-center sm:justify-between">
+				<div class="flex items-start gap-2.5 text-xs leading-relaxed text-[var(--ctp-subtext1)]">
+					@shared.IconWarning("mt-0.5 h-4 w-4 flex-none text-[var(--ctp-yellow)]/80")
 					<div>
 						Intercepting IDE traffic may violate provider terms of service; use at your own risk.
 						if !data.IsAdmin {
-							Binding :443, trusting the Root CA, and editing hosts require elevated privileges or <code class="font-mono text-[#bac2de]">setcap</code>.
+							Binding :443, trusting the Root CA, and editing hosts require elevated privileges or <code class="font-mono text-[var(--ctp-subtext1)]">setcap</code>.
 						}
 					</div>
 				</div>
@@ -94,9 +94,9 @@ templ Page(data model.MITMData) {
 				</div>
 			</div>
 
-			<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+			<div class="grid gap-[var(--space-card-sm)] md:grid-cols-2 xl:grid-cols-3">
 				for _, tool := range data.Tools {
-					<section class={ shared.PanelClass(false, "flex flex-col justify-between p-5") }>
+					<section class={ shared.PanelClass(false, "flex flex-col justify-between p-[var(--space-card)]") }>
 						<datalist id={ "mitm-models-" + tool.ID }>
 							for _, m := range tool.DefaultModels {
 								<option value={ m }></option>
@@ -104,8 +104,8 @@ templ Page(data model.MITMData) {
 						</datalist>
 						<div>
 							<div class="flex items-center justify-between gap-2">
-								<strong class="text-sm font-semibold text-[#cdd6f4]">{ tool.Name }</strong>
-								@shared.Pill(shared.Tone(tool.DNSActive, "text-[#a6e3a1]", "text-[#a6adc8]")) {
+								<strong class="text-sm font-semibold text-[var(--ctp-text)]">{ tool.Name }</strong>
+								@shared.Pill(shared.Tone(tool.DNSActive, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")) {
 									@shared.Dot(shared.Tone(tool.DNSActive, "ok", ""), "")
 									if tool.DNSActive {
 										<span>DNS active</span>
@@ -114,14 +114,14 @@ templ Page(data model.MITMData) {
 									}
 								}
 							</div>
-							<p class="mt-2 text-xs leading-relaxed text-[#a6adc8]">{ tool.Description }</p>
+							<p class="mt-2 text-xs leading-relaxed text-[var(--ctp-subtext0)]">{ tool.Description }</p>
 							<div class="mt-3 flex flex-wrap gap-1.5">
 								for _, host := range tool.Hosts {
 									<code class={ shared.CodeChipClass }>{ host }</code>
 								}
 							</div>
 						</div>
-						<div class="mt-4 border-t border-[#313244]/70 pt-4">
+						<div class="mt-4 border-t border-[var(--ctp-surface0)]/70 pt-4">
 							<div class="mb-4">
 								if !tool.DNSActive {
 									<form class="flex items-center gap-2" hx-post="/admin/mitm/dns/enable" hx-target="#admin-alerts" hx-swap="innerHTML">
@@ -141,19 +141,19 @@ templ Page(data model.MITMData) {
 							</div>
 
 							<div class="mb-3 grid gap-1.5">
-								<div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9399b2]">Active mappings</div>
+								<div class="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--ctp-overlay2)]">Active mappings</div>
 								if len(tool.Aliases) == 0 {
 									<div class={ shared.EmptyStateSmallClass }>No aliases configured (requests pass through).</div>
 								} else {
 									for _, alias := range tool.Aliases {
-										<div class="flex items-center justify-between gap-2 rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-1.5 text-xs">
-											<div class="min-w-0 truncate font-mono text-[11px] text-[#bac2de]">{ alias.Alias } <span class="text-[#9399b2]">-&gt;</span> <span class="text-[#89b4fa]">{ alias.Target }</span></div>
+										<div class="flex items-center justify-between gap-2 rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/50 px-2.5 py-1.5 text-xs">
+											<div class="min-w-0 truncate font-mono text-[11px] text-[var(--ctp-subtext1)]">{ alias.Alias } <span class="text-[var(--ctp-overlay2)]">-&gt;</span> <span class="text-[var(--ctp-blue)]">{ alias.Target }</span></div>
 											<form class="flex items-center gap-1" hx-post="/admin/mitm/aliases/delete" hx-target="#admin-alerts" hx-swap="innerHTML">
 												@shared.CSRF(data.CSRF)
 												<input type="hidden" name="tool" value={ tool.ID }/>
 												<input type="hidden" name="alias" value={ alias.Alias }/>
 												@shared.Spinner("removing")
-												<button type="submit" class="rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[#f38ba8]/80 transition-colors hover:bg-[#f38ba8]/10 hover:text-[#f38ba8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55">Remove</button>
+												<button type="submit" class="rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[var(--ctp-red)]/80 transition-colors hover:bg-[var(--ctp-red)]/10 hover:text-[var(--ctp-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Remove</button>
 											</form>
 										</div>
 									}
@@ -175,8 +175,8 @@ templ Page(data model.MITMData) {
 								</div>
 							</form>
 
-							<details class="group mt-3 border-t border-[#313244]/70 pt-3">
-								<summary class="flex items-center justify-between text-[11px] font-medium text-[#a6adc8] hover:text-[#bac2de] [&::-webkit-details-marker]:hidden">
+							<details class="group mt-3 border-t border-[var(--ctp-surface0)]/70 pt-3">
+								<summary class="flex items-center justify-between text-[11px] font-medium text-[var(--ctp-subtext0)] hover:text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden">
 									<span>Bulk edit aliases</span>
 									@shared.IconChevron("h-3.5 w-3.5 transition-transform group-open:rotate-180")
 								</summary>

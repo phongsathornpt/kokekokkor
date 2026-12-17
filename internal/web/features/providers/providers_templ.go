@@ -42,7 +42,7 @@ func Page(data model.ProvidersData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"grid gap-4 xl:grid-cols-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"grid gap-[var(--space-card-sm)] xl:grid-cols-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -71,7 +71,7 @@ func Page(data model.ProvidersData) templ.Component {
 			}
 		} else {
 			for _, p := range data.Providers {
-				var templ_7745c5c3_Var3 = []any{shared.PanelClass(true, "card p-5")}
+				var templ_7745c5c3_Var3 = []any{shared.PanelClass(true, "card p-[var(--space-card)]")}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var3...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -96,13 +96,13 @@ func Page(data model.ProvidersData) templ.Component {
 				var templ_7745c5c3_Var5 string
 				templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.ResolveAttributeValue(p.ID)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 18, Col: 83}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 18, Col: 101}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\"><div class=\"flex flex-wrap items-center justify-between gap-3\"><div class=\"flex items-center gap-2.5\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\"><div class=\"flex flex-wrap items-center justify-between gap-[var(--gap-grid-sm)]\"><div class=\"flex items-center gap-2.5\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -110,14 +110,14 @@ func Page(data model.ProvidersData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<strong class=\"text-sm font-semibold text-[#cdd6f4]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<strong class=\"text-sm font-semibold text-[var(--ctp-text)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var6 string
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(p.ID)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 22, Col: 67}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 22, Col: 75}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 				if templ_7745c5c3_Err != nil {
@@ -183,11 +183,11 @@ func Page(data model.ProvidersData) templ.Component {
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = shared.Pill(shared.Tone(p.Enabled, "text-[#a6e3a1]", "text-[#a6adc8]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var9), templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = shared.Pill(shared.Tone(p.Enabled, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var9), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div><div class=\"mt-4 grid grid-cols-2 gap-2 text-[11px]\"><div class=\"rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-2\"><div class=\"text-[#9399b2]\">API key</div><div class=\"mt-0.5 font-medium text-[#bac2de]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div><div class=\"mt-4 grid grid-cols-2 gap-2 text-[11px]\"><div class=\"rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/50 px-2.5 py-2\"><div class=\"text-[var(--ctp-overlay2)]\">API key</div><div class=\"mt-0.5 font-medium text-[var(--ctp-subtext1)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -202,7 +202,7 @@ func Page(data model.ProvidersData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div></div><div class=\"rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-2\"><div class=\"text-[#9399b2]\">OAuth</div><div class=\"mt-0.5 font-medium text-[#bac2de]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div></div><div class=\"rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/50 px-2.5 py-2\"><div class=\"text-[var(--ctp-overlay2)]\">OAuth</div><div class=\"mt-0.5 font-medium text-[var(--ctp-subtext1)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -222,14 +222,14 @@ func Page(data model.ProvidersData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</div></div></div><div class=\"mt-3 flex min-w-0 items-center gap-2\"><code class=\"block min-w-0 flex-1 truncate rounded-lg border border-[#313244]/50 bg-[#11111b]/60 px-2.5 py-2 font-mono text-[11px] text-[#bac2de]\" title=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</div></div></div><div class=\"mt-3 flex min-w-0 items-center gap-2\"><code class=\"block min-w-0 flex-1 truncate rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/60 px-2.5 py-2 font-mono text-[11px] text-[var(--ctp-subtext1)]\" title=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var10 string
 				templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.ResolveAttributeValue(p.BaseURL)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 60, Col: 171}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 60, Col: 204}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 				if templ_7745c5c3_Err != nil {
@@ -242,7 +242,7 @@ func Page(data model.ProvidersData) templ.Component {
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(p.BaseURL)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 60, Col: 185}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 60, Col: 218}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 				if templ_7745c5c3_Err != nil {
@@ -312,7 +312,7 @@ func Page(data model.ProvidersData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if data.Editable {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<form class=\"mt-4 grid gap-3 border-t border-[#313244]/50 pt-4\" hx-post=\"/admin/providers/update\" hx-target=\"#admin-alerts\" hx-swap=\"innerHTML\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<form class=\"mt-4 grid gap-[var(--gap-grid-sm)] border-t border-[var(--ctp-surface0)]/50 pt-4\" hx-post=\"/admin/providers/update\" hx-target=\"#admin-alerts\" hx-swap=\"innerHTML\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -333,7 +333,7 @@ func Page(data model.ProvidersData) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\"><div class=\"grid gap-3 sm:grid-cols-2\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\"><div class=\"grid gap-[var(--gap-grid-sm)] sm:grid-cols-2\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -876,14 +876,14 @@ func Page(data model.ProvidersData) templ.Component {
 					}
 				}
 				if data.Editable {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<form class=\"mt-4 flex items-center justify-end gap-2 border-t border-[#313244]/50 pt-3\" hx-post=\"/admin/providers/delete\" hx-confirm=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<form class=\"mt-4 flex items-center justify-end gap-2 border-t border-[var(--ctp-surface0)]/50 pt-3\" hx-post=\"/admin/providers/delete\" hx-confirm=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var44 string
 					templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.ResolveAttributeValue("Delete provider " + p.ID + "? Defaults and routes must be cleared first.")
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 136, Col: 217}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/providers/providers.templ`, Line: 136, Col: 229}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var44)
 					if templ_7745c5c3_Err != nil {
@@ -956,7 +956,7 @@ func Page(data model.ProvidersData) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if data.Editable {
-			var templ_7745c5c3_Var47 = []any{shared.PanelClass(false, "group mt-6 p-5")}
+			var templ_7745c5c3_Var47 = []any{shared.PanelClass(false, "group mt-6 p-[var(--space-card)]")}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var47...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -974,15 +974,15 @@ func Page(data model.ProvidersData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 91, "\" open><summary class=\"flex items-center justify-between gap-4\"><span><span class=\"block text-xs font-semibold uppercase tracking-[0.12em] text-[#bac2de]\">Add provider</span> <span class=\"mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#9399b2]\">Register a new upstream endpoint and protocol.</span></span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 91, "\" open><summary class=\"flex items-center justify-between gap-[var(--space-card-sm)]\"><span><span class=\"block text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext1)]\">Add provider</span> <span class=\"mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-overlay2)]\">Register a new upstream endpoint and protocol.</span></span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shared.IconChevron("h-4 w-4 text-[#9399b2] transition-transform group-open:rotate-180").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.IconChevron("h-4 w-4 text-[var(--ctp-overlay2)] transition-transform group-open:rotate-180").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "</summary><form class=\"mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5 xl:items-end\" hx-post=\"/admin/providers\" hx-target=\"#admin-alerts\" hx-swap=\"innerHTML\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "</summary><form class=\"mt-5 grid gap-[var(--gap-grid-sm)] sm:grid-cols-2 xl:grid-cols-5 xl:items-end\" hx-post=\"/admin/providers\" hx-target=\"#admin-alerts\" hx-swap=\"innerHTML\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

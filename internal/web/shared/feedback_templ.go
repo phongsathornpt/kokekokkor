@@ -29,14 +29,14 @@ func MutationErrorBanner(code, message string) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"rounded-xl border border-[#f38ba8]/35 bg-[#f38ba8]/12 p-3.5 text-xs text-[#cdd6f4] shadow-2xl shadow-[#11111b]/60\" data-alert-banner><div class=\"flex items-start justify-between gap-3\"><div class=\"alert flex-1 leading-relaxed text-[#f38ba8]\" role=\"alert\" data-error-code=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"rounded-xl border border-[var(--ctp-red)]/35 bg-[var(--ctp-red)]/12 p-3.5 text-xs text-[var(--ctp-text)] shadow-2xl shadow-[var(--ctp-crust)]/60\" data-alert-banner><div class=\"flex items-start justify-between gap-[var(--gap-grid-sm)]\"><div class=\"alert flex-1 leading-relaxed text-[var(--ctp-red)]\" role=\"alert\" data-error-code=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.ResolveAttributeValue(code)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `shared/feedback.templ`, Line: 6, Col: 95}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `shared/feedback.templ`, Line: 6, Col: 102}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 		if templ_7745c5c3_Err != nil {
@@ -49,13 +49,13 @@ func MutationErrorBanner(code, message string) templ.Component {
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(message)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `shared/feedback.templ`, Line: 6, Col: 107}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `shared/feedback.templ`, Line: 6, Col: 114}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div><button type=\"button\" data-dismiss-alert aria-label=\"Dismiss notification\" class=\"shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[#f38ba8]/80 transition hover:bg-[#f38ba8]/20 hover:text-[#cdd6f4]\">×</button></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div><button type=\"button\" data-dismiss-alert aria-label=\"Dismiss notification\" class=\"shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-red)]/80 transition hover:bg-[var(--ctp-red)]/20 hover:text-[var(--ctp-text)]\">×</button></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -84,7 +84,7 @@ func MutationSuccessBanner(message string) templ.Component {
 			templ_7745c5c3_Var4 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"rounded-xl border border-[#a6e3a1]/30 bg-[#a6e3a1]/10 p-3.5 text-xs text-[#a6e3a1] shadow-2xl shadow-[#11111b]/60\" data-alert-banner><div class=\"flex items-start justify-between gap-3\"><div class=\"alert flex-1 leading-relaxed\" role=\"status\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"rounded-xl border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 p-3.5 text-xs text-[var(--ctp-green)] shadow-2xl shadow-[var(--ctp-crust)]/60\" data-alert-banner><div class=\"flex items-start justify-between gap-[var(--gap-grid-sm)]\"><div class=\"alert flex-1 leading-relaxed\" role=\"status\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -97,7 +97,7 @@ func MutationSuccessBanner(message string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div><button type=\"button\" data-dismiss-alert aria-label=\"Dismiss notification\" class=\"shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[#a6e3a1]/80 transition hover:bg-[#a6e3a1]/20 hover:text-[#a6e3a1]\">×</button></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div><button type=\"button\" data-dismiss-alert aria-label=\"Dismiss notification\" class=\"shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-green)]/80 transition hover:bg-[var(--ctp-green)]/20 hover:text-[var(--ctp-green)]\">×</button></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

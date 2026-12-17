@@ -75,7 +75,7 @@ func Page(data model.MITMData) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if data.Configured {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<section><div class=\"mb-6 flex flex-wrap items-end justify-between gap-4\"><div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<section><div class=\"mb-6 flex flex-wrap items-end justify-between gap-[var(--space-card-sm)]\"><div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -97,7 +97,7 @@ func Page(data model.MITMData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\">Workspace</div><h1 class=\"mt-2 text-2xl font-semibold tracking-tight text-[#cdd6f4]\" id=\"mitm\">MITM Interception</h1><p class=\"mt-1 max-w-[65ch] text-sm text-[#a6adc8]\">Intercept IDE HTTPS traffic on ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\">Workspace</div><h1 class=\"mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]\" id=\"mitm\">MITM Interception</h1><p class=\"mt-1 max-w-[65ch] text-sm text-[var(--ctp-subtext0)]\">Intercept IDE HTTPS traffic on ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -172,7 +172,7 @@ func Page(data model.MITMData) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.CertExists, "text-[#a6e3a1]", "text-[#a6adc8]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var9), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.CertExists, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var9), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -205,7 +205,7 @@ func Page(data model.MITMData) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.CertTrusted, "text-[#a6e3a1]", "text-[#f9e2af]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var10), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.CertTrusted, "text-[var(--ctp-green)]", "text-[var(--ctp-yellow)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var10), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -238,15 +238,15 @@ func Page(data model.MITMData) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.Running, "text-[#a6e3a1]", "text-[#a6adc8]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var11), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.Pill(shared.Tone(data.Running, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var11), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</div></div><div class=\"mb-6 flex flex-col gap-4 rounded-2xl border border-[#f9e2af]/20 bg-[#f9e2af]/5 p-4 sm:flex-row sm:items-center sm:justify-between\"><div class=\"flex items-start gap-2.5 text-xs leading-relaxed text-[#bac2de]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</div></div><div class=\"mb-6 flex flex-col gap-[var(--space-card-sm)] rounded-2xl border border-[var(--ctp-yellow)]/20 bg-[var(--ctp-yellow)]/5 p-[var(--space-card-sm)] sm:flex-row sm:items-center sm:justify-between\"><div class=\"flex items-start gap-2.5 text-xs leading-relaxed text-[var(--ctp-subtext1)]\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = shared.IconWarning("mt-0.5 h-4 w-4 flex-none text-[#f9e2af]/80").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = shared.IconWarning("mt-0.5 h-4 w-4 flex-none text-[var(--ctp-yellow)]/80").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -255,7 +255,7 @@ func Page(data model.MITMData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if !data.IsAdmin {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "Binding :443, trusting the Root CA, and editing hosts require elevated privileges or <code class=\"font-mono text-[#bac2de]\">setcap</code>.")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "Binding :443, trusting the Root CA, and editing hosts require elevated privileges or <code class=\"font-mono text-[var(--ctp-subtext1)]\">setcap</code>.")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -407,12 +407,12 @@ func Page(data model.MITMData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</div></div><div class=\"grid gap-4 md:grid-cols-2 xl:grid-cols-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</div></div><div class=\"grid gap-[var(--space-card-sm)] md:grid-cols-2 xl:grid-cols-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, tool := range data.Tools {
-				var templ_7745c5c3_Var17 = []any{shared.PanelClass(false, "flex flex-col justify-between p-5")}
+				var templ_7745c5c3_Var17 = []any{shared.PanelClass(false, "flex flex-col justify-between p-[var(--space-card)]")}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var17...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -466,14 +466,14 @@ func Page(data model.MITMData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</datalist><div><div class=\"flex items-center justify-between gap-2\"><strong class=\"text-sm font-semibold text-[#cdd6f4]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</datalist><div><div class=\"flex items-center justify-between gap-2\"><strong class=\"text-sm font-semibold text-[var(--ctp-text)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var21 string
 				templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(tool.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 107, Col: 72}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 107, Col: 80}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
 				if templ_7745c5c3_Err != nil {
@@ -512,18 +512,18 @@ func Page(data model.MITMData) templ.Component {
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = shared.Pill(shared.Tone(tool.DNSActive, "text-[#a6e3a1]", "text-[#a6adc8]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var22), templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = shared.Pill(shared.Tone(tool.DNSActive, "text-[var(--ctp-green)]", "text-[var(--ctp-subtext0)]")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var22), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</div><p class=\"mt-2 text-xs leading-relaxed text-[#a6adc8]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</div><p class=\"mt-2 text-xs leading-relaxed text-[var(--ctp-subtext0)]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var23 string
 				templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(tool.Description)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 117, Col: 80}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 117, Col: 92}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
 				if templ_7745c5c3_Err != nil {
@@ -570,7 +570,7 @@ func Page(data model.MITMData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</div></div><div class=\"mt-4 border-t border-[#313244]/70 pt-4\"><div class=\"mb-4\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</div></div><div class=\"mt-4 border-t border-[var(--ctp-surface0)]/70 pt-4\"><div class=\"mb-4\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -687,7 +687,7 @@ func Page(data model.MITMData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</div><div class=\"mb-3 grid gap-1.5\"><div class=\"text-[11px] font-medium uppercase tracking-[0.08em] text-[#9399b2]\">Active mappings</div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</div><div class=\"mb-3 grid gap-1.5\"><div class=\"text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--ctp-overlay2)]\">Active mappings</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -716,27 +716,27 @@ func Page(data model.MITMData) templ.Component {
 					}
 				} else {
 					for _, alias := range tool.Aliases {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "<div class=\"flex items-center justify-between gap-2 rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-1.5 text-xs\"><div class=\"min-w-0 truncate font-mono text-[11px] text-[#bac2de]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "<div class=\"flex items-center justify-between gap-2 rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/50 px-2.5 py-1.5 text-xs\"><div class=\"min-w-0 truncate font-mono text-[11px] text-[var(--ctp-subtext1)]\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var33 string
 						templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs(alias.Alias)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 150, Col: 91}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 150, Col: 103}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var33))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, " <span class=\"text-[#9399b2]\">-&gt;</span> <span class=\"text-[#89b4fa]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, " <span class=\"text-[var(--ctp-overlay2)]\">-&gt;</span> <span class=\"text-[var(--ctp-blue)]\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var34 string
 						templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinStringErrs(alias.Target)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 150, Col: 179}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `features/mitm/mitm.templ`, Line: 150, Col: 211}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var34))
 						if templ_7745c5c3_Err != nil {
@@ -784,7 +784,7 @@ func Page(data model.MITMData) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<button type=\"submit\" class=\"rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[#f38ba8]/80 transition-colors hover:bg-[#f38ba8]/10 hover:text-[#f38ba8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55\">Remove</button></form></div>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<button type=\"submit\" class=\"rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[var(--ctp-red)]/80 transition-colors hover:bg-[var(--ctp-red)]/10 hover:text-[var(--ctp-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55\">Remove</button></form></div>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -942,7 +942,7 @@ func Page(data model.MITMData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "</div></form><details class=\"group mt-3 border-t border-[#313244]/70 pt-3\"><summary class=\"flex items-center justify-between text-[11px] font-medium text-[#a6adc8] hover:text-[#bac2de] [&::-webkit-details-marker]:hidden\"><span>Bulk edit aliases</span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "</div></form><details class=\"group mt-3 border-t border-[var(--ctp-surface0)]/70 pt-3\"><summary class=\"flex items-center justify-between text-[11px] font-medium text-[var(--ctp-subtext0)] hover:text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden\"><span>Bulk edit aliases</span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

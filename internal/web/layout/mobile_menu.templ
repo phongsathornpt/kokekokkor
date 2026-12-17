@@ -6,15 +6,15 @@ import (
 )
 
 templ MobileHeader(chrome model.Chrome) {
-	<header class="sticky top-0 z-40 border-b border-[#313244]/70 bg-[#11111b]/90 backdrop-blur-xl md:hidden">
-		<div class="flex h-14 items-center justify-between gap-3 px-4">
+	<header class="sticky top-0 z-40 border-b border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/90 backdrop-blur-xl md:hidden">
+		<div class="flex h-14 items-center justify-between gap-[var(--gap-grid-sm)] px-4">
 			<div class="flex min-w-0 items-center gap-2.5">
 				<span class={ shared.BrandMarkClass + " h-7 w-7 rounded-lg" } aria-hidden="true">
 					@shared.IconLogo("h-[15px] w-[15px]")
 				</span>
 				<span class="min-w-0">
-					<span class="block truncate text-sm font-semibold tracking-tight text-[#cdd6f4]">kokekokkor</span>
-					<span class="mt-0.5 block truncate text-[10px] uppercase tracking-[0.08em] text-[#9399b2]">{ SectionLabel(chrome.ActiveSection) }</span>
+					<span class="block truncate text-sm font-semibold tracking-tight text-[var(--ctp-text)]">kokekokkor</span>
+					<span class="mt-0.5 block truncate text-[10px] uppercase tracking-[0.08em] text-[var(--ctp-overlay2)]">{ SectionLabel(chrome.ActiveSection) }</span>
 				</span>
 			</div>
 			<details class="group relative">
@@ -22,9 +22,9 @@ templ MobileHeader(chrome model.Chrome) {
 					Menu
 					@shared.IconChevron("h-3.5 w-3.5 transition-transform group-open:rotate-180")
 				</summary>
-				<div class="absolute right-0 mt-2 w-60 rounded-2xl border border-[#313244] bg-[#1e1e2e] p-1.5 shadow-2xl shadow-[#11111b]/80" hx-boost="true" hx-push-url="true">
+				<div class="absolute right-0 mt-2 w-[var(--sidebar-width)] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] p-1.5 shadow-2xl shadow-[var(--ctp-crust)]/80" hx-boost="true" hx-push-url="true">
 					for _, group := range NavGroups(chrome) {
-						<div class={ "px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9399b2] " + shared.Tone(group.Label == "Workspace", "pt-1", "pt-2.5 border-t border-[#313244]/70") }>{ group.Label }</div>
+						<div class={ "px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ctp-overlay2)] " + shared.Tone(group.Label == "Workspace", "pt-1", "pt-2.5 border-t border-[var(--ctp-surface0)]/70") }>{ group.Label }</div>
 						for _, item := range group.Items {
 							<a href={ item.Href } class={ shared.NavLinkClass(item.Current) }
 								if item.Current {
@@ -33,7 +33,10 @@ templ MobileHeader(chrome model.Chrome) {
 							>{ item.Label }</a>
 						}
 					}
-					<form method="post" action="/admin/logout" class="mt-2 border-t border-[#313244]/70 p-1.5 pt-2.5">
+					<div class="mt-2 border-t border-[var(--ctp-surface0)]/70 p-2.5">
+						@ThemeControls()
+					</div>
+					<form method="post" action="/admin/logout" class="mt-1 border-t border-[var(--ctp-surface0)]/70 p-1.5 pt-2.5">
 						@shared.CSRF(chrome.CSRF)
 						@shared.Button("", "w-full") {
 							<span>Sign out</span>
