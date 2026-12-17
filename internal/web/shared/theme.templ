@@ -5,6 +5,7 @@ package shared
 templ ThemeStyles() {
 	<style>
 		html[data-theme="mocha"], :root {
+			color-scheme: dark;
 			--ctp-crust: #11111b; --ctp-mantle: #181825; --ctp-base: #1e1e2e;
 			--ctp-surface0: #313244; --ctp-surface1: #45475a; --ctp-surface2: #585b70;
 			--ctp-overlay0: #6c7086; --ctp-overlay1: #7f849c; --ctp-overlay2: #9399b2;
@@ -20,6 +21,7 @@ templ ThemeStyles() {
 			--ctp-body: #a6adc8; --ctp-muted: #9399b2; --ctp-placeholder: #7f849c;
 		}
 		html[data-theme="macchiato"] {
+			color-scheme: dark;
 			--ctp-crust: #181926; --ctp-mantle: #1e2030; --ctp-base: #24273a;
 			--ctp-surface0: #363a4f; --ctp-surface1: #494d64; --ctp-surface2: #5b6078;
 			--ctp-overlay0: #6e738d; --ctp-overlay1: #8087a2; --ctp-overlay2: #939ab7;
@@ -34,6 +36,7 @@ templ ThemeStyles() {
 			--ctp-body: #a5adcb; --ctp-muted: #939ab7; --ctp-placeholder: #8087a2;
 		}
 		html[data-theme="frappe"] {
+			color-scheme: dark;
 			--ctp-crust: #232634; --ctp-mantle: #292c3c; --ctp-base: #303446;
 			--ctp-surface0: #414559; --ctp-surface1: #51576d; --ctp-surface2: #626880;
 			--ctp-overlay0: #737994; --ctp-overlay1: #838ba7; --ctp-overlay2: #949cbb;
@@ -48,6 +51,7 @@ templ ThemeStyles() {
 			--ctp-body: #a5adce; --ctp-muted: #949cbb; --ctp-placeholder: #838ba7;
 		}
 		html[data-theme="latte"] {
+			color-scheme: light;
 			--ctp-crust: #dce0e8; --ctp-mantle: #e6e9ef; --ctp-base: #eff1f5;
 			--ctp-surface0: #ccd0da; --ctp-surface1: #bcc0cc; --ctp-surface2: #acb0be;
 			--ctp-overlay0: #9ca0b0; --ctp-overlay1: #8c8fa1; --ctp-overlay2: #7c7f93;
@@ -84,6 +88,11 @@ templ ThemeStyles() {
 		}
 		html[data-theme="latte"] body {
 			background-image: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(30,102,245,.10), transparent 62%);
+		}
+		select[data-theme-select] option,
+		select[data-density-select] option {
+			background-color: var(--ctp-mantle);
+			color: var(--ctp-text);
 		}
 		@media (max-width: 1279px) {
 			[data-responsive-table] { display: block; width: 100%; min-width: 0; }
