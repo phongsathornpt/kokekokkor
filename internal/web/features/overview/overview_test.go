@@ -40,7 +40,7 @@ func TestOverviewPageRendersSummaryAndProviders(t *testing.T) {
 		"Control plane for model routing and local interception.",
 		`data-provider-id="anthropic"`,
 		"https://api.anthropic.com",
-		"1 key · 0 OAuth",
+		"1 key configured · 0 OAuth connected",
 		"Manage Providers",
 		"MITM",
 		"Active",

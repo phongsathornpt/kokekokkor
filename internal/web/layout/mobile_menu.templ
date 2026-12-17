@@ -12,8 +12,10 @@ templ MobileHeader(chrome model.Chrome) {
 				<span class={ shared.BrandMarkClass + " h-7 w-7 rounded-lg" } aria-hidden="true">
 					@shared.IconLogo("h-[15px] w-[15px]")
 				</span>
-				<span class="truncate text-sm font-semibold tracking-tight text-[#cdd6f4]">kokekokkor</span>
-				<span class="hidden truncate text-[11px] text-[#7f849c] sm:inline">Gateway administration</span>
+				<span class="min-w-0">
+					<span class="block truncate text-sm font-semibold tracking-tight text-[#cdd6f4]">kokekokkor</span>
+					<span class="mt-0.5 block truncate text-[10px] uppercase tracking-[0.08em] text-[#9399b2]">{ SectionLabel(chrome.ActiveSection) }</span>
+				</span>
 			</div>
 			<details class="group relative">
 				<summary class={ shared.ButtonClass("", "list-none px-3 py-2 [&::-webkit-details-marker]:hidden") }>
@@ -22,7 +24,7 @@ templ MobileHeader(chrome model.Chrome) {
 				</summary>
 				<div class="absolute right-0 mt-2 w-60 rounded-2xl border border-[#313244] bg-[#1e1e2e] p-1.5 shadow-2xl shadow-[#11111b]/80" hx-boost="true" hx-push-url="true">
 					for _, group := range NavGroups(chrome) {
-						<div class={ "px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6c7086] " + shared.Tone(group.Label == "Workspace", "pt-1", "pt-2.5 border-t border-[#313244]/70") }>{ group.Label }</div>
+						<div class={ "px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9399b2] " + shared.Tone(group.Label == "Workspace", "pt-1", "pt-2.5 border-t border-[#313244]/70") }>{ group.Label }</div>
 						for _, item := range group.Items {
 							<a href={ item.Href } class={ shared.NavLinkClass(item.Current) }
 								if item.Current {

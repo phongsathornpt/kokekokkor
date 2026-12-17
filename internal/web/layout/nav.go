@@ -64,7 +64,7 @@ var navRegistry = []navEntry{
 	},
 	{
 		id:      "mitm",
-		label:   "MITM Proxy",
+		label:   "MITM Interception",
 		href:    "/admin/mitm",
 		group:   "Workspace",
 		visible: func(c model.Chrome) bool { return c.MITMConfigured },

@@ -64,12 +64,12 @@ func Sidebar(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span> <span><span class=\"block text-[15px] font-semibold tracking-tight text-[#cdd6f4]\">kokekokkor</span> <span class=\"mt-0.5 block whitespace-nowrap text-[10px] uppercase tracking-[0.06em] text-[#7f849c]\">Gateway administration</span></span></a><nav class=\"flex-1 overflow-y-auto px-3 pb-3\" hx-boost=\"true\" hx-push-url=\"true\" aria-label=\"Admin sections\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span> <span><span class=\"block text-[15px] font-semibold tracking-tight text-[#cdd6f4]\">kokekokkor</span> <span class=\"mt-0.5 block whitespace-nowrap text-[11px] uppercase tracking-[0.06em] text-[#9399b2]\">Gateway administration</span></span></a><nav class=\"flex-1 overflow-y-auto px-3 pb-3\" hx-boost=\"true\" hx-push-url=\"true\" aria-label=\"Admin sections\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for idx, group := range NavGroups(chrome) {
-			var templ_7745c5c3_Var4 = []any{"px-[.65rem] pb-[.45rem] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6c7086] " + shared.Tone(idx == 0, "pt-2", "pt-5")}
+			var templ_7745c5c3_Var4 = []any{"px-[.65rem] pb-[.45rem] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9399b2] " + shared.Tone(idx == 0, "pt-2", "pt-5")}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var4...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -254,7 +254,7 @@ func Sidebar(chrome model.Chrome) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div><div class=\"text-[11px] font-medium text-[#bac2de]\">Secrets are never rendered</div><div class=\"mt-0.5 text-[10px] leading-relaxed text-[#7f849c]\">Credentials stay sealed at rest.</div></div></div><form method=\"post\" action=\"/admin/logout\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div><div class=\"text-[11px] font-medium text-[#bac2de]\">Secrets are never rendered</div><div class=\"mt-0.5 text-[11px] leading-relaxed text-[#9399b2]\">Credentials stay sealed at rest.</div></div></div><form method=\"post\" action=\"/admin/logout\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

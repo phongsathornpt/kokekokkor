@@ -674,7 +674,7 @@ func Page(data model.MITMData) templ.Component {
 						}
 						return nil
 					})
-					templ_7745c5c3_Err = shared.Button("danger", "flex-1").Render(templ.WithChildren(ctx, templ_7745c5c3_Var30), templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = shared.Button("danger-soft", "flex-1").Render(templ.WithChildren(ctx, templ_7745c5c3_Var30), templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -687,7 +687,7 @@ func Page(data model.MITMData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</div><div class=\"mb-3 grid gap-1.5\"><div class=\"text-[11px] font-medium uppercase tracking-[0.08em] text-[#7f849c]\">Active mappings</div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</div><div class=\"mb-3 grid gap-1.5\"><div class=\"text-[11px] font-medium uppercase tracking-[0.08em] text-[#9399b2]\">Active mappings</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -729,7 +729,7 @@ func Page(data model.MITMData) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, " <span class=\"text-[#7f849c]\">-&gt;</span> <span class=\"text-[#89b4fa]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, " <span class=\"text-[#9399b2]\">-&gt;</span> <span class=\"text-[#89b4fa]\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -784,7 +784,7 @@ func Page(data model.MITMData) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<button type=\"submit\" class=\"rounded px-1.5 py-0.5 text-[11px] text-[#bac2de] transition-colors hover:bg-[#313244] hover:text-[#f38ba8]\">Remove</button></form></div>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<button type=\"submit\" class=\"rounded-md px-2.5 py-1.5 text-[11px] font-medium text-[#f38ba8]/80 transition-colors hover:bg-[#f38ba8]/10 hover:text-[#f38ba8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55\">Remove</button></form></div>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}

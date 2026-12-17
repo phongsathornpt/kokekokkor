@@ -5,13 +5,13 @@ package shared
 // runtime compiles it without a build step.
 
 const (
-	EyebrowClass         = "text-[10px] font-semibold uppercase tracking-[0.16em] text-[#89b4fa]"
+	EyebrowClass         = "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#89b4fa]"
 	FieldLabelClass      = "grid gap-[.35rem] text-[11px] font-medium text-[#a6adc8]"
 	CodeChipClass        = "inline-flex items-center rounded-lg border border-[#313244] bg-[#11111b] px-[.55rem] py-[.24rem] font-mono text-[11px] leading-[1.35] text-[#bac2de] [overflow-wrap:anywhere]"
 	BrandMarkClass       = "inline-flex items-center justify-center border border-[#89b4fa]/30 bg-[radial-gradient(circle_at_30%_20%,rgba(137,180,250,0.35),rgba(24,24,37,0.9))] text-[#89b4fa] shadow-[inset_0_1px_0_rgba(205,214,244,0.08)]"
 	EmptyStateClass      = "rounded-xl border border-dashed border-[#45475a] p-6 text-center text-sm text-[#a6adc8]"
-	EmptyStateSmallClass = "rounded-lg border border-dashed border-[#45475a]/70 px-2.5 py-2 text-[11px] text-[#7f849c]"
-	InputClass           = "min-w-0 w-full rounded-[10px] border border-[#313244] bg-[#11111b] px-3 py-[.55rem] text-[13px] leading-[1.35] text-[#cdd6f4] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#6c7086] hover:border-[#45475a] focus:border-[#89b4fa] focus:outline-none focus:ring-[3px] focus:ring-[#89b4fa]/20"
+	EmptyStateSmallClass = "rounded-lg border border-dashed border-[#45475a]/70 px-2.5 py-2 text-[11px] text-[#9399b2]"
+	InputClass           = "min-w-0 w-full rounded-[10px] border border-[#313244] bg-[#11111b] px-3 py-[.55rem] text-[13px] leading-[1.35] text-[#cdd6f4] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#7f849c] hover:border-[#45475a] focus:border-[#89b4fa] focus:outline-none focus:ring-[3px] focus:ring-[#89b4fa]/20"
 	SpinnerClass         = "htmx-indicator hidden h-3 w-3 animate-spin rounded-full border-2 border-[#45475a] border-t-[#89b4fa] [&.htmx-request]:inline-flex [.htmx-request_&]:inline-flex motion-reduce:animate-none"
 	BodyClass            = "min-h-[100dvh] bg-[#11111b] bg-[radial-gradient(ellipse_65%_40%_at_18%_-8%,rgba(137,180,250,0.10),transparent_62%)] text-[#cdd6f4] antialiased selection:bg-[#89b4fa]/30 selection:text-[#cdd6f4]"
 )
@@ -34,7 +34,7 @@ func FieldInputClass(extra string) string {
 
 // PanelClass returns the shared panel surface; interactive adds hover lift.
 func PanelClass(interactive bool, extra string) string {
-	base := "rounded-2xl border border-[#313244] bg-[#1e1e2e] bg-gradient-to-b from-[#313244]/40 to-[#1e1e2e] shadow-[inset_0_1px_0_rgba(205,214,244,0.04)]"
+	base := "min-w-0 rounded-2xl border border-[#313244] bg-[#1e1e2e] bg-gradient-to-b from-[#313244]/40 to-[#1e1e2e] shadow-[inset_0_1px_0_rgba(205,214,244,0.04)]"
 	if interactive {
 		base += " transition-[border-color,transform,background-color] duration-200 hover:-translate-y-px hover:border-[#45475a]"
 	}
@@ -56,6 +56,8 @@ func ButtonClass(variant, extra string) string {
 		base += " border-[#f38ba8]/40 bg-[#f38ba8]/10 text-[#f38ba8] hover:border-[#f38ba8]/60 hover:bg-[#f38ba8]/15 hover:text-[#eba0ac]"
 	case "danger-soft":
 		base += " border-[#f38ba8]/25 bg-[#f38ba8]/5 text-[#f38ba8]/90 hover:border-[#f38ba8]/50 hover:bg-[#f38ba8]/10 hover:text-[#f38ba8]"
+	case "danger-ghost":
+		base += " border-transparent bg-transparent text-[#f38ba8]/75 hover:border-transparent hover:bg-[#f38ba8]/10 hover:text-[#f38ba8]"
 	case "ghost":
 		base += " border-transparent bg-transparent text-[#a6adc8] hover:border-transparent hover:bg-[#313244]/70 hover:text-[#cdd6f4]"
 	default:
@@ -115,7 +117,7 @@ func NavCountClass(active bool) string {
 	if active {
 		return "ml-auto font-mono text-[11px] text-[#b4befe]"
 	}
-	return "ml-auto font-mono text-[11px] text-[#7f849c]"
+	return "ml-auto font-mono text-[11px] text-[#9399b2]"
 }
 
 // PageBodyClass is used by the full-page login layout as well.

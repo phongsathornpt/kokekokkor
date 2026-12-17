@@ -31,44 +31,35 @@ templ Page(data model.ProvidersData) {
 							}
 						</div>
 
-						<div class="mt-4 grid grid-cols-3 gap-2 text-[11px]">
+						<div class="mt-4 grid grid-cols-2 gap-2 text-[11px]">
 							<div class="rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-2">
-								<div class="text-[#7f849c]">State</div>
-								<div class={ "mt-0.5 font-medium ", shared.Tone(p.Enabled, "text-[#a6e3a1]", "text-[#a6adc8]") }>
-									if p.Enabled {
-										enabled
-									} else {
-										disabled
-									}
-								</div>
-							</div>
-							<div class="rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-2">
-								<div class="text-[#7f849c]">API key</div>
+								<div class="text-[#9399b2]">API key</div>
 								<div class="mt-0.5 font-medium text-[#bac2de]">
 									if p.APIKey {
 										configured
 									} else {
-										missing
+										not configured
 									}
 								</div>
 							</div>
 							<div class="rounded-lg border border-[#313244]/50 bg-[#11111b]/50 px-2.5 py-2">
-								<div class="text-[#7f849c]">OAuth</div>
+								<div class="text-[#9399b2]">OAuth</div>
 								<div class="mt-0.5 font-medium text-[#bac2de]">
 									if p.OAuthConnected {
 										connected
 									} else if p.OAuthAvailable {
-										ready
+										not connected
 									} else {
-										n/a
+										unavailable
 									}
 								</div>
 							</div>
 						</div>
 
-						<div class="mt-3 flex items-center gap-2">
-							<code class="block min-w-0 flex-1 truncate rounded-lg border border-[#313244]/50 bg-[#11111b]/60 px-2.5 py-2 font-mono text-[11px] text-[#bac2de]">{ p.BaseURL }</code>
-							<form class="flex items-center gap-1.5" hx-post="/admin/providers/test" hx-target="#admin-alerts" hx-swap="innerHTML">
+						<div class="mt-3 flex min-w-0 items-center gap-2">
+							<code class="block min-w-0 flex-1 truncate rounded-lg border border-[#313244]/50 bg-[#11111b]/60 px-2.5 py-2 font-mono text-[11px] text-[#bac2de]" title={ p.BaseURL }>{ p.BaseURL }</code>
+							@shared.CopyButton(p.BaseURL, "Copy base URL for "+p.ID)
+							<form class="flex shrink-0 items-center gap-1.5" hx-post="/admin/providers/test" hx-target="#admin-alerts" hx-swap="innerHTML">
 								@shared.CSRF(data.CSRF)
 								<input type="hidden" name="provider_id" value={ p.ID }/>
 								@shared.Spinner("testing connection")
@@ -88,7 +79,7 @@ templ Page(data model.ProvidersData) {
 											<option value="gemini" selected?={ p.Protocol == "gemini" }>gemini</option>
 										</select>
 									</label>
-									<label class={ shared.FieldLabelClass }>State
+									<label class={ shared.FieldLabelClass }>Status
 										<select name="enabled" aria-label="enabled" class={ shared.InputClass }>
 											<option value="true" selected?={ p.Enabled }>enabled</option>
 											<option value="false" selected?={ !p.Enabled }>disabled</option>
@@ -115,10 +106,10 @@ templ Page(data model.ProvidersData) {
 								@shared.Button("light", "") { Save key }
 							</form>
 							if p.APIKey {
-								<form class="mt-2 flex items-center gap-2" hx-post="/admin/credentials/api-key/delete" hx-confirm={ "Remove API key for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
+								<form class="mt-2 flex items-center justify-end gap-2" hx-post="/admin/credentials/api-key/delete" hx-confirm={ "Remove API key for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
 									@shared.CSRF(data.CSRF)
 									<input type="hidden" name="provider_id" value={ p.ID }/>
-									@shared.Button("danger-soft", "flex-1") { Remove API key }
+									@shared.Button("danger-ghost", "") { Remove API key }
 									@shared.Spinner("working")
 								</form>
 							}
@@ -127,9 +118,9 @@ templ Page(data model.ProvidersData) {
 						if p.OAuthAvailable {
 							<div class="mt-3">
 								if p.OAuthConnected {
-									<form class="flex items-center gap-2" hx-delete={ "/admin/oauth/" + p.ID } hx-confirm={ "Disconnect OAuth for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
+									<form class="flex items-center justify-end gap-2" hx-delete={ "/admin/oauth/" + p.ID } hx-confirm={ "Disconnect OAuth for " + p.ID + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
 										@shared.CSRF(data.CSRF)
-										@shared.Button("danger", "flex-1") { Disconnect OAuth }
+										@shared.Button("danger-ghost", "") { Disconnect OAuth }
 										@shared.Spinner("working")
 									</form>
 								} else {
@@ -142,10 +133,10 @@ templ Page(data model.ProvidersData) {
 						}
 
 						if data.Editable {
-							<form class="mt-4 flex items-center gap-2 border-t border-[#313244]/50 pt-3" hx-post="/admin/providers/delete" hx-confirm={ "Delete provider " + p.ID + "? Defaults and routes must be cleared first." } hx-target="#admin-alerts" hx-swap="innerHTML">
+							<form class="mt-4 flex items-center justify-end gap-2 border-t border-[#313244]/50 pt-3" hx-post="/admin/providers/delete" hx-confirm={ "Delete provider " + p.ID + "? Defaults and routes must be cleared first." } hx-target="#admin-alerts" hx-swap="innerHTML">
 								@shared.CSRF(data.CSRF)
 								<input type="hidden" name="provider_id" value={ p.ID }/>
-								@shared.Button("danger-soft", "flex-1") { Delete provider }
+								@shared.Button("danger-ghost", "") { Delete provider }
 								@shared.Spinner("working")
 							</form>
 						}
@@ -159,9 +150,9 @@ templ Page(data model.ProvidersData) {
 				<summary class="flex items-center justify-between gap-4">
 					<span>
 						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-[#bac2de]">Add provider</span>
-						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#7f849c]">Register a new upstream endpoint and protocol.</span>
+						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#9399b2]">Register a new upstream endpoint and protocol.</span>
 					</span>
-					@shared.IconChevron("h-4 w-4 text-[#7f849c] transition-transform group-open:rotate-180")
+					@shared.IconChevron("h-4 w-4 text-[#9399b2] transition-transform group-open:rotate-180")
 				</summary>
 				<form class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5 xl:items-end" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
 					@shared.CSRF(data.CSRF)

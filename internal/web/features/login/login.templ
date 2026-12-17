@@ -13,6 +13,7 @@ templ Page(data model.LoginData) {
 			<meta name="viewport" content="width=device-width,initial-scale=1"/>
 			<title>kokekokkor admin login</title>
 			<script src="/admin/assets/tailwind.browser.min.js"></script>
+			<script src="/admin/assets/admin.js" defer></script>
 		</head>
 		<body class="m-0 min-h-dvh bg-[#11111b] font-sans text-[#cdd6f4] antialiased [text-rendering:optimizeLegibility]">
 			<main class="grid min-h-dvh grid-cols-1 min-[900px]:grid-cols-[1.05fr_.95fr]">
@@ -27,13 +28,13 @@ templ Page(data model.LoginData) {
 						</span>
 						<span>
 							<span class="block text-base font-semibold tracking-[-.02em] text-[#cdd6f4]">kokekokkor</span>
-							<span class="mt-[.1rem] block text-[.65rem] uppercase tracking-[0.16em] text-[#7f849c]">Gateway administration</span>
+							<span class="mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[#9399b2]">Gateway administration</span>
 						</span>
 					</div>
 
 					<div class="relative max-w-[34rem] py-12">
 						<div class={ shared.EyebrowClass }>Control plane</div>
-						<h2 class="mt-4 text-[clamp(2rem,3.2vw,3rem)] font-semibold leading-[1.05] tracking-[-.035em] text-[#cdd6f4]">One gateway for every model route.</h2>
+						<p class="mt-4 text-[clamp(2rem,3.2vw,3rem)] font-semibold leading-[1.05] tracking-[-.035em] text-[#cdd6f4]">One gateway for every model route.</p>
 						<p class="mt-[1.15rem] max-w-[46ch] text-[.9rem] leading-[1.65] text-[#a6adc8]">Operate upstream providers, ordered failover chains, and local IDE interception from a single offline-administered surface.</p>
 						<ul class="mt-9 grid list-none gap-[.85rem] p-0">
 							<li class="flex items-start gap-[.7rem] text-[.8125rem] leading-normal text-[#bac2de]">
@@ -51,7 +52,7 @@ templ Page(data model.LoginData) {
 						</ul>
 					</div>
 
-					<div class="relative flex flex-wrap gap-x-5 gap-y-2 text-[.7rem] text-[#6c7086]">
+					<div class="relative flex flex-wrap gap-x-5 gap-y-2 text-[.7rem] text-[#9399b2]">
 						<span class="inline-flex items-center gap-[.45rem]">@shared.Dot("ok", "")<span>Local control plane</span></span>
 						<span>Embedded assets · no external requests</span>
 					</div>
@@ -65,7 +66,7 @@ templ Page(data model.LoginData) {
 							</span>
 							<span>
 								<span class="block text-base font-semibold tracking-[-.02em] text-[#cdd6f4]">kokekokkor</span>
-								<span class="mt-[.1rem] block text-[.65rem] uppercase tracking-[0.16em] text-[#7f849c]">Gateway administration</span>
+								<span class="mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[#9399b2]">Gateway administration</span>
 							</span>
 						</div>
 
@@ -76,11 +77,13 @@ templ Page(data model.LoginData) {
 						</div>
 
 						<form method="post" action="/admin/login" class="grid gap-[1.1rem] rounded-2xl border border-[#313244] bg-[#1e1e2e] bg-gradient-to-b from-[#313244]/45 to-[#181825]/30 p-6 shadow-[0_30px_70px_-30px_rgba(17,17,27,0.85),inset_0_1px_0_rgba(205,214,244,0.05)]">
-							<label for="admin-password" class="grid gap-2 text-[.7rem] font-medium tracking-[.02em] text-[#bac2de]">Password
+							<div class="grid gap-2">
+								<label for="admin-password" class="text-[.7rem] font-medium tracking-[.02em] text-[#bac2de]">Password</label>
 								<span class="relative flex items-center">
-									<input id="admin-password" type="password" name="password" placeholder="Enter admin password" autocomplete="current-password" required autofocus class="h-[2.65rem] w-full rounded-[.65rem] border border-[#313244] bg-[#11111b] px-3.5 text-[.85rem] text-[#cdd6f4] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#6c7086] hover:border-[#45475a] focus:border-[#89b4fa] focus:bg-[#181825] focus:ring-[3px] focus:ring-[#89b4fa]/15"/>
+									<input id="admin-password" type="password" name="password" placeholder="Enter admin password" autocomplete="current-password" required autofocus class="h-[2.65rem] w-full rounded-[.65rem] border border-[#313244] bg-[#11111b] px-3.5 pr-16 text-[.85rem] text-[#cdd6f4] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#7f849c] hover:border-[#45475a] focus:border-[#89b4fa] focus:bg-[#181825] focus:ring-[3px] focus:ring-[#89b4fa]/15"/>
+									<button type="button" data-toggle-password="admin-password" aria-pressed="false" class="absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[#a6adc8] transition-colors hover:bg-[#313244]/70 hover:text-[#cdd6f4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#89b4fa]/55">Show</button>
 								</span>
-							</label>
+							</div>
 							if data.Message != "" {
 								<div class="error rounded-[.6rem] border border-[#f38ba8]/40 bg-[#f38ba8]/10 px-[.8rem] py-[.65rem] text-[.8rem] leading-[1.45] text-[#f38ba8]" role="alert">{ data.Message }</div>
 							}
@@ -90,7 +93,7 @@ templ Page(data model.LoginData) {
 							</button>
 						</form>
 
-						<div class="mt-[1.1rem] flex items-start gap-[.6rem] text-[.7rem] leading-[1.55] text-[#7f849c]">
+						<div class="mt-[1.1rem] flex items-start gap-[.6rem] text-[.75rem] leading-[1.55] text-[#9399b2]">
 							@shared.IconLock("mt-[.05rem] h-3.5 w-3.5 flex-none text-[#89b4fa]/80")
 							<span>Session cookies are HttpOnly and SameSite=Strict. Failed attempts are rate-limited per client address.</span>
 						</div>

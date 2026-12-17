@@ -15,9 +15,15 @@ templ Page(data model.DiagnosticsData) {
 					<h2 class="text-sm font-semibold text-[#cdd6f4]">Gateway Runtime</h2>
 				</div>
 				<dl class="mt-4 grid gap-2.5 text-xs">
-					<div class="flex items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5"><dt class="text-[#a6adc8]">Build version</dt><dd class="break-all text-right font-mono text-[#bac2de]">{ data.BuildVersion }</dd></div>
-					<div class="flex items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5"><dt class="text-[#a6adc8]">Go toolchain</dt><dd class="font-mono text-[#bac2de]">{ data.GoVersion }</dd></div>
-					<div class="flex items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
+					<div class="flex min-w-0 items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
+						<dt class="shrink-0 text-[#a6adc8]">Build version</dt>
+						<dd class="flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[#bac2de]">
+							<span class="min-w-0 break-words">{ data.BuildVersion }</span>
+							@shared.CopyButton(data.BuildVersion, "Copy build version")
+						</dd>
+					</div>
+					<div class="flex min-w-0 items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5"><dt class="shrink-0 text-[#a6adc8]">Go toolchain</dt><dd class="min-w-0 font-mono text-[#bac2de]">{ data.GoVersion }</dd></div>
+					<div class="flex min-w-0 items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
 						<dt class="text-[#a6adc8]">Catalog mode</dt>
 						<dd class="font-mono text-[#bac2de]">
 							if data.Editable {
@@ -27,7 +33,7 @@ templ Page(data model.DiagnosticsData) {
 							}
 						</dd>
 					</div>
-					<div class="flex items-center justify-between gap-4">
+					<div class="flex min-w-0 items-center justify-between gap-4">
 						<dt class="text-[#a6adc8]">Credential sealing</dt>
 						<dd class="font-mono text-[#bac2de]">
 							if data.CredentialEditable {
@@ -45,7 +51,7 @@ templ Page(data model.DiagnosticsData) {
 					<h2 class="text-sm font-semibold text-[#cdd6f4]">MITM Certificate &amp; Privilege</h2>
 				</div>
 				<dl class="mt-4 grid gap-2.5 text-xs">
-					<div class="flex items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
+					<div class="flex min-w-0 items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
 						<dt class="text-[#a6adc8]">Listener</dt>
 						<dd class="font-mono text-[#bac2de]">
 							if data.MITMListenAddr != "" {
@@ -55,7 +61,7 @@ templ Page(data model.DiagnosticsData) {
 							}
 						</dd>
 					</div>
-					<div class="flex items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
+					<div class="flex min-w-0 items-center justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
 						<dt class="text-[#a6adc8]">Elevated privilege</dt>
 						<dd class="font-mono text-[#bac2de]">
 							if data.MITMIsAdmin {
@@ -65,21 +71,23 @@ templ Page(data model.DiagnosticsData) {
 							}
 						</dd>
 					</div>
-					<div class="flex items-start justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
+					<div class="flex min-w-0 items-start justify-between gap-4 border-b border-[#313244]/50 pb-2.5">
 						<dt class="shrink-0 text-[#a6adc8]">Root CA path</dt>
-						<dd class="min-w-0 break-all text-right font-mono text-[#bac2de]">
+						<dd class="flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[#bac2de]">
 							if data.MITMCertPath != "" {
-								{ data.MITMCertPath }
+								<span class="min-w-0 break-words">{ data.MITMCertPath }</span>
+								@shared.CopyButton(data.MITMCertPath, "Copy root CA path")
 							} else {
 								n/a
 							}
 						</dd>
 					</div>
-					<div class="flex items-start justify-between gap-4">
+					<div class="flex min-w-0 items-start justify-between gap-4">
 						<dt class="shrink-0 text-[#a6adc8]">SHA-1 fingerprint</dt>
-						<dd class="min-w-0 break-all text-right font-mono text-[#bac2de]">
+						<dd class="flex min-w-0 items-center justify-end gap-2 text-right font-mono text-[#bac2de]">
 							if data.MITMCertFingerprint != "" {
-								{ data.MITMCertFingerprint }
+								<span class="min-w-0 break-all">{ data.MITMCertFingerprint }</span>
+								@shared.CopyButton(data.MITMCertFingerprint, "Copy SHA-1 fingerprint")
 							} else {
 								not generated
 							}
@@ -91,7 +99,7 @@ templ Page(data model.DiagnosticsData) {
 
 		<div class={ shared.PanelClass(false, "mt-4 p-5") }>
 			<h2 class="text-sm font-semibold text-[#cdd6f4]">Recent MITM Debug Dumps</h2>
-			<p class="mt-1 text-xs text-[#a6adc8]">Populated when <code class="font-mono text-[#bac2de]">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p>
+			<p class="mt-1 text-xs text-[#a6adc8]">Populated when <code class="break-words font-mono text-[#bac2de]">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p>
 			<div class="mt-4 grid gap-2">
 				if len(data.Dumps) == 0 {
 					<div class={ shared.EmptyStateSmallClass }>
@@ -100,7 +108,7 @@ templ Page(data model.DiagnosticsData) {
 				} else {
 					for _, dump := range data.Dumps {
 						<details class="group rounded-lg border border-[#313244]/70 bg-[#11111b]/50 p-3">
-							<summary class="flex items-center justify-between font-mono text-xs text-[#bac2de] [&::-webkit-details-marker]:hidden"><span>{ dump.Name }</span><span class="text-[#7f849c]">{ dump.Size } B</span></summary>
+							<summary class="flex items-center justify-between font-mono text-xs text-[#bac2de] [&::-webkit-details-marker]:hidden"><span>{ dump.Name }</span><span class="text-[#9399b2]">{ dump.Size } B</span></summary>
 							<pre class="mt-2 overflow-x-auto text-[11px] text-[#a6adc8]">{ dump.Preview }</pre>
 						</details>
 					}
