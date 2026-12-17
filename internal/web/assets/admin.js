@@ -200,6 +200,21 @@ function filterProviders() {
 }
 
 document.addEventListener("click", (event) => {
+  const openAdd = event.target.closest("[data-open-add-provider]");
+  if (openAdd) {
+    event.preventDefault();
+    const panel = document.getElementById("add-provider-panel");
+    if (panel) {
+      panel.setAttribute("open", "");
+      panel.scrollIntoView({ behavior: "smooth", block: "center" });
+      const input = panel.querySelector('input[name="provider_id"]');
+      if (input) {
+        input.focus({ preventScroll: true });
+      }
+    }
+    return;
+  }
+
   const editToggle = event.target.closest("[data-toggle-editor]");
   if (editToggle) {
     const id = editToggle.getAttribute("data-toggle-editor");
@@ -218,8 +233,8 @@ document.addEventListener("click", (event) => {
       const active = button === protocolFilter;
       button.setAttribute("aria-pressed", active ? "true" : "false");
       button.classList.toggle("bg-[var(--ctp-blue)]/15", active);
-      button.classList.toggle("text-[var(--ctp-blue)]", active);
-      button.classList.toggle("text-[var(--ctp-subtext0)]", !active);
+      button.classList.toggle("text-[var(--ctp-blue-ink)]", active);
+      button.classList.toggle("text-[var(--ctp-body)]", !active);
     });
     filterProviders();
     return;

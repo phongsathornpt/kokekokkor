@@ -8,30 +8,40 @@ import (
 templ Page(data model.ProvidersData) {
 	<section>
 		<div class="mb-5 flex flex-wrap items-end justify-between gap-[var(--gap-grid)]">
-			<div>
+			<div class="max-w-2xl">
 				<div class={ shared.EyebrowClass }>Workspace</div>
 				<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">Providers</h1>
 				<p class="mt-1 text-sm text-[var(--ctp-body)]">Manage upstream endpoints, sealed API keys, OAuth connections, and live reachability checks.</p>
 			</div>
+			if data.Editable {
+				<a href="#add-provider-panel" data-open-add-provider class={ shared.ButtonClass("primary", "") }>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+					New provider
+				</a>
+			}
 		</div>
 
-		<div class="mb-4 flex flex-wrap items-center gap-2">
-			<div class="min-w-[200px] flex-1">
+		<div class="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/45 p-2">
+			<div class="relative w-full min-w-[200px] sm:w-auto sm:flex-1">
 				<label class="sr-only" for="provider-search">Search providers</label>
-				<input id="provider-search" type="search" data-filter-search="providers" placeholder="Search providers by id, protocol, or URL..." class={ shared.InputClass }/>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ctp-muted)]" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.2 4.2"></path></svg>
+				<input id="provider-search" type="search" data-filter-search="providers" placeholder="Search by id, protocol, or URL..." class={ shared.FieldInputClass("[padding-left:2.25rem]") }/>
 			</div>
-			<div class="flex items-center gap-1 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)] p-1" role="group" aria-label="Filter by protocol">
-				<button type="button" data-filter-protocol="all" aria-pressed="true" class="rounded-lg bg-[var(--ctp-blue)]/15 px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-blue-ink)] transition-colors">All</button>
-				<button type="button" data-filter-protocol="openai" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">OpenAI</button>
-				<button type="button" data-filter-protocol="anthropic" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Anthropic</button>
-				<button type="button" data-filter-protocol="gemini" aria-pressed="false" class="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Gemini</button>
+			<div class="grid w-full grid-cols-4 gap-1 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/50 p-1 sm:flex sm:w-auto sm:items-center" role="group" aria-label="Filter by protocol">
+				<button type="button" data-filter-protocol="all" aria-pressed="true" class="rounded-lg bg-[var(--ctp-blue)]/15 px-2 py-1.5 text-[11px] font-medium text-[var(--ctp-blue-ink)] transition-colors">All</button>
+				<button type="button" data-filter-protocol="openai" aria-pressed="false" class="rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">OpenAI</button>
+				<button type="button" data-filter-protocol="anthropic" aria-pressed="false" class="rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Anthropic</button>
+				<button type="button" data-filter-protocol="gemini" aria-pressed="false" class="rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Gemini</button>
 			</div>
-			<select data-filter-status aria-label="Filter by status" class="w-auto rounded-[10px] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-[var(--control-px)] py-[var(--control-py)] text-xs text-[var(--ctp-text)]">
-				<option value="all">All statuses</option>
-				<option value="enabled">Enabled</option>
-				<option value="disabled">Disabled</option>
-			</select>
-			<span class="ml-auto shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-muted)]" data-filter-count="providers">{ len(data.Providers) } providers</span>
+			<div class="relative flex flex-1 items-center sm:flex-none">
+				<select data-filter-status aria-label="Filter by status" class="h-9 w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-base)]/50 pl-3 pr-8 text-[11px] font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-auto">
+					<option value="all">All statuses</option>
+					<option value="enabled">Enabled</option>
+					<option value="disabled">Disabled</option>
+				</select>
+				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			</div>
+			<span class="ml-auto shrink-0 whitespace-nowrap rounded-full border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-base)]/50 px-2.5 py-1 font-mono text-[10px] text-[var(--ctp-muted)]" data-filter-count="providers">{ len(data.Providers) } providers</span>
 		</div>
 
 		if len(data.Providers) == 0 {
@@ -56,8 +66,19 @@ templ Page(data model.ProvidersData) {
 								<tr class="border-b border-[var(--ctp-surface0)]/40 align-middle transition-colors hover:bg-[var(--ctp-surface0)]/20" data-provider-id={ p.ID } data-provider-row={ p.ID } data-protocol={ p.Protocol } data-base-url={ p.BaseURL } data-status={ shared.Tone(p.Enabled, "enabled", "disabled") }>
 									<td data-cell="provider" class="px-4 py-3">
 										<div class="flex items-center gap-3">
-											@shared.IconTile(shared.Tone(p.Enabled, "blue", "neutral")) {
-												@shared.IconProviders("h-4 w-4")
+											switch p.Protocol {
+												case "anthropic":
+													@shared.IconTile(shared.Tone(p.Enabled, "yellow", "neutral")) {
+														@shared.IconShieldCheck("h-4 w-4")
+													}
+												case "gemini":
+													@shared.IconTile(shared.Tone(p.Enabled, "purple", "neutral")) {
+														@shared.IconRoutes("h-4 w-4")
+													}
+												default:
+													@shared.IconTile(shared.Tone(p.Enabled, "blue", "neutral")) {
+														@shared.IconProviders("h-4 w-4")
+													}
 											}
 											<div class="min-w-0">
 												<div class="flex items-center gap-2">
@@ -116,7 +137,10 @@ templ Page(data model.ProvidersData) {
 												@shared.CSRF(data.CSRF)
 												<input type="hidden" name="provider_id" value={ p.ID }/>
 												@shared.Spinner("testing connection")
-												@shared.Button("", "") { Test }
+												@shared.Button("ghost", "") {
+													@shared.IconDiagnostics("h-3.5 w-3.5")
+													Test
+												}
 											</form>
 											if data.Editable {
 												<button type="button" data-toggle-editor={ p.ID } aria-expanded="false" aria-controls={ "provider-editor-" + p.ID } class={ shared.ButtonClass("", "") }>
@@ -136,15 +160,20 @@ templ Page(data model.ProvidersData) {
 		}
 
 		if data.Editable {
-			<details class={ shared.PanelClass(false, "group mt-6 p-[var(--space-card)]") } open>
-				<summary class="flex items-center justify-between gap-4">
-					<span>
-						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext1)]">Add provider</span>
-						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-muted)]">Register a new upstream endpoint and protocol.</span>
+			<details id="add-provider-panel" class={ shared.PanelClass(false, "group mt-6 scroll-mt-24 p-[var(--space-card)]") } open>
+				<summary class="flex cursor-pointer list-none items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
+					<span class="flex min-w-0 items-center gap-3">
+						<span class="inline-flex h-9 w-9 flex-none items-center justify-center rounded-xl border border-[var(--ctp-blue)]/20 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" class="h-4 w-4"><path d="M12 5v14M5 12h14"></path></svg>
+						</span>
+						<span class="min-w-0">
+							<span class="block text-sm font-semibold tracking-tight text-[var(--ctp-text)]">Add provider</span>
+							<span class="mt-0.5 block text-[11px] font-normal text-[var(--ctp-muted)]">Register a new upstream endpoint and protocol.</span>
+						</span>
 					</span>
-					@shared.IconChevron("h-4 w-4 text-[var(--ctp-muted)] transition-transform group-open:rotate-180")
+					@shared.IconChevron("h-4 w-4 flex-none text-[var(--ctp-muted)] transition-transform group-open:rotate-180")
 				</summary>
-				<form class="mt-5 grid gap-[var(--gap-grid-sm)] sm:grid-cols-2 xl:grid-cols-5 xl:items-end" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
+				<form class="mt-5 grid gap-[var(--gap-grid-sm)] border-t border-[var(--ctp-surface0)]/50 pt-5 sm:grid-cols-2 xl:grid-cols-5 xl:items-end" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
 					@shared.CSRF(data.CSRF)
 					<label class={ shared.FieldLabelClass }>Provider ID
 						<input name="provider_id" placeholder="e.g. openai-backup" required class={ shared.InputClass }/>
