@@ -46,6 +46,8 @@ templ SidebarNav(chrome model.Chrome) {
 								@shared.IconShieldCheck(shared.NavIconClass(item.Current))
 							case "diagnostics":
 								@shared.IconDiagnostics(shared.NavIconClass(item.Current))
+							case "logs":
+								@shared.IconLogs(shared.NavIconClass(item.Current))
 						}
 						<span>{ item.Label }</span>
 						if item.ShowBadge {

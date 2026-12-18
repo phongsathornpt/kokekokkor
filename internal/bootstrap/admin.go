@@ -1,11 +1,13 @@
 package bootstrap
 
 import (
+	"context"
 	"net/http"
 	"path/filepath"
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
+	domainmitm "github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	"github.com/phongsathornpt/kokekokkor/internal/repository"
@@ -13,6 +15,10 @@ import (
 )
 
 func resolveAdminHandler(cfg config.Config, snapshot domaincatalog.Snapshot, credentials *usecase.CredentialService, oauth oauthRuntime, store *repository.Store, router *provider.Table, mitmAdmins ...handler.MITMAdmin) (http.Handler, error) {
+	return resolveAdminHandlerWithLogs(cfg, snapshot, credentials, oauth, store, router, nil, mitmAdmins...)
+}
+
+func resolveAdminHandlerWithLogs(cfg config.Config, snapshot domaincatalog.Snapshot, credentials *usecase.CredentialService, oauth oauthRuntime, store *repository.Store, router *provider.Table, requestLogs handler.RequestLogReader, mitmAdmins ...handler.MITMAdmin) (http.Handler, error) {
 	adminConfig := config.LoadAdmin(cfg.GatewayAPIKey)
 	if !adminConfig.Enabled {
 		return nil, nil
@@ -42,6 +48,26 @@ func resolveAdminHandler(cfg config.Config, snapshot domaincatalog.Snapshot, cre
 	}
 	if err != nil {
 		return nil, err
+	}
+	if requestLogs != nil {
+		var mitmAdmin handler.MITMAdmin
+		if len(mitmAdmins) > 0 {
+			mitmAdmin = mitmAdmins[0]
+		}
+		loadSnapshot := func(ctx context.Context) (domaincatalog.Snapshot, error) {
+			if store != nil {
+				return store.Load(ctx)
+			}
+			return snapshot, nil
+		}
+		mitmStatus := func(ctx context.Context) *domainmitm.Status {
+			if mitmAdmin == nil {
+				return nil
+			}
+			status := mitmAdmin.Status(ctx)
+			return &status
+		}
+		adminHandler = handler.NewRequestLogsAdminHandler(adminHandler, loadSnapshot, mitmStatus, requestLogs)
 	}
 
 	protected := http.NewServeMux()

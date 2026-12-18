@@ -558,6 +558,7 @@ func (p *Proxy) ServeHTTPTo(w http.ResponseWriter, r *http.Request, target provi
 	if allowFallback {
 		proxy = entry.fallback
 	}
+	noteRequestLogTarget(r.Context(), target)
 	// WithContext copies only the Request struct; ReverseProxy itself deep
 	// clones the request (URL + headers) before Rewrite, so the original
 	// inbound request stays untouched for fallback retries.
@@ -769,6 +770,7 @@ func (c *Client) Stream(ctx context.Context, target provider.Target, request pro
 		return provider.UpstreamStreamResponse{}, err
 	}
 	applyCredentials(req.Header, target, bearerToken, c.defaultAnthropicVersion)
+	noteRequestLogTarget(ctx, target)
 	response, err := c.httpClient.Do(req)
 	if err != nil {
 		return provider.UpstreamStreamResponse{}, fmt.Errorf("execute upstream request: %w", err)

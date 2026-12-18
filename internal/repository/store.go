@@ -119,6 +119,28 @@ func (s *Store) migrate(ctx context.Context) error {
 			enabled INTEGER NOT NULL CHECK (enabled IN (0, 1))
 		)`,
 		`INSERT OR IGNORE INTO schema_migrations(version) VALUES (2)`,
+		`CREATE TABLE IF NOT EXISTS request_logs (
+			id TEXT PRIMARY KEY,
+			timestamp_ns INTEGER NOT NULL,
+			request_id TEXT NOT NULL,
+			method TEXT NOT NULL,
+			endpoint TEXT NOT NULL,
+			protocol TEXT NOT NULL,
+			source TEXT NOT NULL,
+			model TEXT NOT NULL,
+			stream INTEGER NOT NULL CHECK (stream IN (0, 1)),
+			route BLOB NOT NULL DEFAULT X'5B5D',
+			provider_id TEXT NOT NULL,
+			provider_protocol TEXT NOT NULL,
+			upstream_model TEXT NOT NULL,
+			status TEXT NOT NULL,
+			status_code INTEGER NOT NULL,
+			duration_ns INTEGER NOT NULL,
+			bytes INTEGER NOT NULL,
+			error TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS request_logs_timestamp_idx ON request_logs(timestamp_ns DESC)`,
+		`INSERT OR IGNORE INTO schema_migrations(version) VALUES (3)`,
 	}
 	for _, statement := range statements {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {

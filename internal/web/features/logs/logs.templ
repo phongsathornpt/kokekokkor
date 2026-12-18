@@ -1,0 +1,524 @@
+package logs
+
+import (
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+	"github.com/phongsathornpt/kokekokkor/internal/web/shared"
+)
+
+templ Page(data model.LogsData) {
+	if data.History {
+		<section data-logs-history>
+			@pageContent(data)
+		</section>
+	} else {
+		<section data-logs-page data-logs-live-url="/admin/logs/live" data-logs-stream-url="/admin/logs/stream" data-logs-refresh-ms="2000">
+			@pageContent(data)
+		</section>
+	}
+}
+
+templ pageContent(data model.LogsData) {
+	<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+		<div class="min-w-0 max-w-2xl">
+			<div class={ shared.EyebrowClass }>Observability</div>
+			<div class="mt-2 flex flex-wrap items-center gap-3">
+				<h1 class="text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">Live Logs</h1>
+				if data.History {
+					<span class="inline-flex items-center gap-2 rounded-full border border-[var(--ctp-blue)]/30 bg-[var(--ctp-blue)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--ctp-blue-ink)]">
+						@shared.Dot("info", "")
+						<span>History</span>
+					</span>
+				} else {
+					<span role="status" aria-live="polite" class="inline-flex items-center gap-2 rounded-full border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--ctp-green-ink)]">
+						@shared.Dot("ok", "animate-pulse motion-reduce:animate-none")
+						<span data-logs-live-label>Live</span>
+					</span>
+				}
+			</div>
+			<p class="mt-1 text-sm text-[var(--ctp-body)]">
+				if data.History {
+					Browse persisted request history from the SQLite archive, filtered and paginated by newest first.
+				} else {
+					Watch gateway requests resolve client models through route plans to upstream providers in real time.
+				}
+			</p>
+			<div class="mt-3 inline-flex items-center gap-1 rounded-xl border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-mantle)]/35 p-1" role="tablist" aria-label="Log source">
+				<a href="/admin/logs" role="tab" aria-selected={ shared.Tone(!data.History, "true", "false") } class={ "inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none " + shared.Tone(!data.History, "bg-[var(--ctp-blue)]/15 text-[var(--ctp-blue-ink)]", "text-[var(--ctp-body)] hover:bg-[var(--ctp-surface0)]/55 hover:text-[var(--ctp-text)]") }>
+					Live stream
+				</a>
+				<a href="/admin/logs/history" role="tab" aria-selected={ shared.Tone(data.History, "true", "false") } class={ "inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none " + shared.Tone(data.History, "bg-[var(--ctp-blue)]/15 text-[var(--ctp-blue-ink)]", "text-[var(--ctp-body)] hover:bg-[var(--ctp-surface0)]/55 hover:text-[var(--ctp-text)]") }>
+					History archive
+				</a>
+			</div>
+			<div class="mt-4 flex min-w-0 flex-wrap items-center gap-1.5">
+				<span class="mr-0.5 shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]">Endpoints</span>
+				<span class={ shared.CodeChipClass }>/v1/chat/completions</span>
+				<span class={ shared.CodeChipClass }>/v1/messages</span>
+				<span class={ shared.CodeChipClass }>/v1beta</span>
+			</div>
+		</div>
+		<div class="flex flex-wrap items-center gap-2">
+			if data.History {
+				<span class="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/45 px-3 py-2 text-[11px] font-medium text-[var(--ctp-subtext1)]">
+					@shared.IconLogs("h-3.5 w-3.5")
+					<span>SQLite archive · 5,000 latest</span>
+				</span>
+			} else {
+				<span data-logs-updated class="font-mono text-[11px] text-[var(--ctp-muted)]" aria-live="off">Not updated yet</span>
+				<button type="button" data-logs-autorefresh aria-pressed="true" class={ shared.ButtonClass("", "min-h-[44px]") }>
+					@shared.IconRefresh("h-3.5 w-3.5")
+					<span data-logs-autorefresh-label>Auto-refresh · 2s</span>
+				</button>
+			}
+		</div>
+	</div>
+
+	<form action={ data.FormAction() } method="get" data-logs-filters class="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-mantle)]/35 p-2">
+		<input type="hidden" name="limit" value={ data.LimitValue() } data-logs-limit/>
+		<div class="grid w-full min-w-[220px] gap-1 sm:w-auto sm:flex-1">
+			<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-search">Search</label>
+			<div class="relative w-full">
+				@shared.IconSearch("pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ctp-muted)]")
+				<input id="logs-search" type="search" name="q" value={ data.Query } placeholder="Model, provider, route, request ID…" data-logs-filter="query" class={ shared.FieldInputClass("min-h-[44px] [padding-left:2.25rem] bg-[var(--ctp-crust)]/55") }/>
+			</div>
+		</div>
+		<div class="grid min-w-[160px] flex-1 gap-1 sm:w-auto sm:flex-none">
+			<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-provider">Provider</label>
+			<div class="relative flex items-center">
+				<select id="logs-provider" name="provider" data-logs-filter="provider" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[180px]">
+					<option value="all">All providers</option>
+					for _, provider := range data.Providers {
+						<option value={ provider } selected?={ provider == data.Provider }>{ provider }</option>
+					}
+				</select>
+				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			</div>
+		</div>
+		<div class="grid min-w-[140px] flex-1 gap-1 sm:w-auto sm:flex-none">
+			<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-protocol">Protocol</label>
+			<div class="relative flex items-center">
+				<select id="logs-protocol" name="protocol" data-logs-filter="protocol" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[140px]">
+					<option value="all" selected?={ data.Protocol == "" || data.Protocol == "all" }>All protocols</option>
+					<option value="openai" selected?={ data.Protocol == "openai" }>OpenAI</option>
+					<option value="anthropic" selected?={ data.Protocol == "anthropic" }>Anthropic</option>
+					<option value="gemini" selected?={ data.Protocol == "gemini" }>Gemini</option>
+				</select>
+				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			</div>
+		</div>
+		<div class="grid min-w-[140px] flex-1 gap-1 sm:w-auto sm:flex-none">
+			<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-status">Status</label>
+			<div class="relative flex items-center">
+				<select id="logs-status" name="status" data-logs-filter="status" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[135px]">
+					<option value="all" selected?={ data.Status == "" || data.Status == "all" }>All statuses</option>
+					<option value="pending" selected?={ data.Status == "pending" }>Pending</option>
+					<option value="success" selected?={ data.Status == "success" }>Success</option>
+					<option value="error" selected?={ data.Status == "error" }>Error</option>
+				</select>
+				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			</div>
+		</div>
+		<button type="submit" class={ shared.ButtonClass("primary", "min-h-[44px]") }>
+			@shared.IconFilter("h-3.5 w-3.5")
+			<span>Filter</span>
+		</button>
+		if data.Filtered() {
+			<a href={ data.ClearURL() } class={ shared.ButtonClass("ghost", "min-h-[44px]") }>
+				<span>Clear</span>
+			</a>
+		}
+	</form>
+
+	if !data.History {
+		<div data-logs-error class="hidden mb-4" role="alert">
+			<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ctp-yellow)]/35 bg-[var(--ctp-yellow)]/10 px-4 py-3">
+				<div class="flex min-w-0 items-start gap-2.5">
+					<span class="mt-1.5">@shared.Dot("warn", "")</span>
+					<div class="min-w-0">
+						<p class="text-xs font-semibold text-[var(--ctp-yellow-ink)]">Live updates disconnected</p>
+						<p class="mt-0.5 text-[11px] text-[var(--ctp-body)]">Showing the last loaded logs. Retry to reconnect before relying on freshness.</p>
+					</div>
+				</div>
+				<button type="button" data-logs-retry class={ shared.ButtonClass("", "min-h-[44px] px-3") }>
+					@shared.IconRefresh("h-3.5 w-3.5")
+					<span>Retry now</span>
+				</button>
+			</div>
+		</div>
+
+		<div data-logs-new-logs-wrapper class="mb-3 hidden">
+			<button type="button" data-logs-new-logs class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--ctp-blue)]/35 bg-[var(--ctp-blue)]/10 px-3 py-2.5 text-xs font-semibold text-[var(--ctp-blue-ink)] transition-colors hover:bg-[var(--ctp-blue)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none sm:w-auto">
+				@shared.IconActivity("h-3.5 w-3.5")
+				<span data-logs-new-logs-label>New logs available ↑</span>
+			</button>
+		</div>
+
+		<div id="logs-live" data-logs-live role="region" aria-label="Live request log">
+			@LivePanel(data)
+		</div>
+	} else {
+		<div data-logs-history-panel role="region" aria-label="Archived request log">
+			@LivePanel(data)
+		</div>
+	}
+
+	<div id="log-detail-drawer" class="fixed inset-0 z-[60] hidden" data-log-detail-drawer>
+		<div class="absolute inset-0 bg-black/55 backdrop-blur-[2px]" data-close-log-detail aria-hidden="true"></div>
+		<aside id="log-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="log-detail-title" tabindex="-1" data-log-detail-dialog class="absolute inset-y-0 right-0 flex h-full w-full max-w-[34rem] flex-col border-l border-[var(--ctp-surface0)] bg-[var(--ctp-base)] shadow-2xl shadow-black/40 focus:outline-none">
+			<div class="flex flex-none items-start justify-between gap-4 border-b border-[var(--ctp-surface0)]/60 px-5 py-4 sm:px-7">
+				<div class="min-w-0">
+					<div class={ shared.EyebrowClass }>Request details</div>
+					<h2 id="log-detail-title" class="mt-1 text-base font-semibold tracking-tight text-[var(--ctp-text)]">Route and provider trace</h2>
+				</div>
+				<button type="button" data-close-log-detail class={ shared.ButtonClass("ghost", "min-h-[44px] px-2.5 py-2") }>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+					Close
+				</button>
+			</div>
+			<div class="flex-1 overflow-y-auto px-5 py-5 sm:px-7" data-log-detail-body>
+				<p class="text-xs text-[var(--ctp-muted)]">Select a request to inspect its route plan.</p>
+			</div>
+		</aside>
+	</div>
+}
+
+templ LivePanel(data model.LogsData) {
+	<div data-logs-live-content>
+		<section class="grid gap-[var(--gap-grid-sm)] sm:grid-cols-2 xl:grid-cols-4" aria-label="Request log summary">
+			<div class={ shared.PanelClass(false, "p-[var(--space-card-sm)]") }>
+				<div class="flex items-start justify-between gap-3">
+					<div class="min-w-0">
+						<div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Total requests</div>
+						<div class="mt-2 font-mono text-2xl font-semibold leading-none text-[var(--ctp-text)]">{ data.Total }</div>
+						if data.History {
+							<div class="mt-1.5 text-[11px] text-[var(--ctp-muted)]">matching SQLite archive</div>
+						} else {
+							<div class="mt-1.5 text-[11px] text-[var(--ctp-muted)]">matching retained ring</div>
+						}
+					</div>
+					@shared.IconTile("blue") {
+						@shared.IconLogs("h-4 w-4")
+					}
+				</div>
+			</div>
+			<div class={ shared.PanelClass(false, "p-[var(--space-card-sm)]") }>
+				<div class="flex items-start justify-between gap-3">
+					<div class="min-w-0">
+						<div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Success rate</div>
+						<div class="mt-2 font-mono text-2xl font-semibold leading-none text-[var(--ctp-green-ink)]">{ data.SuccessRate }</div>
+						<div class="mt-1.5 text-[11px] text-[var(--ctp-muted)]">{ data.Success } succeeded · { data.Errors } failed</div>
+					</div>
+					@shared.IconTile("green") {
+						@shared.IconCheck("h-4 w-4")
+					}
+				</div>
+			</div>
+			<div class={ shared.PanelClass(false, "p-[var(--space-card-sm)]") }>
+				<div class="flex items-start justify-between gap-3">
+					<div class="min-w-0">
+						<div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">In flight</div>
+						<div class="mt-2 flex items-baseline gap-2 font-mono text-2xl font-semibold leading-none text-[var(--ctp-blue-ink)]"><span>{ data.Pending }</span><span class="text-xs font-normal text-[var(--ctp-muted)]">pending</span></div>
+						<div class="mt-1.5 text-[11px] text-[var(--ctp-muted)]">{ data.Fallbacks } fallback chains</div>
+					</div>
+					@shared.IconTile("purple") {
+						@shared.IconActivity("h-4 w-4")
+					}
+				</div>
+			</div>
+			<div class={ shared.PanelClass(false, "p-[var(--space-card-sm)]") }>
+				<div class="flex items-start justify-between gap-3">
+					<div class="min-w-0">
+						<div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Avg latency</div>
+						<div class="mt-2 font-mono text-2xl font-semibold leading-none text-[var(--ctp-text)]">{ data.AvgLatency }</div>
+						<div class="mt-1.5 text-[11px] text-[var(--ctp-muted)]">{ data.TotalBytes } transferred</div>
+					</div>
+					@shared.IconTile("yellow") {
+						@shared.IconTimer("h-4 w-4")
+					}
+				</div>
+			</div>
+		</section>
+
+		<section class={ shared.PanelClass(false, "mt-4 overflow-hidden") }>
+			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ctp-surface0)]/55 px-4 py-3.5">
+				<div class="flex min-w-0 items-center gap-2.5">
+					@shared.IconTile("blue") {
+						@shared.IconLogs("h-4 w-4")
+					}
+					<div class="min-w-0">
+						<h2 class="text-[13px] font-semibold tracking-tight text-[var(--ctp-text)]">Request stream</h2>
+						<p class="mt-0.5 text-xs text-[var(--ctp-muted)]">Newest first · requested model → route plan → upstream provider.</p>
+					</div>
+				</div>
+				<div class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+					if data.History {
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 px-2.5 py-1 text-[var(--ctp-subtext0)]">
+							Showing { data.RangeStart() }–{ data.RangeEnd() } of { data.Total }
+						</span>
+						if data.HasNewer() {
+							<a href={ data.HistoryURL(data.PrevOffset()) } class={ shared.ButtonClass("", "min-h-[44px] px-3 text-[11px]") }>
+								<span>← Newer</span>
+							</a>
+						}
+						if data.HasOlder() {
+							<a href={ data.HistoryURL(data.NextOffset()) } class={ shared.ButtonClass("", "min-h-[44px] px-3 text-[11px]") }>
+								<span>Older →</span>
+							</a>
+						}
+					} else {
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 px-2.5 py-1 text-[var(--ctp-subtext0)]">
+							Showing { len(data.Entries) } of { data.Total }
+						</span>
+						if data.CanLoadMore() {
+							<button type="button" data-logs-show-all class={ shared.ButtonClass("", "min-h-[44px] px-3 text-[11px]") }>
+								<span>Load more</span>
+							</button>
+						}
+					}
+					if data.Pending > 0 {
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 px-2.5 py-1 text-[var(--ctp-blue-ink)]">
+							@shared.Dot("info", "animate-pulse motion-reduce:animate-none")
+							{ data.Pending } in flight
+						</span>
+					}
+				</div>
+			</div>
+			if len(data.Entries) == 0 {
+				<div class="p-5">
+					@shared.EmptyState("border-[var(--ctp-surface1)]/80 bg-[var(--ctp-base)]/40") {
+						<div class="mx-auto flex max-w-md flex-col items-center gap-2">
+							@shared.IconTile("blue") {
+								@shared.IconLogs("h-4 w-4")
+							}
+							if data.Filtered() {
+								<p class="font-medium text-[var(--ctp-text)]">No requests match these filters.</p>
+								<p class="text-xs text-[var(--ctp-body)]">Clear or adjust the filters to see recent traffic.</p>
+							} else {
+								if data.History {
+									<p class="font-medium text-[var(--ctp-text)]">No archived requests yet.</p>
+									<p class="text-xs text-[var(--ctp-body)]">Gateway requests are saved to the SQLite archive as they complete.</p>
+								} else {
+									<p class="font-medium text-[var(--ctp-text)]">No requests logged yet.</p>
+									<p class="text-xs text-[var(--ctp-body)]">Send a request to <code class="font-mono text-[var(--ctp-subtext1)]">/v1/chat/completions</code>, <code class="font-mono text-[var(--ctp-subtext1)]">/v1/messages</code>, or <code class="font-mono text-[var(--ctp-subtext1)]">/v1beta</code> and it will appear here live.</p>
+								}
+							}
+						</div>
+					}
+				</div>
+			} else {
+				<div class="overflow-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/50 md:max-h-[70vh]" data-logs-scroll tabindex="0" aria-label="Request log rows, scrollable">
+					<table class="w-full min-w-[1040px] border-collapse text-left text-xs" data-logs-table>
+						<caption class="sr-only">Gateway request log showing endpoint, requested model, route plan, selected provider, status, and latency.</caption>
+						<thead class="sticky top-0 z-10 bg-[var(--ctp-mantle)]/95 text-[10px] uppercase tracking-[0.12em] text-[var(--ctp-muted)] backdrop-blur">
+							<tr class="border-b border-[var(--ctp-surface0)]/70">
+								<th scope="col" class="px-4 py-2.5 font-semibold">Time</th>
+								<th scope="col" class="px-4 py-2.5 font-semibold">Request</th>
+								<th scope="col" class="px-4 py-2.5 font-semibold">Model</th>
+								<th scope="col" class="px-4 py-2.5 font-semibold">Route</th>
+								<th scope="col" class="px-4 py-2.5 font-semibold">Provider</th>
+								<th scope="col" class="px-4 py-2.5 font-semibold">Status</th>
+								<th scope="col" class="px-4 py-2.5 text-right font-semibold">Latency</th>
+								<th scope="col" class="px-4 py-2.5 text-right font-semibold">Details</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, entry := range data.Entries {
+								@logRow(entry)
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
+	</div>
+}
+
+templ logRow(entry model.LogEntryView) {
+	<tr data-log-row data-log-id={ entry.ID } data-log-status={ entry.Status } class={ "border-b border-[var(--ctp-surface0)]/35 align-top transition-colors last:border-b-0 " + shared.Tone(entry.Status == "pending", "bg-[var(--ctp-blue)]/[0.035]", "hover:bg-[var(--ctp-surface0)]/10") }>
+		<td class="whitespace-nowrap px-4 py-2.5 align-top">
+			<div class="font-mono text-[11px] font-medium text-[var(--ctp-subtext1)]" title={ entry.Timestamp }>{ entry.Clock }</div>
+			<div class="mt-0.5 font-mono text-[10px] text-[var(--ctp-muted)]">{ entry.Date }</div>
+		</td>
+		<td class="px-4 py-2.5 align-top">
+			<div class="flex min-w-0 flex-col gap-1">
+				<code class="max-w-[220px] truncate font-mono text-[11px] font-semibold text-[var(--ctp-text)]" title={ entry.Endpoint }>{ entry.Endpoint }</code>
+				<div class="flex flex-wrap items-center gap-1">
+					@shared.Pill("px-2 py-0.5 text-[10px] uppercase") { { entry.Protocol } }
+					if entry.Source != "" {
+						@shared.Pill("border-[var(--ctp-lavender)]/30 bg-[var(--ctp-lavender)]/10 px-2 py-0.5 text-[10px] text-[var(--ctp-lavender-ink)]") { { entry.Source } }
+					}
+					if entry.Stream {
+						@shared.Pill("border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 px-2 py-0.5 text-[10px] text-[var(--ctp-green-ink)]") { SSE }
+					}
+				</div>
+				<span class="max-w-[200px] truncate font-mono text-[10px] text-[var(--ctp-muted)]" title={ entry.RequestID }>#{ entry.RequestID }</span>
+			</div>
+		</td>
+		<td class="px-4 py-2.5 align-top">
+			<div class="max-w-[220px] break-words font-mono text-xs font-medium text-[var(--ctp-text)]">{ entry.Model }</div>
+			if entry.UpstreamModel != "" && entry.UpstreamModel != entry.Model {
+				<div class="mt-1 flex items-center gap-1 text-[10px] text-[var(--ctp-muted)]">
+					<span aria-hidden="true">→</span>
+					<span class="break-words font-mono text-[var(--ctp-subtext0)]">{ entry.UpstreamModel }</span>
+				</div>
+			}
+			if entry.Error != "" {
+				<div class="mt-1 max-w-[220px] truncate text-[10px] text-[var(--ctp-red-ink)]" title={ entry.Error }>{ entry.Error }</div>
+			}
+		</td>
+		<td class="px-4 py-2.5 align-top">
+			if len(entry.Route) == 0 {
+				<span class="font-mono text-[11px] text-[var(--ctp-muted)]">—</span>
+			} else {
+				<div class="flex max-w-[280px] flex-wrap items-center gap-1.5" title={ entry.RouteChain() } aria-label={ "Route plan: " + entry.RouteChain() }>
+					for idx, attempt := range entry.VisibleRoute() {
+						if idx > 0 {
+							<span class="text-[var(--ctp-muted)]" aria-hidden="true">→</span>
+						}
+						<span class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/55 px-2 py-1 font-mono text-[10px] text-[var(--ctp-subtext0)]" title={ attempt.ProviderID + " · " + attempt.Protocol + " · " + attempt.Model }>
+							<span class="font-semibold text-[var(--ctp-text)]">{ attempt.ProviderID }</span>
+							<span class="text-[var(--ctp-muted)]">{ attempt.Model }</span>
+						</span>
+					}
+					if entry.HiddenRouteCount() > 0 {
+						<span class="inline-flex items-center rounded-lg border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-mantle)] px-2 py-1 font-mono text-[10px] font-semibold text-[var(--ctp-subtext0)]" title={ entry.RouteChain() }>+{ entry.HiddenRouteCount() } more</span>
+					}
+				</div>
+				if entry.Fallback {
+					<span class="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--ctp-yellow-ink)]">{ len(entry.Route) }-step fallback chain</span>
+				}
+			}
+		</td>
+		<td class="px-4 py-2.5 align-top">
+			if entry.ProviderID == "" {
+				<span class="font-mono text-[11px] text-[var(--ctp-muted)]">—</span>
+			} else {
+				<div class="flex max-w-[190px] flex-col gap-1">
+					<span class="inline-flex w-fit max-w-full items-center gap-1.5 rounded-lg border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 px-2 py-1 text-[11px] font-semibold text-[var(--ctp-blue-ink)]">
+						<span class="truncate">{ entry.ProviderID }</span>
+					</span>
+					<span class="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ctp-muted)]">{ entry.ProviderProtocol }</span>
+				</div>
+			}
+		</td>
+		<td class="px-4 py-2.5 align-top">
+			<div class="flex min-w-[104px] flex-col items-start gap-1">
+				<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold " + shared.Tone(entry.Status == "success", "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", shared.Tone(entry.Status == "error", "border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/10 text-[var(--ctp-red-ink)]", "border-[var(--ctp-blue)]/30 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]")) }>
+					@shared.Dot(shared.Tone(entry.Status == "success", "ok", shared.Tone(entry.Status == "error", "error", "info")), shared.Tone(entry.Status == "pending", "animate-pulse motion-reduce:animate-none", ""))
+					<span>{ entry.StatusLabel() }</span>
+				</span>
+				if entry.StatusCode != 0 {
+					<span class="font-mono text-[10px] text-[var(--ctp-muted)]">HTTP { entry.StatusCode }</span>
+				}
+			</div>
+		</td>
+		<td class="px-4 py-2.5 text-right align-top">
+			<div class="font-mono text-[11px] font-medium text-[var(--ctp-subtext1)]">{ entry.Duration }</div>
+			<div class="mt-1 font-mono text-[10px] text-[var(--ctp-muted)]">{ entry.Bytes }</div>
+		</td>
+		<td class="px-4 py-2.5 text-right align-top">
+			<button type="button" data-log-detail={ entry.ID } aria-label={ "View details for request " + entry.RequestID } class={ shared.ButtonClass("ghost", "min-h-[44px] min-w-[44px] px-2.5 py-1.5 text-[11px]") }>
+				View
+			</button>
+		</td>
+	</tr>
+}
+
+templ Detail(entry model.LogEntryView) {
+	<div data-log-detail-content class="grid gap-5">
+		<div class="flex flex-wrap items-center gap-2">
+			<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold " + shared.Tone(entry.Status == "success", "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", shared.Tone(entry.Status == "error", "border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/10 text-[var(--ctp-red-ink)]", "border-[var(--ctp-blue)]/30 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]")) }>
+				@shared.Dot(shared.Tone(entry.Status == "success", "ok", shared.Tone(entry.Status == "error", "error", "info")), shared.Tone(entry.Status == "pending", "animate-pulse motion-reduce:animate-none", ""))
+				<span>{ entry.StatusLabel() }</span>
+			</span>
+			if entry.StatusCode != 0 {
+				<span class={ shared.Pill("px-2.5 py-1 text-[10px]") }>HTTP { entry.StatusCode }</span>
+			}
+			<span class={ shared.Pill("px-2.5 py-1 text-[10px] uppercase") }>{ entry.Protocol }</span>
+			if entry.Stream {
+				<span class={ shared.Pill("border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 px-2.5 py-1 text-[10px] text-[var(--ctp-green-ink)]") }>SSE stream</span>
+			}
+			if entry.Source != "" {
+				<span class={ shared.Pill("border-[var(--ctp-lavender)]/30 bg-[var(--ctp-lavender)]/10 px-2.5 py-1 text-[10px] text-[var(--ctp-lavender-ink)]") }>{ entry.Source }</span>
+			}
+		</div>
+
+		<dl class="grid gap-2.5 sm:grid-cols-2">
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Request</dt>
+				<dd class="mt-1.5 break-all font-mono text-[11px] font-medium text-[var(--ctp-text)]">{ entry.Method } { entry.Endpoint }</dd>
+				<dd class="mt-1 break-all font-mono text-[10px] text-[var(--ctp-muted)]">#{ entry.RequestID }</dd>
+			</div>
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Timestamp</dt>
+				<dd class="mt-1.5 font-mono text-[11px] font-medium text-[var(--ctp-text)]">{ entry.Timestamp }</dd>
+				<dd class="mt-1 font-mono text-[10px] text-[var(--ctp-muted)]">local server time</dd>
+			</div>
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Requested model</dt>
+				<dd class="mt-1.5 break-words font-mono text-[11px] font-medium text-[var(--ctp-text)]">{ entry.Model }</dd>
+				if entry.UpstreamModel != "" && entry.UpstreamModel != entry.Model {
+					<dd class="mt-1 flex items-center gap-1 break-words font-mono text-[10px] text-[var(--ctp-subtext0)]">
+						<span aria-hidden="true">→</span>
+						<span>{ entry.UpstreamModel }</span>
+					</dd>
+				}
+			</div>
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Provider</dt>
+				if entry.ProviderID == "" {
+					<dd class="mt-1.5 font-mono text-[11px] text-[var(--ctp-muted)]">—</dd>
+				} else {
+					<dd class="mt-1.5 break-words font-mono text-[11px] font-semibold text-[var(--ctp-blue-ink)]">{ entry.ProviderID }</dd>
+					<dd class="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ctp-muted)]">{ entry.ProviderProtocol }</dd>
+				}
+			</div>
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3 sm:col-span-2">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Outcome</dt>
+				<dd class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[var(--ctp-subtext1)]">
+					<span>{ entry.Duration } latency</span>
+					<span class="text-[var(--ctp-muted)]">·</span>
+					<span>{ entry.Bytes } transferred</span>
+					<span class="text-[var(--ctp-muted)]">·</span>
+					<span>{ len(entry.Route) } route attempts</span>
+				</dd>
+			</div>
+		</dl>
+
+		<section class="min-w-0">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<h3 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext0)]">Route plan</h3>
+				if entry.Fallback {
+					<span class="inline-flex items-center gap-1 rounded-full border border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--ctp-yellow-ink)]">{ len(entry.Route) }-step fallback chain</span>
+				}
+			</div>
+			if len(entry.Route) == 0 {
+				<p class="mt-2 rounded-xl border border-dashed border-[var(--ctp-surface1)]/70 px-3 py-2.5 text-xs text-[var(--ctp-muted)]">No upstream route plan was resolved for this request.</p>
+			} else {
+				<ol class="mt-2.5 grid gap-1.5">
+					for idx, attempt := range entry.Route {
+						<li class="flex min-w-0 items-start gap-2.5 rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/30 px-3 py-2">
+							<span class="mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-md bg-[var(--ctp-surface0)]/70 font-mono text-[10px] font-semibold text-[var(--ctp-subtext1)]">{ idx + 1 }</span>
+							<div class="min-w-0 flex-1">
+								<div class="flex flex-wrap items-center gap-1.5">
+									<span class="break-all font-mono text-[11px] font-semibold text-[var(--ctp-text)]">{ attempt.ProviderID }</span>
+									if entry.ProviderID != "" && attempt.ProviderID == entry.ProviderID {
+										<span class="inline-flex items-center rounded-full border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-[var(--ctp-green-ink)]">Serving</span>
+									}
+								</div>
+								<div class="mt-0.5 break-all font-mono text-[10px] text-[var(--ctp-muted)]">{ attempt.Model } · { attempt.Protocol }</div>
+							</div>
+						</li>
+					}
+				</ol>
+			}
+		</section>
+
+		if entry.Error != "" {
+			<section class="min-w-0 rounded-xl border border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/10 p-3">
+				<h3 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-red-ink)]">Error</h3>
+				<p class="mt-1.5 break-words font-mono text-[11px] text-[var(--ctp-red-ink)]">{ entry.Error }</p>
+			</section>
+		}
+	</div>
+}

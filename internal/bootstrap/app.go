@@ -27,6 +27,7 @@ type App struct {
 	closeMu      sync.Mutex
 	catalogStore closer
 	mitmService  *usecase.MITMService
+	requestLogs  *usecase.RequestLogService
 }
 
 const defaultShutdownTimeout = 15 * time.Second
@@ -82,6 +83,11 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	anthropicTarget := protocolDefaultTarget(targets, defaults, "anthropic")
 	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
 
+	var logArchive usecase.RequestLogArchive
+	if catalogStore != nil {
+		logArchive = catalogStore
+	}
+	requestLogs := usecase.NewArchivedRequestLogService(logArchive)
 	bufferedUpstream := handler.NewClientWithBearerTokenResolver(config.DefaultAnthropicVersion, oauth.bearerTokens)
 	crossProtocol := handler.New(logger, bufferedUpstream, responseStateService(catalogStore))
 
@@ -91,19 +97,35 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		handler.NewRuntimeTranslator(crossProtocol),
 		handler.NewClientUpstream(bufferedUpstream),
 	)
-	openAI := handler.NewOpenAIHandler(router, openAIUpstream, realtimeBridge, crossProtocol).
-		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+	openAI := handler.WrapRequestLogging(
+		handler.NewOpenAIHandler(router, openAIUpstream, realtimeBridge, crossProtocol).
+			WithGateway(handler.NewGatewayServiceExecutor(gatewayService)),
+		provider.ProtocolOpenAI,
+		router,
+		requestLogs,
+	)
 
 	anthropicUpstream := handler.NewAnthropicProxyWithBearerTokenResolver(logger, config.DefaultAnthropicVersion, oauth.bearerTokens)
-	anthropicAPI := handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol).
-		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+	anthropicAPI := handler.WrapRequestLogging(
+		handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol).
+			WithGateway(handler.NewGatewayServiceExecutor(gatewayService)),
+		provider.ProtocolAnthropic,
+		router,
+		requestLogs,
+	)
 
 	geminiUpstream := handler.NewGeminiProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
-	geminiAPI := handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol).
-		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+	geminiAPI := handler.WrapRequestLogging(
+		handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol).
+			WithGateway(handler.NewGatewayServiceExecutor(gatewayService)),
+		provider.ProtocolGemini,
+		router,
+		requestLogs,
+	)
 
 	mitmService, err := resolveMITMService(context.Background(), cfg, catalogStore, logger, openAI, anthropicAPI, geminiAPI)
 	if err != nil {
+		_ = requestLogs.Close()
 		if catalogStore != nil {
 			_ = catalogStore.Close()
 		}
@@ -111,6 +133,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	}
 	if cfg.MITM.Enabled {
 		if err := mitmService.Start(context.Background()); err != nil {
+			_ = requestLogs.Close()
 			if catalogStore != nil {
 				_ = catalogStore.Close()
 			}
@@ -118,9 +141,10 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}
 	}
 
-	admin, err := resolveAdminHandler(cfg, snapshot, credentials, oauth, catalogStore, router, mitmService)
+	admin, err := resolveAdminHandlerWithLogs(cfg, snapshot, credentials, oauth, catalogStore, router, requestLogs, mitmService)
 	if err != nil {
 		_ = mitmService.Stop(context.Background())
+		_ = requestLogs.Close()
 		if catalogStore != nil {
 			_ = catalogStore.Close()
 		}
@@ -143,7 +167,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	if shutdownTimeout <= 0 {
 		shutdownTimeout = defaultShutdownTimeout
 	}
-	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, mitmService: mitmService, shutdownTimeout: shutdownTimeout}, nil
+	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, mitmService: mitmService, requestLogs: requestLogs, shutdownTimeout: shutdownTimeout}, nil
 }
 
 func (a *App) Run(ctx context.Context) (err error) {
@@ -192,11 +216,16 @@ func (a *App) Close() error {
 	a.closeMu.Lock()
 	store := a.catalogStore
 	mitmSvc := a.mitmService
+	logs := a.requestLogs
 	a.catalogStore = nil
 	a.mitmService = nil
+	a.requestLogs = nil
 	a.closeMu.Unlock()
 	if mitmSvc != nil {
 		_ = mitmSvc.Stop(context.Background())
+	}
+	if logs != nil {
+		_ = logs.Close()
 	}
 	if store == nil {
 		return nil

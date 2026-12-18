@@ -635,6 +635,7 @@ func (b *GeminiBridge) ServeOpenAIRealtimeToGemini(w http.ResponseWriter, r *htt
 	if target.EffectiveProtocol() != provider.ProtocolGemini {
 		return fmt.Errorf("realtime bridge target %q is not Gemini", target.ID)
 	}
+	noteRequestLogTarget(r.Context(), target)
 	upstreamURL, header, err := b.upstreamHandshake(r.Context(), target)
 	if err != nil {
 		return err
