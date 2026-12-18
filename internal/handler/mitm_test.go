@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -270,6 +271,104 @@ func (f *fakeMITMAdmin) TrustCert(context.Context) error                       {
 func (f *fakeMITMAdmin) EnableToolDNS(context.Context, domainmitm.Tool) error  { return nil }
 func (f *fakeMITMAdmin) DisableToolDNS(context.Context, domainmitm.Tool) error { return nil }
 func (f *fakeMITMAdmin) Tools() []domainmitm.ToolInfo                          { return domainmitm.AllTools() }
+
+func TestMITMAntigravityGzipSanitizationAndResponseShape(t *testing.T) {
+	var seenPath string
+	var seenInner []byte
+	var seenEncoding string
+	gemini := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenPath = r.URL.Path
+		seenEncoding = r.Header.Get("Content-Encoding")
+		seenInner, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"functionCall":{"id":"call_synthetic","name":"read_file","args":{"path":"a.go"}}}],"role":"model"},"finishReason":"STOP"}]}`))
+	})
+	h := NewMITMHandler(MITMOptions{
+		Gemini: gemini,
+		Aliases: func(tool domainmitm.Tool) map[string]string {
+			return map[string]string{"gemini-3.8-flash-medium": "mapped-route"}
+		},
+	})
+	payload := []byte(`{
+		"project":"p1","model":"gemini-3.8-flash-medium","userAgent":"antigravity","requestType":"agent",
+		"metadata":{"ideName":"Antigravity","ideVersion":"2.41.3"},
+		"request":{
+			"contents":[
+				{"role":"user","parts":[{"text":"read"}]},
+				{"role":"model","parts":[{"thought":true,"text":"thinking","thoughtSignature":"sig"},{"functionCall":{"name":"read_file","args":{"path":"a.go"}},"thoughtSignature":"sig2"}]},
+				{"role":"user","parts":[{"functionResponse":{"name":"read_file","response":{"result":"ok"}}}]}
+			],
+			"tools":[{"functionDeclarations":[{"name":"read_file","parameters":{"type":"OBJECT","enumDescriptions":["x"],"properties":{"path":{"type":"STRING"}}}}]}],
+			"toolConfig":{"functionCallingConfig":{"mode":"VALIDATED"}},
+			"generationConfig":{"thinkingLevel":"high","thinkingConfig":{"thinkingLevel":"high","includeThoughts":true}}
+		},
+		"sessionId":"sess-1",
+		"safetySettings":[{"category":"HARM_CATEGORY_HATE_SPEECH","threshold":"OFF"}]
+	}`)
+	var compressed bytes.Buffer
+	zw := gzip.NewWriter(&compressed)
+	_, _ = zw.Write(payload)
+	_ = zw.Close()
+	req := httptest.NewRequest(http.MethodPost, "https://daily-cloudcode-pa.googleapis.com/v1internal:generateContent", &compressed)
+	req.Host = "daily-cloudcode-pa.googleapis.com"
+	req.Header.Set("Content-Encoding", "gzip")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer secret")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if seenPath != "/v1beta/models/mapped-route:generateContent" {
+		t.Fatalf("path = %q", seenPath)
+	}
+	if seenEncoding != "" {
+		t.Fatalf("upstream Content-Encoding = %q, want empty", seenEncoding)
+	}
+	var inner map[string]any
+	if err := json.Unmarshal(seenInner, &inner); err != nil {
+		t.Fatalf("inner body is not JSON: %v (%s)", err, seenInner)
+	}
+	if _, ok := inner["sessionId"]; ok {
+		t.Fatalf("inner body leaked sessionId: %s", seenInner)
+	}
+	if _, ok := inner["safetySettings"]; ok {
+		t.Fatalf("inner body leaked safetySettings: %s", seenInner)
+	}
+	toolConfig, _ := inner["toolConfig"].(map[string]any)
+	fcc, _ := toolConfig["functionCallingConfig"].(map[string]any)
+	if fcc["mode"] != "AUTO" {
+		t.Fatalf("tool mode = %v, want AUTO", fcc["mode"])
+	}
+	contents, _ := inner["contents"].([]any)
+	if len(contents) != 3 {
+		t.Fatalf("contents len = %d, want 3", len(contents))
+	}
+	modelContent, _ := contents[1].(map[string]any)
+	modelParts, _ := modelContent["parts"].([]any)
+	if len(modelParts) != 1 {
+		t.Fatalf("model parts len = %d, want thought part stripped", len(modelParts))
+	}
+	callPart, _ := modelParts[0].(map[string]any)
+	call, _ := callPart["functionCall"].(map[string]any)
+	if _, hasSignature := callPart["thoughtSignature"]; hasSignature {
+		t.Fatalf("functionCall part kept thoughtSignature: %v", callPart)
+	}
+	responseContent, _ := contents[2].(map[string]any)
+	responseParts, _ := responseContent["parts"].([]any)
+	responsePart, _ := responseParts[0].(map[string]any)
+	functionResponse, _ := responsePart["functionResponse"].(map[string]any)
+	if call["id"] == "" || functionResponse["id"] != call["id"] {
+		t.Fatalf("tool ids not paired: call=%v response=%v", call, functionResponse)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `"response":`) || !strings.Contains(body, `"finishReason":"STOP"`) {
+		t.Fatalf("response not wrapped as expected: %s", body)
+	}
+	if strings.Contains(body, `"id":"call_synthetic"`) {
+		t.Fatalf("response functionCall id should be stripped: %s", body)
+	}
+}
 
 func TestAdminMITMAliasesAndRootCADownload(t *testing.T) {
 	certFile := filepath.Join(t.TempDir(), "rootCA.crt")
