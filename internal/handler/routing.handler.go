@@ -1128,6 +1128,9 @@ func anthropicMessagesToGeminiRequest(model string, body []byte) (dto.UpstreamRe
 }
 
 func geminiGenerateContentToOpenAIRequest(model, operation string, body []byte) (dto.UpstreamRequest, error) {
+	if !isGeminiChatOperation(operation) {
+		return dto.UpstreamRequest{}, unsupportedOp(provider.ProtocolGemini, provider.ProtocolOpenAI, operation)
+	}
 	request, err := DecodeGenerateContentRequest(body)
 	if err != nil {
 		return dto.UpstreamRequest{}, llm.WrapRequest(err)
@@ -1137,23 +1140,11 @@ func geminiGenerateContentToOpenAIRequest(model, operation string, body []byte) 
 	if err != nil {
 		return dto.UpstreamRequest{}, err
 	}
-	switch {
-	case operation == "/v1/chat/completions" || isGeminiChatOperation(operation):
-		request, err = translate.GeminiToOpenAIRequest(request)
-		if err != nil {
-			return dto.UpstreamRequest{}, err
-		}
-		encoded, err := EncodeChatRequest(request)
-		if err != nil {
-			return dto.UpstreamRequest{}, llm.WrapRequest(err)
-		}
-		return dto.UpstreamRequest{Method: "POST", Path: "/v1/chat/completions", Body: encoded}, nil
-	default:
-		// Responses-targeted Gemini translation flows through the Responses
-		// runtime (state resolution + translate.GeminiToResponsesResponse); the adapter
-		// only supports the chat path without state. Reject explicitly.
-		return dto.UpstreamRequest{}, unsupportedOp(provider.ProtocolGemini, provider.ProtocolOpenAI, operation)
+	encoded, err := EncodeChatRequest(request)
+	if err != nil {
+		return dto.UpstreamRequest{}, llm.WrapRequest(err)
 	}
+	return dto.UpstreamRequest{Method: "POST", Path: "/v1/chat/completions", Body: encoded}, nil
 }
 
 func geminiGenerateContentToAnthropicRequest(model, operation string, body []byte) (dto.UpstreamRequest, error) {
@@ -1175,7 +1166,10 @@ func geminiGenerateContentToAnthropicRequest(model, operation string, body []byt
 }
 
 func isGeminiChatOperation(operation string) bool {
-	return operation == "generateContent" || operation == "streamGenerateContent"
+	if operation == "generateContent" || operation == "streamGenerateContent" {
+		return true
+	}
+	return strings.Contains(operation, ":generateContent") || strings.Contains(operation, ":streamGenerateContent")
 }
 
 func anthropicToOpenAIResponse(operation string, body []byte) ([]byte, error) {
