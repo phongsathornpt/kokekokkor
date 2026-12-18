@@ -9,6 +9,7 @@ type ProviderView struct {
 	OAuthAvailable bool
 	OAuthConnected bool
 	OAuthDevice    bool
+	OAuthEmail     string
 	APIKey         bool
 }
 
@@ -57,6 +58,16 @@ func (d ProvidersData) OAuthCount() int {
 		}
 	}
 	return count
+}
+
+// HasOAuthProviders reports whether any provider exposes OAuth controls.
+func (d ProvidersData) HasOAuthProviders() bool {
+	for _, p := range d.Providers {
+		if p.OAuthAvailable {
+			return true
+		}
+	}
+	return false
 }
 
 // DeviceOAuthView is the HTMX partial shown during a device-code login.

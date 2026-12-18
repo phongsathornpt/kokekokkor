@@ -33,7 +33,7 @@ templ Page(data model.RoutesData) {
 									}
 							}
 							<div>
-								<div class="text-[11px] text-[var(--ctp-muted)]">Default provider</div>
+								<div class="text-xs text-[var(--ctp-muted)]">Default provider</div>
 								<div class="mt-0.5 flex items-center gap-2">
 									@shared.Pill("uppercase tracking-[0.08em]") { { d.Protocol } }
 									<strong class="text-sm text-[var(--ctp-text)]">
@@ -54,7 +54,7 @@ templ Page(data model.RoutesData) {
 							<label class="sr-only" for={ "default-" + d.Protocol }>Default provider for { d.Protocol }</label>
 							<input id={ "default-" + d.Protocol } list="provider-id-options" class={ shared.FieldInputClass("min-w-[110px] flex-1") } name="provider_id" value={ d.ProviderID } placeholder="provider id"/>
 							@shared.Spinner("working")
-							@shared.Button("primary", "px-3 py-2") { Apply }
+							@shared.Button("", "px-3 py-2") { Apply }
 						</form>
 					}
 				</div>
@@ -71,7 +71,7 @@ templ Page(data model.RoutesData) {
 			<div class="flex w-full items-center gap-2 sm:w-auto">
 				<label class="sr-only" for="route-search">Search model routes</label>
 				<input id="route-search" type="search" data-filter-search="routes" placeholder="Search routes..." class={ shared.FieldInputClass("w-full sm:w-[200px]") }/>
-				<span class="shrink-0 whitespace-nowrap text-[11px] text-[var(--ctp-muted)]" data-filter-count="routes">{ len(data.Routes) } routes</span>
+				<span class="shrink-0 whitespace-nowrap text-xs text-[var(--ctp-muted)]" data-filter-count="routes">{ len(data.Routes) } routes</span>
 			</div>
 		</div>
 		<div class="grid gap-[var(--gap-grid-sm)]">
@@ -88,7 +88,7 @@ templ Page(data model.RoutesData) {
 									@shared.IconRoutes("h-4 w-4")
 								}
 								<div>
-									<div class="text-[11px] text-[var(--ctp-muted)]">Model route</div>
+									<div class="text-xs text-[var(--ctp-muted)]">Model route</div>
 									<strong class="font-mono text-sm font-semibold text-[var(--ctp-text)]">{ r.Model }</strong>
 								</div>
 							</div>
@@ -106,7 +106,7 @@ templ Page(data model.RoutesData) {
 									<label class="sr-only" for={ "route-targets-" + r.Model }>Targets for { r.Model }</label>
 									<input id={ "route-targets-" + r.Model } class={ shared.FieldInputClass("min-w-[110px] flex-1") } name="targets" value={ r.TargetSpec } aria-label="route targets"/>
 									@shared.Spinner("working")
-									@shared.Button("primary", "px-3 py-2") { Apply }
+									@shared.Button("", "px-3 py-2") { Apply }
 								</form>
 								<form class="flex items-center gap-1.5" hx-post="/admin/routes/delete" hx-confirm={ "Delete route " + r.Model + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
 									@shared.CSRF(data.CSRF)
@@ -121,15 +121,15 @@ templ Page(data model.RoutesData) {
 			}
 		</div>
 		if data.Editable {
-			<details class={ shared.PanelClass(false, "group mt-6 p-[var(--space-card)]") } open>
+			<details class={ shared.PanelClass(false, "group mt-6 p-[var(--space-card)]") }>
 				<summary class="flex items-center justify-between gap-[var(--space-card-sm)]">
 					<span>
-						<span class="block text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext1)]">Add route</span>
-						<span class="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--ctp-muted)]">Define a model alias with an ordered failover chain.</span>
+						<span class="block text-sm font-semibold text-[var(--ctp-text)]">Add route</span>
+						<span class="mt-1 block text-xs font-normal normal-case tracking-normal text-[var(--ctp-muted)]">Define a model alias with an ordered failover chain.</span>
 					</span>
 					@shared.IconChevron("h-4 w-4 text-[var(--ctp-muted)] transition-transform group-open:rotate-180")
 				</summary>
-				<p class="mt-3 text-[11px] text-[var(--ctp-muted)]">Format: <code class="font-mono text-[var(--ctp-subtext1)]">provider</code> or <code class="font-mono text-[var(--ctp-subtext1)]">provider:model</code>, ordered and separated by commas.</p>
+				<p class="mt-3 text-xs text-[var(--ctp-muted)]">Format: <code class="font-mono text-[var(--ctp-subtext1)]">provider</code> or <code class="font-mono text-[var(--ctp-subtext1)]">provider:model</code>, ordered and separated by commas.</p>
 				<form class="mt-3 grid gap-[var(--gap-grid-sm)] sm:grid-cols-3 lg:items-end" hx-post="/admin/routes" hx-target="#admin-alerts" hx-swap="innerHTML">
 					@shared.CSRF(data.CSRF)
 					<label class={ shared.FieldLabelClass }>Model alias

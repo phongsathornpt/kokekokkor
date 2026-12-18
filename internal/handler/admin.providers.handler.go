@@ -20,11 +20,13 @@ func (h *manageableAdminHandler) buildProviderViews(ctx context.Context, snapsho
 	for _, item := range snapshot.Providers {
 		_, oauthAvailable := h.oauthProviders[item.ID]
 		connected := false
+		oauthEmail := ""
 		if oauthAvailable && h.tokens != nil {
-			_, err := h.tokens.Get(ctx, item.ID)
+			tokens, err := h.tokens.Get(ctx, item.ID)
 			switch {
 			case err == nil:
 				connected = true
+				oauthEmail = tokens.Email
 			case errors.Is(err, ErrTokenNotFound):
 			default:
 				return nil, err
@@ -42,6 +44,7 @@ func (h *manageableAdminHandler) buildProviderViews(ctx context.Context, snapsho
 			OAuthAvailable: oauthAvailable,
 			OAuthConnected: connected,
 			OAuthDevice:    oauthAvailable && h.deviceOAuth != nil && h.deviceOAuth.Supports(item.ID),
+			OAuthEmail:     oauthEmail,
 			APIKey:         apiKey,
 		})
 	}

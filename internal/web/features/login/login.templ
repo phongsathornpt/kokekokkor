@@ -34,7 +34,7 @@ templ Page(data model.LoginData) {
 						</span>
 						<span>
 							<span class="block text-base font-semibold tracking-[-.02em] text-[var(--ctp-text)]">kokekokkor</span>
-							<span class="mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[var(--ctp-muted)]">Gateway administration</span>
+							<span class="mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[var(--ctp-subtext1)]">Gateway administration</span>
 						</span>
 					</div>
 
@@ -59,7 +59,7 @@ templ Page(data model.LoginData) {
 					</div>
 
 					<div class="relative flex flex-wrap gap-x-5 gap-y-2 text-[.7rem] text-[var(--ctp-muted)]">
-						<span class="inline-flex items-center gap-[.45rem]">@shared.Dot("ok", "")<span>Local control plane</span></span>
+						<span class="inline-flex items-center gap-[.45rem]">@shared.Dot("info", "")<span>Local control plane</span></span>
 						<span>Embedded assets · no external requests</span>
 					</div>
 				</section>
@@ -75,7 +75,7 @@ templ Page(data model.LoginData) {
 							</span>
 							<span>
 								<span class="block text-base font-semibold tracking-[-.02em] text-[var(--ctp-text)]">kokekokkor</span>
-								<span class="mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[var(--ctp-muted)]">Gateway administration</span>
+								<span class="mt-[.1rem] block text-[.7rem] uppercase tracking-[0.14em] text-[var(--ctp-subtext1)]">Gateway administration</span>
 							</span>
 						</div>
 
@@ -86,16 +86,16 @@ templ Page(data model.LoginData) {
 								<p class="mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[var(--ctp-body)]">Choose a password for the admin dashboard. It is stored locally and remembered for future sign-ins.</p>
 							</div>
 
-							<form method="post" action="/admin/setup" class="grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] bg-gradient-to-b from-[var(--ctp-surface0)]/45 to-[var(--ctp-mantle)]/30 p-6 shadow-[0_30px_70px_-30px_rgba(17,17,27,0.85),inset_0_1px_0_rgba(205,214,244,0.05)]">
+							<form method="post" action="/admin/setup" class="grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] p-6 shadow-[0_18px_45px_-30px_rgba(17,17,27,0.65)]">
 								<div class="grid gap-2">
-									<label for="admin-password" class="text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">New password</label>
+									<label for="admin-password" class="text-xs font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">New password</label>
 									<span class="relative flex items-center">
 										<input id="admin-password" type="password" name="password" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required autofocus class="h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15"/>
 										<button type="button" data-toggle-password="admin-password" aria-pressed="false" class="absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Show</button>
 									</span>
 								</div>
 								<div class="grid gap-2">
-									<label for="admin-password-confirm" class="text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">Confirm password</label>
+									<label for="admin-password-confirm" class="text-xs font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">Confirm password</label>
 									<input id="admin-password-confirm" type="password" name="confirm_password" placeholder="Repeat password" minlength="8" autocomplete="new-password" required class="h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15"/>
 								</div>
 								if data.Message != "" {
@@ -118,9 +118,9 @@ templ Page(data model.LoginData) {
 								<p class="mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[var(--ctp-body)]">Enter your gateway admin password to manage providers, routes, and MITM.</p>
 							</div>
 
-							<form method="post" action="/admin/login" class="grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] bg-gradient-to-b from-[var(--ctp-surface0)]/45 to-[var(--ctp-mantle)]/30 p-6 shadow-[0_30px_70px_-30px_rgba(17,17,27,0.85),inset_0_1px_0_rgba(205,214,244,0.05)]">
+							<form method="post" action="/admin/login" class="grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] p-6 shadow-[0_18px_45px_-30px_rgba(17,17,27,0.65)]">
 								<div class="grid gap-2">
-									<label for="admin-password" class="text-[.7rem] font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">Password</label>
+									<label for="admin-password" class="text-xs font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">Password</label>
 									<span class="relative flex items-center">
 										<input id="admin-password" type="password" name="password" placeholder="Enter admin password" autocomplete="current-password" required autofocus class="h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15"/>
 										<button type="button" data-toggle-password="admin-password" aria-pressed="false" class="absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Show</button>

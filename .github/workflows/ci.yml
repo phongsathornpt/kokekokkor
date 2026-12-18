@@ -17,6 +17,10 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: true
+      - name: Install templ
+        run: go install github.com/a-h/templ/cmd/templ@v0.3.1070
+      - name: Generate templ
+        run: make templ
       - name: Modules
         run: |
           go mod tidy -diff

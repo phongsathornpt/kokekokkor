@@ -6,14 +6,14 @@ package shared
 
 const (
 	EyebrowClass         = "text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ctp-blue-ink)]"
-	FieldLabelClass      = "grid gap-[.35rem] text-[11px] font-medium text-[var(--ctp-body)]"
-	CodeChipClass        = "inline-flex items-center rounded-lg border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-[.55rem] py-[.24rem] font-mono text-[11px] leading-[1.35] text-[var(--ctp-subtext1)] [overflow-wrap:anywhere]"
+	FieldLabelClass      = "grid gap-[.4rem] text-xs font-medium text-[var(--ctp-body)]"
+	CodeChipClass        = "inline-flex items-center rounded-md border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)] px-[.6rem] py-[.28rem] font-mono text-xs leading-[1.35] text-[var(--ctp-subtext1)] [overflow-wrap:anywhere]"
 	BrandMarkClass       = "inline-flex items-center justify-center border border-[var(--ctp-blue)]/30 bg-[radial-gradient(circle_at_30%_20%,rgba(137,180,250,0.35),rgba(24,24,37,0.9))] text-[var(--ctp-blue-ink)] shadow-[inset_0_1px_0_rgba(205,214,244,0.08)]"
 	EmptyStateClass      = "rounded-xl border border-dashed border-[var(--ctp-surface1)] p-6 text-center text-sm text-[var(--ctp-body)]"
-	EmptyStateSmallClass = "rounded-lg border border-dashed border-[var(--ctp-surface1)]/70 px-2.5 py-2 text-[11px] text-[var(--ctp-muted)]"
+	EmptyStateSmallClass = "rounded-lg border border-dashed border-[var(--ctp-surface1)]/70 px-3 py-2.5 text-xs text-[var(--ctp-muted)]"
 	InputClass           = "min-w-0 w-full rounded-[10px] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-[var(--control-px)] py-[var(--control-py)] text-[13px] leading-[1.35] text-[var(--ctp-text)] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:outline-none focus:ring-[3px] focus:ring-[var(--ctp-blue)]/20"
 	SpinnerClass         = "htmx-indicator hidden h-3 w-3 animate-spin rounded-full border-2 border-[var(--ctp-surface1)] border-t-[var(--ctp-blue)] [&.htmx-request]:inline-flex [.htmx-request_&]:inline-flex motion-reduce:animate-none"
-	BodyClass            = "min-h-[100dvh] bg-[var(--ctp-crust)] bg-[radial-gradient(ellipse_65%_40%_at_18%_-8%,rgba(137,180,250,0.10),transparent_62%)] text-[var(--ctp-text)] antialiased selection:bg-[var(--ctp-blue)]/30 selection:text-[var(--ctp-text)]"
+	BodyClass            = "min-h-[100dvh] bg-[var(--ctp-crust)] bg-[radial-gradient(ellipse_65%_40%_at_18%_-8%,rgba(137,180,250,0.10),transparent_62%)] font-sans text-[var(--ctp-text)] antialiased selection:bg-[var(--ctp-blue)]/30 selection:text-[var(--ctp-text)]"
 )
 
 // Tone picks between two class/tone tokens based on a condition.
@@ -32,11 +32,11 @@ func FieldInputClass(extra string) string {
 	return InputClass + " " + extra
 }
 
-// PanelClass returns the shared panel surface; interactive adds hover lift.
+// PanelClass returns the shared panel surface; interactive adds a quiet hover state.
 func PanelClass(interactive bool, extra string) string {
-	base := "min-w-0 rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] bg-gradient-to-b from-[var(--ctp-surface0)]/40 to-[var(--ctp-base)] shadow-[inset_0_1px_0_rgba(205,214,244,0.04)]"
+	base := "min-w-0 rounded-2xl border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-base)]/65"
 	if interactive {
-		base += " transition-[border-color,transform,background-color] duration-200 hover:-translate-y-px hover:border-[var(--ctp-surface1)]"
+		base += " transition-[border-color,background-color] duration-150 hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-base)]/85"
 	}
 	if extra == "" {
 		return base
@@ -49,7 +49,7 @@ func ButtonClass(variant, extra string) string {
 	base := "inline-flex items-center justify-center gap-[.45rem] rounded-[10px] border px-[var(--control-px)] py-[var(--control-py)] text-xs leading-[1.1] font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:scale-[.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none"
 	switch variant {
 	case "primary":
-		base += " border-[var(--ctp-accent-from)] bg-gradient-to-b from-[var(--ctp-accent-from)] to-[var(--ctp-accent-to)] text-[var(--ctp-on-accent)] shadow-[0_8px_20px_-10px_rgba(137,180,250,0.55)] hover:border-[var(--ctp-accent-hover-from)] hover:from-[var(--ctp-accent-hover-from)] hover:to-[var(--ctp-accent-hover-to)] hover:text-[var(--ctp-on-accent)]"
+		base += " border-[var(--ctp-accent-from)] bg-gradient-to-b from-[var(--ctp-accent-from)] to-[var(--ctp-accent-to)] text-[var(--ctp-on-accent)] shadow-[0_2px_10px_-6px_rgba(137,180,250,0.45)] hover:border-[var(--ctp-accent-hover-from)] hover:from-[var(--ctp-accent-hover-from)] hover:to-[var(--ctp-accent-hover-to)] hover:text-[var(--ctp-on-accent)]"
 	case "light":
 		base += " border-[var(--ctp-lavender)] bg-[var(--ctp-lavender)] text-[var(--ctp-light-fg)] hover:border-[var(--ctp-text)] hover:bg-[var(--ctp-text)] hover:text-[var(--ctp-crust)]"
 	case "danger":
@@ -83,11 +83,13 @@ func DotClass(tone, extra string) string {
 	base := "h-2 w-2 flex-none rounded-full"
 	switch tone {
 	case "ok":
-		base += " bg-[var(--ctp-green)] shadow-[0_0_8px_rgba(166,227,161,0.45)]"
+		base += " bg-[var(--ctp-green-ink)] shadow-[0_0_6px_rgba(166,227,161,0.35)]"
 	case "warn":
-		base += " bg-[var(--ctp-yellow)] shadow-[0_0_8px_rgba(249,226,175,0.4)]"
+		base += " bg-[var(--ctp-yellow-ink)] shadow-[0_0_6px_rgba(249,226,175,0.3)]"
+	case "info":
+		base += " bg-[var(--ctp-blue-ink)] shadow-[0_0_6px_rgba(137,180,250,0.3)]"
 	default:
-		base += " bg-[var(--ctp-surface2)]"
+		base += " bg-[var(--ctp-muted)]"
 	}
 	if extra == "" {
 		return base

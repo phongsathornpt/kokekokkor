@@ -16,7 +16,7 @@ templ Page(data model.DiagnosticsData) {
 					}
 					<div>
 						<h2 class="text-sm font-semibold text-[var(--ctp-text)]">Gateway Runtime</h2>
-						<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Build version, toolchain, and storage mode.</p>
+						<p class="mt-0.5 text-xs text-[var(--ctp-muted)]">Build version, toolchain, and storage mode.</p>
 					</div>
 				</div>
 				<dl class="mt-5 grid gap-2.5 text-xs">
@@ -57,7 +57,7 @@ templ Page(data model.DiagnosticsData) {
 					}
 					<div>
 						<h2 class="text-sm font-semibold text-[var(--ctp-text)]">MITM Certificate &amp; Privilege</h2>
-						<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Root CA path, listener address, and fingerprint.</p>
+						<p class="mt-0.5 text-xs text-[var(--ctp-muted)]">Root CA path, listener address, and fingerprint.</p>
 					</div>
 				</div>
 				<dl class="mt-5 grid gap-2.5 text-xs">
@@ -114,7 +114,7 @@ templ Page(data model.DiagnosticsData) {
 				}
 				<div>
 					<h2 class="text-sm font-semibold text-[var(--ctp-text)]">Recent MITM Debug Dumps</h2>
-					<p class="mt-0.5 text-[11px] text-[var(--ctp-muted)]">Populated when <code class="break-words font-mono text-[var(--ctp-subtext1)]">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p>
+					<p class="mt-0.5 text-xs text-[var(--ctp-muted)]">Populated when <code class="break-words font-mono text-[var(--ctp-subtext1)]">KOKEKOKKOR_MITM_DEBUG_DUMP=true</code> is enabled.</p>
 				</div>
 			</div>
 			<div class="mt-5 grid gap-2">
@@ -126,7 +126,7 @@ templ Page(data model.DiagnosticsData) {
 					for _, dump := range data.Dumps {
 						<details class="group rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/50 p-3">
 							<summary class="flex items-center justify-between font-mono text-xs text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden"><span>{ dump.Name }</span><span class="text-[var(--ctp-muted)]">{ dump.Size } B</span></summary>
-							<pre class="mt-2 overflow-x-auto text-[11px] text-[var(--ctp-body)]">{ dump.Preview }</pre>
+							<pre class="mt-2 overflow-x-auto text-xs text-[var(--ctp-body)]">{ dump.Preview }</pre>
 						</details>
 					}
 				}

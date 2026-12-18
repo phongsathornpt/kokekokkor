@@ -162,7 +162,7 @@ make api-lint  # validate docs/openapi.yaml
 make api-docs  # render docs/api.html
 ```
 
-Generated `*_templ.go` files are committed; run `make templ` after editing any `.templ` file. Playwright tests live in `test/e2e`.
+Generated `*_templ.go` files are gitignored; run `make templ` (or any `make` build/test target, which generates them first) after editing any `.templ` file. Playwright tests live in `test/e2e`.
 
 ## Contributing
 

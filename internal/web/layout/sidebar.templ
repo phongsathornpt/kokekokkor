@@ -14,7 +14,7 @@ templ Sidebar(chrome model.Chrome) {
 				</span>
 				<span class="min-w-0 flex-1">
 					<span class="block text-[15px] font-semibold tracking-tight text-[var(--ctp-text)]">kokekokkor</span>
-					<span class="mt-0.5 block truncate whitespace-nowrap text-[10px] uppercase tracking-[0.04em] text-[var(--ctp-muted)]">Gateway administration</span>
+					<span class="mt-0.5 block truncate whitespace-nowrap text-[10px] uppercase tracking-[0.03em] text-[var(--ctp-muted)]">Gateway administration</span>
 				</span>
 			</a>
 
@@ -27,7 +27,7 @@ templ Sidebar(chrome model.Chrome) {
 templ SidebarNav(chrome model.Chrome) {
 	<nav class="flex-1 overflow-y-auto px-3 pb-3" hx-boost="true" hx-push-url="true" aria-label="Admin sections">
 		for idx, group := range NavGroups(chrome) {
-			<div class={ "px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ctp-muted)] " + shared.Tone(idx == 0, "pt-5", "pt-6") }>{ group.Label }</div>
+			<div class={ "px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ctp-muted)] " + shared.Tone(idx == 0, "pt-5", "pt-6") }>{ group.Label }</div>
 			<div class="grid gap-1.5">
 				for _, item := range group.Items {
 					<a href={ item.Href } class={ shared.NavLinkClass(item.Current) }
@@ -68,8 +68,8 @@ templ SidebarFooter(chrome model.Chrome) {
 					@shared.IconLock("h-4 w-4")
 				</span>
 				<div class="min-w-0">
-					<div class="text-[11px] font-semibold text-[var(--ctp-subtext1)]">Secrets stay sealed</div>
-					<div class="mt-0.5 text-[10px] leading-snug text-[var(--ctp-muted)]">Never rendered in the UI.</div>
+					<div class="text-xs font-semibold text-[var(--ctp-subtext1)]">Secrets stay sealed</div>
+					<div class="mt-0.5 text-[11px] leading-snug text-[var(--ctp-muted)]">Never rendered in the UI.</div>
 				</div>
 			</div>
 		</div>

@@ -7,34 +7,34 @@ TEMPL ?= $(shell which templ 2>/dev/null || echo $(HOME)/go/bin/templ)
 templ:
 	$(TEMPL) generate -path ./internal/web
 
-run:
+run: templ
 	go run ./cmd/kokekokkor
 
-dev:
+dev: templ
 	air -c .air.toml
 
-test:
+test: templ
 	go test ./...
 
-race:
+race: templ
 	go test -race ./...
 
 # Wire decoders live in internal/handler; Go runs one fuzz target per package
 # per invocation, so each target gets its own go test call.
 FUZZ_PKG := ./internal/handler
 
-fuzz:
+fuzz: templ
 	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecode$$' -fuzztime=$(FUZZ_TIME)
 	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeChatRequest$$' -fuzztime=$(FUZZ_TIME)
 	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeMessagesRequest$$' -fuzztime=$(FUZZ_TIME)
 	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeGenerateContentRequest$$' -fuzztime=$(FUZZ_TIME)
 	go test $(FUZZ_PKG) -run='^$$' -fuzz='^FuzzDecodeResponsesRequest$$' -fuzztime=$(FUZZ_TIME)
 
-modcheck:
+modcheck: templ
 	go mod tidy -diff
 	go mod verify
 
-vet:
+vet: templ
 	go vet ./...
 
 # staticcheck is pinned so a release cannot start failing CI on its own. The
@@ -42,7 +42,7 @@ vet:
 # set. See the ST1005 note in that file for the one exemption.
 STATICCHECK_VERSION := 2026.2.2
 
-lint:
+lint: templ
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 
 # docs/openapi.yaml is the source of truth for the gateway's own surface plus
@@ -54,9 +54,9 @@ api-lint:
 api-docs:
 	npx --yes @redocly/cli@latest build-docs docs/openapi.yaml -o docs/api.html
 
-build:
+build: templ
 	mkdir -p bin
 	go build -trimpath -o bin/$(APP) ./cmd/kokekokkor
 
-perf-admin:
+perf-admin: templ
 	./scripts/perf-admin.sh

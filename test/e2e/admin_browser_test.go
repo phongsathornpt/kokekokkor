@@ -140,7 +140,7 @@ func TestAdminDashboardInBrowser(t *testing.T) {
 		if err := row.GetByRole(*playwright.AriaRoleButton, playwright.LocatorGetByRoleOptions{Name: "Edit"}).Click(); err != nil {
 			t.Fatalf("click Edit provider error = %v", err)
 		}
-		editor := page.Locator("tr[data-editor-row='anthropic']")
+		editor := page.Locator("[data-editor-row='anthropic']")
 		form := editor.Locator("form[hx-post='/admin/providers/update']")
 		if err := form.GetByLabel("base URL").Fill("not-a-valid-url"); err != nil {
 			t.Fatalf("fill base URL error = %v", err)
