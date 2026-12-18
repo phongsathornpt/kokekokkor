@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -60,15 +61,23 @@ func (e *Exchanger) Refresh(ctx context.Context, provider domainoauth.Provider, 
 	if strings.TrimSpace(current.RefreshToken) == "" {
 		return domainoauth.TokenSet{}, fmt.Errorf("OAuth refresh token must not be empty")
 	}
-	form := url.Values{
-		"grant_type":    {"refresh_token"},
-		"client_id":     {provider.ClientID},
-		"refresh_token": {current.RefreshToken},
+	var (
+		tokens domainoauth.TokenSet
+		err    error
+	)
+	if provider.EffectiveFlow() == domainoauth.FlowDeviceCode {
+		tokens, err = e.refreshDevice(ctx, provider, current.RefreshToken)
+	} else {
+		form := url.Values{
+			"grant_type":    {"refresh_token"},
+			"client_id":     {provider.ClientID},
+			"refresh_token": {current.RefreshToken},
+		}
+		if provider.ClientSecret != "" {
+			form.Set("client_secret", provider.ClientSecret)
+		}
+		tokens, err = e.exchangeForm(ctx, provider.TokenURL, form)
 	}
-	if provider.ClientSecret != "" {
-		form.Set("client_secret", provider.ClientSecret)
-	}
-	tokens, err := e.exchangeForm(ctx, provider.TokenURL, form)
 	if err != nil {
 		return domainoauth.TokenSet{}, err
 	}
@@ -78,7 +87,56 @@ func (e *Exchanger) Refresh(ctx context.Context, provider domainoauth.Provider, 
 	if tokens.ProjectID == "" {
 		tokens.ProjectID = current.ProjectID
 	}
+	if tokens.RefreshToken == "" {
+		tokens.RefreshToken = current.RefreshToken
+	}
 	return tokens, nil
+}
+
+// refreshDevice posts the JSON refresh_token grant used by OpenCode Console.
+// The console rotates both tokens, so a returned refresh_token must be kept.
+func (e *Exchanger) refreshDevice(ctx context.Context, provider domainoauth.Provider, refreshToken string) (domainoauth.TokenSet, error) {
+	payload, err := json.Marshal(struct {
+		GrantType    string `json:"grant_type"`
+		RefreshToken string `json:"refresh_token"`
+		ClientID     string `json:"client_id"`
+	}{
+		GrantType:    "refresh_token",
+		RefreshToken: refreshToken,
+		ClientID:     provider.ClientID,
+	})
+	if err != nil {
+		return domainoauth.TokenSet{}, fmt.Errorf("encode OAuth refresh request: %w", err)
+	}
+	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodPost, provider.TokenURL, bytes.NewReader(payload))
+	if err != nil {
+		return domainoauth.TokenSet{}, fmt.Errorf("build OAuth refresh request: %w", err)
+	}
+	httpRequest.Header.Set("Content-Type", "application/json")
+	httpRequest.Header.Set("Accept", "application/json")
+	if provider.UserAgent != "" {
+		httpRequest.Header.Set("User-Agent", provider.UserAgent)
+	}
+	response, err := e.client.Do(httpRequest)
+	if err != nil {
+		return domainoauth.TokenSet{}, fmt.Errorf("OAuth refresh request: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		code, _ := tokenEndpointErrorCode(response.Body)
+		if response.StatusCode == http.StatusBadRequest && code == "invalid_grant" {
+			return domainoauth.TokenSet{}, fmt.Errorf("%w: OAuth token endpoint rejected the refresh grant (%s)", domainoauth.ErrReconnectRequired, code)
+		}
+		return domainoauth.TokenSet{}, tokenEndpointErrorFromCode(response.StatusCode, code)
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxOAuthTokenBodyBytes+1))
+	if err != nil {
+		return domainoauth.TokenSet{}, fmt.Errorf("read OAuth refresh response: %w", err)
+	}
+	if len(body) > maxOAuthTokenBodyBytes {
+		return domainoauth.TokenSet{}, fmt.Errorf("OAuth refresh response exceeds %d byte limit", maxOAuthTokenBodyBytes)
+	}
+	return e.decodeTokenResponse(body)
 }
 
 func (e *Exchanger) exchangeForm(ctx context.Context, tokenURL string, form url.Values) (domainoauth.TokenSet, error) {
@@ -106,6 +164,10 @@ func (e *Exchanger) exchangeForm(ctx context.Context, tokenURL string, form url.
 		return domainoauth.TokenSet{}, fmt.Errorf("OAuth token response exceeds %d byte limit", maxOAuthTokenBodyBytes)
 	}
 
+	return e.decodeTokenResponse(body)
+}
+
+func (e *Exchanger) decodeTokenResponse(body []byte) (domainoauth.TokenSet, error) {
 	var payload struct {
 		AccessToken  string          `json:"access_token"`
 		RefreshToken string          `json:"refresh_token"`
@@ -130,11 +192,20 @@ func (e *Exchanger) exchangeForm(ctx context.Context, tokenURL string, form url.
 }
 
 func tokenEndpointError(status int, body io.Reader) error {
+	code, _ := tokenEndpointErrorCode(body)
+	return tokenEndpointErrorFromCode(status, code)
+}
+
+func tokenEndpointErrorCode(body io.Reader) (string, error) {
 	var payload struct {
 		Error string `json:"error"`
 	}
 	_ = json.NewDecoder(io.LimitReader(body, maxOAuthErrorBodyBytes)).Decode(&payload)
-	if code := safeOAuthErrorCode(payload.Error); code != "" {
+	return safeOAuthErrorCode(payload.Error), nil
+}
+
+func tokenEndpointErrorFromCode(status int, code string) error {
+	if code != "" {
 		return fmt.Errorf("OAuth token endpoint returned %d (%s)", status, code)
 	}
 	return fmt.Errorf("OAuth token endpoint returned %d", status)
@@ -198,6 +269,9 @@ func NewWithLogger(service OAuthService, providers map[string]domainoauth.Provid
 	}
 	copyProviders := make(map[string]domainoauth.Provider, len(providers))
 	for id, provider := range providers {
+		if provider.EffectiveFlow() != domainoauth.FlowAuthorizationCode {
+			continue
+		}
 		copyProviders[id] = provider
 	}
 	return &oauthCallbackHandler{service: service, providers: copyProviders, publicBaseURL: strings.TrimRight(base.String(), "/"), logger: logger}, nil

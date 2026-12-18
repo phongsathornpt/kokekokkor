@@ -120,7 +120,7 @@ Agents must run verification commands after every modification:
 | **Lint OpenAPI Spec** | `make api-lint` | Validates `docs/openapi.yaml` with Redocly CLI (`docs/redocly.yaml`) |
 | **Build API Docs** | `make api-docs` | Builds `docs/api.html` (gitignored) from `docs/openapi.yaml` |
 | **Build Binary** | `make build` | Builds `bin/kokekokkor` |
-| **Generate templ UI** | `make templ` | Regenerates `internal/web/**/*_templ.go` from `*.templ` (templ v0.3.1070) |
+| **Generate templ UI** | `make templ` | Regenerates `internal/web/**/*_templ.go` from `*.templ` (templ v0.3.1070); generated files are gitignored and the make build/test targets run this prerequisite automatically. Direct `go test`/`go build` requires running `make templ` first on a fresh checkout. |
 | **Live Reload** | `make dev` or `air -c .air.toml` | Rebuilds into `./tmp/kokekokkor` on non-test Go/`.templ` edits |
 
 ### Fuzz Smoke Commands

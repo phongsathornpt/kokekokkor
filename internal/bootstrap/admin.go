@@ -36,9 +36,9 @@ func resolveAdminHandler(cfg config.Config, snapshot domaincatalog.Snapshot, cre
 			nextTargets, defaults, routes := routingInputs(next, credentials.Snapshot())
 			return router.ReplaceProtocols(nextTargets, defaults, routes)
 		})
-		adminHandler, err = handler.NewManageable(snapshot, catalog, credentials, oauth.tokens, oauth.providerIDs, mitmAdmins...)
+		adminHandler, err = handler.NewManageable(snapshot, catalog, credentials, oauth.tokens, oauth.providerIDs, oauth.device, mitmAdmins...)
 	} else {
-		adminHandler, err = handler.NewManageable(snapshot, nil, credentials, oauth.tokens, oauth.providerIDs, mitmAdmins...)
+		adminHandler, err = handler.NewManageable(snapshot, nil, credentials, oauth.tokens, oauth.providerIDs, oauth.device, mitmAdmins...)
 	}
 	if err != nil {
 		return nil, err

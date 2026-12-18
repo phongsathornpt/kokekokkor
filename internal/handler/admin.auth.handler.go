@@ -25,6 +25,7 @@ const maxAdminSessions = 64
 const adminContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
 
 type sessionContextKey struct{}
+type sessionIDContextKey struct{}
 
 type adminSession struct {
 	CSRF      string
@@ -192,6 +193,7 @@ func (a *SessionAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := context.WithValue(r.Context(), sessionContextKey{}, session.CSRF)
+	ctx = context.WithValue(ctx, sessionIDContextKey{}, token)
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		a.mutationMu.Lock()
 		defer a.mutationMu.Unlock()
@@ -201,6 +203,11 @@ func (a *SessionAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func AdminCSRFToken(ctx context.Context) string {
 	value, _ := ctx.Value(sessionContextKey{}).(string)
+	return value
+}
+
+func AdminSessionID(ctx context.Context) string {
+	value, _ := ctx.Value(sessionIDContextKey{}).(string)
 	return value
 }
 

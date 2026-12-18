@@ -46,6 +46,10 @@ templ AdminLogin(data model.LoginData) {
 	@login.Page(data)
 }
 
+templ AdminDeviceOAuth(data model.DeviceOAuthView) {
+	@providers.DeviceOAuth(data)
+}
+
 templ MutationError(code, message string) {
 	@shared.MutationErrorBanner(code, message)
 }

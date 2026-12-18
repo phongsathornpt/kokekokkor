@@ -116,6 +116,10 @@ KOKEKOKKOR_OAUTH_PROFILES_JSON
 
 `KOKEKOKKOR_OAUTH_PUBLIC_BASE_URL` must be an absolute URL and use HTTPS except for loopback hosts. `KOKEKOKKOR_OAUTH_PROFILES_JSON` supports `kind: "generic"`, `"gemini"`, or `"antigravity"` profiles; each profile's `provider_id` matches a provider created in the admin UI. Configured API keys remain the fallback when no OAuth token is available.
 
+### OpenCode Go device login
+
+When SQLite persistence and encrypted credential storage are available (the default generated key is enough), the built-in `opencode-go` profile uses OpenCode Console's OAuth device-code flow. No OAuth environment variables or public callback URL are required. In the admin UI, create an OpenAI-protocol provider whose provider ID is `opencode-go` with base URL `https://opencode.ai/inference/go/openai/v1`, then use **Connect OAuth** for that provider to receive a user code and approve it in OpenCode Console. The device code never reaches the browser; tokens are sealed in SQLite and refresh automatically, rotating both tokens. Disconnecting OAuth cancels any pending login.
+
 ## MITM interception
 
 Optionally intercept local IDE HTTPS traffic for **Antigravity**, **GitHub Copilot**, and **Kiro**, mapping IDE model names to gateway routes:
@@ -158,7 +162,7 @@ make api-lint  # validate docs/openapi.yaml
 make api-docs  # render docs/api.html
 ```
 
-Generated `*_templ.go` files are committed; run `make templ` after editing any `.templ` file. Playwright tests live in `test/e2e`.
+Generated `*_templ.go` files are gitignored; run `make templ` (or any `make` build/test target, which generates them first) after editing any `.templ` file. Playwright tests live in `test/e2e`.
 
 ## Contributing
 

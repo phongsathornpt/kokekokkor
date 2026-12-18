@@ -1,9 +1,14 @@
 package credential
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
+
+// ErrNotFound is the shared missing-credential sentinel used across repository
+// and usecase contracts.
+var ErrNotFound = errors.New("credential not found")
 
 type Kind string
 

@@ -55,7 +55,7 @@ function clearAlerts() {
 function buildSuccessBanner(message) {
   const wrap = document.createElement("div");
   wrap.className =
-    "rounded-xl border border-[#a6e3a1]/30 bg-[#a6e3a1]/10 p-3.5 text-xs text-[#cdd6f4] shadow-2xl shadow-[#11111b]/60";
+    "rounded-xl border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 p-3.5 text-xs text-[var(--ctp-green-ink)] shadow-2xl shadow-[var(--ctp-crust)]/60";
   wrap.setAttribute("data-alert-banner", "");
   wrap.setAttribute("data-flash-success", "");
 
@@ -63,7 +63,7 @@ function buildSuccessBanner(message) {
   row.className = "flex items-start justify-between gap-3";
 
   const alert = document.createElement("div");
-  alert.className = "alert flex-1 leading-relaxed text-[#a6e3a1]";
+  alert.className = "alert flex-1 leading-relaxed";
   alert.setAttribute("role", "status");
   alert.textContent = message;
 
@@ -72,7 +72,7 @@ function buildSuccessBanner(message) {
   button.setAttribute("data-dismiss-alert", "");
   button.setAttribute("aria-label", "Dismiss notification");
   button.className =
-    "shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[#a6e3a1]/80 transition hover:bg-[#a6e3a1]/15 hover:text-[#a6e3a1]";
+    "shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-green-ink)] transition hover:bg-[var(--ctp-green)]/20 hover:text-[var(--ctp-text)]";
   button.textContent = "×";
 
   row.append(alert, button);
@@ -133,6 +133,13 @@ if (document.readyState === "loading") {
 }
 
 let drawerReturnFocus = null;
+let providerDrawerReturnFocus = null;
+
+function updateBodyScrollLock() {
+  const mobileDrawer = document.getElementById("mobile-nav");
+  const mobileOpen = Boolean(mobileDrawer && !mobileDrawer.classList.contains("hidden"));
+  document.body.classList.toggle("overflow-hidden", mobileOpen || isProviderDrawerOpen());
+}
 
 function setDrawerOpen(open) {
   const drawer = document.getElementById("mobile-nav");
@@ -143,7 +150,7 @@ function setDrawerOpen(open) {
   if (open) {
     drawerReturnFocus = document.activeElement;
     drawer.classList.remove("hidden");
-    document.body.classList.add("overflow-hidden");
+    updateBodyScrollLock();
     if (trigger) {
       trigger.setAttribute("aria-expanded", "true");
     }
@@ -153,7 +160,7 @@ function setDrawerOpen(open) {
     }
   } else {
     drawer.classList.add("hidden");
-    document.body.classList.remove("overflow-hidden");
+    updateBodyScrollLock();
     if (trigger) {
       trigger.setAttribute("aria-expanded", "false");
     }
@@ -162,6 +169,119 @@ function setDrawerOpen(open) {
     }
     drawerReturnFocus = null;
   }
+}
+
+function providerDrawerRoot() {
+  return document.querySelector("[data-provider-drawer]");
+}
+
+function providerDrawerDialog(root) {
+  return root ? root.querySelector("[data-provider-drawer-dialog]") : null;
+}
+
+function providerDrawerPanels(root) {
+  return root ? Array.from(root.querySelectorAll("[data-provider-drawer-panel]")) : [];
+}
+
+function isProviderDrawerOpen() {
+  const root = providerDrawerRoot();
+  return Boolean(root && !root.classList.contains("hidden"));
+}
+
+function activeProviderDrawerPanel() {
+  const root = providerDrawerRoot();
+  if (!root || root.classList.contains("hidden")) {
+    return null;
+  }
+  return providerDrawerPanels(root).find((panel) => !panel.classList.contains("hidden")) || null;
+}
+
+function syncProviderDrawerTriggers(panelID, expanded) {
+  document.querySelectorAll("[data-toggle-editor]").forEach((button) => {
+    const matches = Boolean(panelID) && button.getAttribute("aria-controls") === panelID;
+    setExpanded(button, matches && expanded);
+  });
+  const openAdd = document.querySelector("[data-open-add-provider]");
+  if (openAdd) {
+    openAdd.setAttribute("aria-expanded", panelID === "add-provider-panel" && expanded ? "true" : "false");
+  }
+}
+
+function providerDrawerFocusable(panel) {
+  if (!panel) {
+    return [];
+  }
+  return Array.from(
+    panel.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => element.offsetParent !== null);
+}
+
+function openProviderDrawer(panelID, focusSelector) {
+  const root = providerDrawerRoot();
+  const dialog = providerDrawerDialog(root);
+  if (!root || !dialog) {
+    return;
+  }
+  const panels = providerDrawerPanels(root);
+  let active = null;
+  for (const panel of panels) {
+    const show = panel.id === panelID;
+    panel.classList.toggle("hidden", !show);
+    if (show) {
+      active = panel;
+    }
+  }
+  if (!active) {
+    return;
+  }
+  if (!isProviderDrawerOpen()) {
+    providerDrawerReturnFocus = document.activeElement;
+  }
+  root.classList.remove("hidden");
+  updateBodyScrollLock();
+  const labelledBy = active.getAttribute("aria-labelledby");
+  if (labelledBy) {
+    dialog.setAttribute("aria-labelledby", labelledBy);
+  } else {
+    dialog.removeAttribute("aria-labelledby");
+  }
+  syncProviderDrawerTriggers(panelID, true);
+  const focusTarget = focusSelector ? active.querySelector(focusSelector) : null;
+  if (focusTarget && focusTarget.focus) {
+    focusTarget.focus({ preventScroll: true });
+  } else if (dialog.focus) {
+    dialog.focus({ preventScroll: true });
+  }
+}
+
+function closeProviderDrawer(options = {}) {
+  const restoreFocus = options.restoreFocus !== false;
+  const root = providerDrawerRoot();
+  const dialog = providerDrawerDialog(root);
+  if (!root) {
+    return;
+  }
+  const active = activeProviderDrawerPanel();
+  const activeID = active ? active.id : "";
+  root.classList.add("hidden");
+  providerDrawerPanels(root).forEach((panel) => panel.classList.add("hidden"));
+  if (dialog) {
+    dialog.removeAttribute("aria-labelledby");
+  }
+  if (activeID === "add-provider-panel") {
+    syncProviderDrawerTriggers("add-provider-panel", false);
+  } else if (activeID) {
+    syncProviderDrawerTriggers(activeID, false);
+  } else {
+    syncProviderDrawerTriggers(null, false);
+  }
+  updateBodyScrollLock();
+  if (restoreFocus && providerDrawerReturnFocus && providerDrawerReturnFocus.isConnected && providerDrawerReturnFocus.focus) {
+    providerDrawerReturnFocus.focus();
+  }
+  providerDrawerReturnFocus = null;
 }
 
 const providerFilter = { query: "", protocol: "all", status: "all" };
@@ -230,7 +350,9 @@ function filterProviders() {
     if (match) {
       visible++;
     } else {
-      setHidden(entry.editor, true);
+      if (isProviderDrawerOpen() && entry.editor && !entry.editor.classList.contains("hidden")) {
+        closeProviderDrawer({ restoreFocus: false });
+      }
       setExpanded(entry.toggle, false);
     }
   }
@@ -257,25 +379,26 @@ document.addEventListener("click", (event) => {
   const openAdd = event.target.closest("[data-open-add-provider]");
   if (openAdd) {
     event.preventDefault();
-    const panel = document.getElementById("add-provider-panel");
-    if (panel) {
-      panel.setAttribute("open", "");
-      panel.scrollIntoView({ behavior: "smooth", block: "center" });
-      const input = panel.querySelector('input[name="provider_id"]');
-      if (input) {
-        input.focus({ preventScroll: true });
-      }
-    }
+    openProviderDrawer("add-provider-panel", 'input[name="provider_id"]');
+    return;
+  }
+
+  const closeProvider = event.target.closest("[data-close-provider-drawer]");
+  if (closeProvider) {
+    closeProviderDrawer();
     return;
   }
 
   const editToggle = event.target.closest("[data-toggle-editor]");
   if (editToggle) {
     const id = editToggle.getAttribute("data-toggle-editor");
-    const editor = document.getElementById(`provider-editor-${id}`);
-    if (editor) {
-      const open = editor.classList.toggle("hidden") === false;
-      editToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    const panel = document.getElementById(`provider-editor-${id}`);
+    if (panel) {
+      if (isProviderDrawerOpen() && !panel.classList.contains("hidden")) {
+        closeProviderDrawer();
+      } else {
+        openProviderDrawer(panel.id);
+      }
     }
     return;
   }
@@ -441,11 +564,46 @@ document.addEventListener("change", (event) => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    if (isProviderDrawerOpen()) {
+      closeProviderDrawer();
+      return;
+    }
     clearAlerts();
     setDrawerOpen(false);
     document.querySelectorAll("header details[open]").forEach((details) => {
       details.removeAttribute("open");
     });
+    return;
+  }
+  if (event.key !== "Tab" || !isProviderDrawerOpen()) {
+    return;
+  }
+  const root = providerDrawerRoot();
+  const dialog = providerDrawerDialog(root);
+  const active = activeProviderDrawerPanel();
+  const focusable = providerDrawerFocusable(active);
+  if (focusable.length === 0) {
+    event.preventDefault();
+    if (dialog && dialog.focus) {
+      dialog.focus({ preventScroll: true });
+    }
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const activeElement = document.activeElement;
+  const inPanel = active && activeElement && active.contains(activeElement);
+  if (!inPanel && activeElement !== dialog) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+  if (event.shiftKey && (activeElement === first || activeElement === dialog)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && activeElement === last) {
+    event.preventDefault();
+    first.focus();
   }
 });
 
@@ -496,5 +654,7 @@ document.addEventListener("htmx:after:swap", (event) => {
   const ctx = event.detail && event.detail.ctx;
   if (ctx && ctx.target === document.body) {
     clearAlerts();
+    providerDrawerReturnFocus = null;
+    updateBodyScrollLock();
   }
 });

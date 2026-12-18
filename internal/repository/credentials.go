@@ -10,7 +10,7 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/security/secretbox"
 )
 
-var ErrCredentialNotFound = errors.New("credential not found")
+var ErrCredentialNotFound = credential.ErrNotFound
 
 // ErrNotFound is the canonical missing-credential sentinel. Bootstrap and
 // usecase compare with errors.Is against the usecase contract; keep this an

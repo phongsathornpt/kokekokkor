@@ -36,7 +36,13 @@ func TestProvidersPageRendersEditableCards(t *testing.T) {
 		`data-filter-status`,
 		`data-open-add-provider`,
 		`id="add-provider-panel"`,
+		`data-provider-drawer`,
+		`data-provider-drawer-dialog`,
+		`aria-modal="true"`,
+		`max-w-[36rem]`,
+		`data-close-provider-drawer`,
 		`data-provider-id="anthropic"`,
+		`data-editor-row="anthropic"`,
 		`hx-post="/admin/providers/update"`,
 		`name="csrf_token" value="csrf-token"`,
 		`aria-label="base URL"`,
@@ -52,6 +58,9 @@ func TestProvidersPageRendersEditableCards(t *testing.T) {
 	}
 	if !strings.Contains(html, `<table`) || !strings.Contains(html, `data-provider-row="anthropic"`) {
 		t.Error("providers page should render the providers table row")
+	}
+	if strings.Contains(html, `data-editor-row="anthropic"><td`) || strings.Contains(html, `<tr id="provider-editor-anthropic"`) {
+		t.Error("provider editor should live in the drawer panel, not as a table row")
 	}
 	if strings.Contains(html, `selected="false"`) {
 		t.Error("boolean attributes must be omitted when false, not rendered as selected=false")
@@ -76,7 +85,10 @@ func TestProvidersPageOmitsEditableFormsWhenReadOnly(t *testing.T) {
 		t.Error("read-only providers page must not render update forms")
 	}
 	if strings.Contains(html, `Add provider`) {
-		t.Error("read-only providers page must not render add-provider details")
+		t.Error("read-only providers page must not render add-provider panel")
+	}
+	if strings.Contains(html, `data-provider-drawer`) {
+		t.Error("read-only providers page must not render editable drawer")
 	}
 	if !strings.Contains(html, `data-provider-id="anthropic"`) {
 		t.Error("provider card missing")

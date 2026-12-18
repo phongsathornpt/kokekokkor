@@ -2,12 +2,11 @@ package usecase
 
 import (
 	"context"
-	"errors"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/credential"
 )
 
-var ErrNotFound = errors.New("credential not found")
+var ErrNotFound = credential.ErrNotFound
 
 type CredentialRepository interface {
 	Get(context.Context, credential.Ref) ([]byte, error)

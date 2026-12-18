@@ -3,7 +3,6 @@ package handler
 // admin.handler.go — Admin/OAuth/server/auth edge surfaces.
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -17,7 +16,7 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/web/model"
 )
 
-var ErrTokenNotFound = errors.New("OAuth token not found")
+var ErrTokenNotFound = domainoauth.ErrTokenNotFound
 
 type TokenStore interface {
 	Get(context.Context, string) (domainoauth.TokenSet, error)
@@ -55,6 +54,14 @@ func (staticCredentialStatus) DeleteAPIKey(context.Context, string) error {
 	return fmt.Errorf("credential editing is not configured")
 }
 
+type OAuthDeviceService interface {
+	Supports(string) bool
+	Start(context.Context, string, string) (domainoauth.DeviceAuthorization, error)
+	Poll(context.Context, string, string, string) (domainoauth.DevicePollResult, error)
+	Cancel(context.Context, string, string) error
+	CancelProvider(context.Context, string) error
+}
+
 type MITMAdmin interface {
 	Status(context.Context) domainmitm.Status
 	AllAliases(context.Context) (map[domainmitm.Tool]map[string]string, error)
@@ -73,10 +80,11 @@ type manageableAdminHandler struct {
 	credentials    CredentialEditor
 	tokens         TokenStore
 	oauthProviders map[string]struct{}
+	deviceOAuth    OAuthDeviceService
 	mitm           MITMAdmin
 }
 
-func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, credentials CredentialEditor, tokens TokenStore, oauthProviderIDs []string, mitmAdmins ...MITMAdmin) (http.Handler, error) {
+func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, credentials CredentialEditor, tokens TokenStore, oauthProviderIDs []string, deviceOAuth OAuthDeviceService, mitmAdmins ...MITMAdmin) (http.Handler, error) {
 	if err := snapshot.Validate(); err != nil {
 		return nil, err
 	}
@@ -91,10 +99,14 @@ func NewManageable(snapshot domaincatalog.Snapshot, catalog CatalogEditor, crede
 	if len(mitmAdmins) > 0 {
 		mitmAdmin = mitmAdmins[0]
 	}
-	return &manageableAdminHandler{snapshot: snapshot, catalog: catalog, credentials: credentials, tokens: tokens, oauthProviders: providers, mitm: mitmAdmin}, nil
+	return &manageableAdminHandler{snapshot: snapshot, catalog: catalog, credentials: credentials, tokens: tokens, oauthProviders: providers, deviceOAuth: deviceOAuth, mitm: mitmAdmin}, nil
 }
 
 func (h *manageableAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/admin/oauth/") && strings.Contains(r.URL.Path, "/device/") {
+		h.deviceOAuthRoute(w, r)
+		return
+	}
 	switch {
 	case (r.Method == http.MethodGet || r.Method == http.MethodHead) && strings.HasPrefix(r.URL.Path, "/admin/assets/"):
 		w.Header().Set("Cache-Control", "private, max-age=86400")

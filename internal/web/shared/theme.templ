@@ -46,23 +46,23 @@ templ ThemeStyles() {
 			--ctp-accent-from: #8caaee; --ctp-accent-to: #85c1dc;
 			--ctp-accent-hover-from: #babbf1; --ctp-accent-hover-to: #8caaee;
 			--ctp-on-accent: #232634; --ctp-light-fg: #232634;
-			--ctp-blue-ink: #8caaee; --ctp-lavender-ink: #babbf1; --ctp-green-ink: #a6d189;
-			--ctp-yellow-ink: #e5c890; --ctp-red-ink: #e78284;
-			--ctp-body: #a5adce; --ctp-muted: #949cbb; --ctp-placeholder: #838ba7;
+			--ctp-blue-ink: #96b5f2; --ctp-lavender-ink: #babbf1; --ctp-green-ink: #a6d189;
+			--ctp-yellow-ink: #e5c890; --ctp-red-ink: #f39a9c;
+			--ctp-body: #a5adce; --ctp-muted: #949cbb; --ctp-placeholder: #9098b6;
 		}
 		html[data-theme="latte"] {
 			color-scheme: light;
 			--ctp-crust: #dce0e8; --ctp-mantle: #e6e9ef; --ctp-base: #eff1f5;
 			--ctp-surface0: #ccd0da; --ctp-surface1: #bcc0cc; --ctp-surface2: #acb0be;
 			--ctp-overlay0: #9ca0b0; --ctp-overlay1: #8c8fa1; --ctp-overlay2: #7c7f93;
-			--ctp-subtext0: #6c6f85; --ctp-subtext1: #5c5f77; --ctp-text: #4c4f69;
+			--ctp-subtext0: #5f6278; --ctp-subtext1: #5c5f77; --ctp-text: #4c4f69;
 			--ctp-blue: #1e66f5; --ctp-sapphire: #209fb5; --ctp-lavender: #7287fd;
 			--ctp-green: #40a02b; --ctp-yellow: #df8e1d; --ctp-red: #d20f39; --ctp-maroon: #e64553;
-			--ctp-accent-from: #1e66f5; --ctp-accent-to: #0e7490;
+			--ctp-accent-from: #1a5cd8; --ctp-accent-to: #0b6278;
 			--ctp-accent-hover-from: #4c5fd7; --ctp-accent-hover-to: #0b6b84;
 			--ctp-on-accent: #ffffff; --ctp-light-fg: #11111b;
-			--ctp-blue-ink: #184fc0; --ctp-lavender-ink: #3f51c9; --ctp-green-ink: #0f6b2b;
-			--ctp-yellow-ink: #7a4a0a; --ctp-red-ink: #b42318;
+			--ctp-blue-ink: #184fc0; --ctp-lavender-ink: #394bbf; --ctp-green-ink: #0f6b2b;
+			--ctp-yellow-ink: #7a4a0a; --ctp-red-ink: #9a1b10;
 			--ctp-body: #5a5d72; --ctp-muted: #55586d; --ctp-placeholder: #5c5f77;
 		}
 		:root, html[data-density="comfortable"] {
@@ -94,7 +94,7 @@ templ ThemeStyles() {
 			background-color: var(--ctp-mantle);
 			color: var(--ctp-text);
 		}
-		@media (max-width: 1279px) {
+		@media (max-width: 1179px) {
 			[data-responsive-table] { display: block; width: 100%; min-width: 0; }
 			[data-responsive-table] thead { display: none; }
 			[data-responsive-table] tbody { display: block; }
@@ -109,15 +109,17 @@ templ ThemeStyles() {
 			[data-responsive-table] tr[data-provider-row]:last-child {
 				border-bottom: 0;
 			}
-			[data-responsive-table] tr[data-provider-row] [data-cell="provider"] { grid-column: 1; grid-row: 1; min-width: 0; }
-			[data-responsive-table] tr[data-provider-row] [data-cell="status"] { grid-column: 2; grid-row: 1; align-self: center; justify-self: end; }
-			[data-responsive-table] tr[data-provider-row] [data-cell="endpoint"],
-			[data-responsive-table] tr[data-provider-row] [data-cell="credentials"],
-			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] { grid-column: 1 / -1; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="provider"] { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="endpoint"] { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="credentials"] { grid-column: 1; grid-row: 3; align-self: center; min-width: 0; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] { grid-column: 2; grid-row: 3; align-self: center; }
 			[data-responsive-table] tr[data-provider-row] [data-cell="endpoint"] > div { max-width: none; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] > div { justify-content: flex-end; }
+		}
+		@media (max-width: 359px) {
+			[data-responsive-table] tr[data-provider-row] [data-cell="credentials"] { grid-column: 1 / -1; grid-row: 3; }
+			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] { grid-column: 1 / -1; grid-row: 4; }
 			[data-responsive-table] tr[data-provider-row] [data-cell="actions"] > div { justify-content: flex-start; }
-			[data-responsive-table] tr[data-editor-row]:not(.hidden) { display: block; }
-			[data-responsive-table] tr[data-editor-row] > td { display: block; padding: .9rem 1rem; }
 		}
 	</style>
 }

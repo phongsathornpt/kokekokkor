@@ -20,11 +20,13 @@ func (h *manageableAdminHandler) buildProviderViews(ctx context.Context, snapsho
 	for _, item := range snapshot.Providers {
 		_, oauthAvailable := h.oauthProviders[item.ID]
 		connected := false
+		oauthEmail := ""
 		if oauthAvailable && h.tokens != nil {
-			_, err := h.tokens.Get(ctx, item.ID)
+			tokens, err := h.tokens.Get(ctx, item.ID)
 			switch {
 			case err == nil:
 				connected = true
+				oauthEmail = tokens.Email
 			case errors.Is(err, ErrTokenNotFound):
 			default:
 				return nil, err
@@ -41,6 +43,8 @@ func (h *manageableAdminHandler) buildProviderViews(ctx context.Context, snapsho
 			Enabled:        item.Enabled,
 			OAuthAvailable: oauthAvailable,
 			OAuthConnected: connected,
+			OAuthDevice:    oauthAvailable && h.deviceOAuth != nil && h.deviceOAuth.Supports(item.ID),
+			OAuthEmail:     oauthEmail,
 			APIKey:         apiKey,
 		})
 	}
@@ -74,6 +78,9 @@ func (h *manageableAdminHandler) disconnect(w http.ResponseWriter, r *http.Reque
 	if err := h.tokens.Delete(r.Context(), providerID); err != nil && !errors.Is(err, ErrTokenNotFound) {
 		writeMutationError(w, http.StatusInternalServerError, "oauth_disconnect_failed", "disconnect failed")
 		return
+	}
+	if h.deviceOAuth != nil {
+		_ = h.deviceOAuth.CancelProvider(r.Context(), providerID)
 	}
 	mutationOK(w)
 }
