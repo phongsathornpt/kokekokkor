@@ -1,6 +1,9 @@
 package model
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // LogAttemptView is one resolved route target shown in the live log.
 type LogAttemptView struct {
@@ -41,6 +44,7 @@ type LogsData struct {
 	Provider    string
 	Protocol    string
 	Status      string
+	Limit       int
 	Providers   []string
 	Total       int
 	Success     int
@@ -108,6 +112,25 @@ func (e LogEntryView) RouteChain() string {
 		}
 	}
 	return b.String()
+}
+
+// LimitValue returns the form value backing the hidden row-limit field.
+func (d LogsData) LimitValue() string {
+	limit := d.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	return strconv.Itoa(limit)
+}
+
+// CanLoadMore reports whether the buffer holds matching entries beyond the
+// currently rendered page.
+func (d LogsData) CanLoadMore() bool {
+	limit := d.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	return limit < 500 && len(d.Entries) < d.Total
 }
 
 // StatusLabel returns the human-readable request status.

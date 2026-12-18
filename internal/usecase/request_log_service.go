@@ -23,6 +23,7 @@ type RequestLogService struct {
 	capacity int
 	entries  []requestlog.Entry
 	seq      uint64
+	version  uint64
 }
 
 // NewRequestLogService creates the live request log service. The optional
@@ -57,6 +58,7 @@ func (s *RequestLogService) Record(entry requestlog.Entry) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.version++
 	if entry.ID == "" {
 		s.seq++
 		entry.ID = fmt.Sprintf("log-%d", s.seq)
@@ -89,6 +91,7 @@ func (s *RequestLogService) Snapshot(filter requestlog.Filter) requestlog.Snapsh
 	}
 
 	s.mu.RLock()
+	version := s.version
 	entries := make([]requestlog.Entry, len(s.entries))
 	for i, entry := range s.entries {
 		entries[i] = cloneEntry(entry)
@@ -112,7 +115,7 @@ func (s *RequestLogService) Snapshot(filter requestlog.Filter) requestlog.Snapsh
 	}
 	sort.Strings(providerList)
 
-	result := requestlog.Snapshot{Providers: providerList}
+	result := requestlog.Snapshot{Providers: providerList, Version: version}
 	var durationTotal time.Duration
 	var durationCount int
 	for _, entry := range entries {

@@ -40,3 +40,20 @@ func TestLogsDataFilteredIncludesProtocol(t *testing.T) {
 		t.Fatal("all sentinel values should not mark logs as filtered")
 	}
 }
+
+func TestLogsDataLoadMoreAndLimitValue(t *testing.T) {
+	if got := (LogsData{}).LimitValue(); got != "100" {
+		t.Fatalf("default limit value = %q, want 100", got)
+	}
+	if got := (LogsData{Limit: 250}).LimitValue(); got != "250" {
+		t.Fatalf("limit value = %q, want 250", got)
+	}
+	more := LogsData{Limit: 100, Total: 487, Entries: make([]LogEntryView, 100)}
+	if !more.CanLoadMore() {
+		t.Fatal("truncated page should offer Load more")
+	}
+	all := LogsData{Limit: 500, Total: 487, Entries: make([]LogEntryView, 487)}
+	if all.CanLoadMore() {
+		t.Fatal("maximum page must not offer Load more")
+	}
+}

@@ -68,4 +68,5 @@ type Snapshot struct {
 	Entries   []Entry
 	Stats     Stats
 	Providers []string
+	Version   uint64
 }

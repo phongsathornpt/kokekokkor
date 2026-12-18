@@ -32,6 +32,10 @@ func TestRequestLogServiceRecordsPendingAndCompletedEntries(t *testing.T) {
 	if snapshot.Stats.Pending != 1 || snapshot.Stats.Total != 1 || snapshot.Stats.Fallbacks != 1 {
 		t.Fatalf("pending stats = %+v", snapshot.Stats)
 	}
+	if snapshot.Version == 0 {
+		t.Fatal("pending snapshot version = 0, want incrementing version")
+	}
+	pendingVersion := snapshot.Version
 
 	completed := pending
 	completed.Status = requestlog.StatusSuccess
@@ -49,6 +53,9 @@ func TestRequestLogServiceRecordsPendingAndCompletedEntries(t *testing.T) {
 	}
 	if snapshot.Stats.Success != 1 || snapshot.Stats.Pending != 0 || snapshot.Stats.AvgDuration != 120*time.Millisecond || snapshot.Stats.TotalBytes != 2048 {
 		t.Fatalf("completed stats = %+v", snapshot.Stats)
+	}
+	if snapshot.Version <= pendingVersion {
+		t.Fatalf("completed version = %d, want > %d", snapshot.Version, pendingVersion)
 	}
 
 	// Capacity keeps only the newest entries.

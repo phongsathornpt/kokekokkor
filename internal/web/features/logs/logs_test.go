@@ -72,6 +72,8 @@ func TestLogsPageRendersRequestModelRouteAndProvider(t *testing.T) {
 		`>Live Logs</h1>`,
 		`data-logs-autorefresh`,
 		`Showing 1 of 3`,
+		`data-logs-show-all`,
+		`name="limit" value="100"`,
 		`data-logs-live-content`,
 		`data-logs-scroll`,
 		`tabindex="0"`,

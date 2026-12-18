@@ -670,6 +670,7 @@ const logsLive = {
   pendingNew: 0,
   followTop: true,
   controller: null,
+  etag: "",
   updatedLabel: "",
 };
 
@@ -698,6 +699,9 @@ function logsFilterParams(root) {
   if (form) {
     new FormData(form).forEach((value, key) => {
       const text = String(value).trim();
+      if (key === "limit" && text === "100") {
+        return;
+      }
       if (text && text !== "all") {
         params.set(key, text);
       }
@@ -828,16 +832,30 @@ async function refreshLogsLive(manual = false) {
   logsLive.controller = controller;
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
+    const headers = { Accept: "text/html" };
+    if (logsLive.etag) {
+      headers["If-None-Match"] = logsLive.etag;
+    }
     const response = await fetch(logsFilterURL(root), {
-      headers: { Accept: "text/html" },
+      headers,
       credentials: "same-origin",
       signal: controller.signal,
     });
     if (seq !== logsLive.requestSeq) {
       return false;
     }
+    if (response.status === 304) {
+      markLogsUpdated(root);
+      setLogsError(root, false);
+      setLogsLiveIndicator(root, logsLive.enabled ? "live" : "paused");
+      return true;
+    }
     if (!response.ok || (response.redirected && response.url.includes("/admin/login"))) {
       throw new Error(`logs refresh HTTP ${response.status}`);
+    }
+    const etag = response.headers.get("ETag");
+    if (etag) {
+      logsLive.etag = etag;
     }
     const html = await response.text();
     if (seq !== logsLive.requestSeq) {
@@ -963,6 +981,7 @@ function initLogsLive() {
   logsLive.enabled = true;
   logsLive.requestSeq += 1;
   logsLive.lastHTML = "";
+  logsLive.etag = "";
   logsLive.pendingHTML = "";
   logsLive.pendingNew = 0;
   logsLive.followTop = true;
@@ -1003,6 +1022,21 @@ document.addEventListener("click", (event) => {
     }
     event.preventDefault();
     applyPendingLogs(root);
+    return;
+  }
+  const showAll = target.closest("[data-logs-show-all]");
+  if (showAll) {
+    const root = logsLiveRoot();
+    if (!root) {
+      return;
+    }
+    event.preventDefault();
+    const limitInput = root.querySelector("[data-logs-limit]");
+    if (limitInput) {
+      limitInput.value = "500";
+    }
+    syncLogsURL(root);
+    refreshLogsLive(true);
   }
 });
 

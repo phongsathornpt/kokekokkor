@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"net/http"
 	"sort"
@@ -90,15 +91,38 @@ func (h *requestLogsAdminHandler) renderLogs(w http.ResponseWriter, r *http.Requ
 	if h.logs != nil {
 		logsSnapshot = h.logs.Snapshot(filter)
 	}
-	data := buildAdminLogsData(filter, logsSnapshot, snapshot)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	if live {
+		etag := logsLiveETag(logsSnapshot.Version, filter)
+		w.Header().Set("ETag", etag)
+		if logsETagMatches(r.Header.Get("If-None-Match"), etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		data := buildAdminLogsData(filter, logsSnapshot, domaincatalog.Snapshot{})
 		_ = web.AdminLogsLive(data).Render(ctx, w)
 		return
 	}
+	data := buildAdminLogsData(filter, logsSnapshot, snapshot)
 	chrome := buildChrome("logs", AdminCSRFToken(ctx), snapshot, mitmStatus)
 	_ = web.AdminLogs(chrome, data).Render(ctx, w)
+}
+
+func logsLiveETag(version uint64, filter requestlog.Filter) string {
+	hash := fnv.New64a()
+	_, _ = fmt.Fprintf(hash, "%d|%s|%s|%s|%s|%d", version, filter.Query, filter.Provider, filter.Protocol, filter.Status, filter.Limit)
+	return fmt.Sprintf(`"%x"`, hash.Sum64())
+}
+
+func logsETagMatches(header, etag string) bool {
+	for _, candidate := range strings.Split(header, ",") {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "*" || candidate == etag {
+			return true
+		}
+	}
+	return false
 }
 
 func parseAdminLogFilter(r *http.Request) requestlog.Filter {
@@ -136,6 +160,7 @@ func buildAdminLogsData(filter requestlog.Filter, snapshot requestlog.Snapshot, 
 		Provider:    filter.Provider,
 		Protocol:    filter.Protocol,
 		Status:      filter.Status,
+		Limit:       filter.Limit,
 		Providers:   mergeLogProviders(snapshot.Providers, catalog),
 		Total:       snapshot.Stats.Total,
 		Success:     snapshot.Stats.Success,

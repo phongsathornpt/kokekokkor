@@ -35,6 +35,7 @@ templ Page(data model.LogsData) {
 		</div>
 
 		<form action="/admin/logs" method="get" data-logs-filters class="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-mantle)]/35 p-2">
+			<input type="hidden" name="limit" value={ data.LimitValue() } data-logs-limit/>
 			<div class="grid w-full min-w-[220px] gap-1 sm:w-auto sm:flex-1">
 				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-search">Search</label>
 				<div class="relative w-full">
@@ -186,6 +187,11 @@ templ LivePanel(data model.LogsData) {
 					<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 px-2.5 py-1 text-[var(--ctp-subtext0)]">
 						Showing { len(data.Entries) } of { data.Total }
 					</span>
+					if data.CanLoadMore() {
+						<button type="button" data-logs-show-all class={ shared.ButtonClass("", "min-h-[44px] px-3 text-[11px]") }>
+							<span>Load more</span>
+						</button>
+					}
 					if data.Pending > 0 {
 						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 px-2.5 py-1 text-[var(--ctp-blue-ink)]">
 							@shared.Dot("info", "animate-pulse motion-reduce:animate-none")

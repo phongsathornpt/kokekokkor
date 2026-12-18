@@ -94,6 +94,7 @@ func TestAdminLogsPageRendersSnapshotAndAppliesFilters(t *testing.T) {
 		`href="/admin/logs"`,
 		`aria-current="page"`,
 		`/v1/chat/completions`,
+		`name="limit" value="5"`,
 		`portable`,
 		`gpt-4o-mini`,
 		`claude-sonnet`,
@@ -182,6 +183,77 @@ func TestAdminLogsLiveFragmentUsesPanelOnlyAndNormalizesFilters(t *testing.T) {
 	}
 	if loads != 0 {
 		t.Fatalf("live polling loaded the catalog snapshot %d times", loads)
+	}
+}
+
+func TestAdminLogsLiveFragmentSupportsConditionalRequests(t *testing.T) {
+	var captured requestlog.Filter
+	reader := &stubLogReader{
+		got: &captured,
+		snapshot: requestlog.Snapshot{
+			Version: 7,
+			Entries: []requestlog.Entry{{
+				ID:        "log-1",
+				Timestamp: time.Date(2026, 12, 18, 10, 20, 30, 0, time.UTC),
+				Model:     "portable",
+				Status:    requestlog.StatusSuccess,
+			}},
+			Stats: requestlog.Stats{Total: 1, Success: 1},
+		},
+	}
+	handler := NewRequestLogsAdminHandler(
+		http.NotFoundHandler(),
+		func(context.Context) (domaincatalog.Snapshot, error) { return domaincatalog.Snapshot{}, nil },
+		nil,
+		reader,
+	)
+
+	first := httptest.NewRecorder()
+	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/admin/logs/live", nil))
+	if first.Code != http.StatusOK {
+		t.Fatalf("first status = %d, want 200", first.Code)
+	}
+	etag := first.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("live fragment response missing ETag")
+	}
+	if !strings.Contains(first.Body.String(), "portable") {
+		t.Fatal("first live fragment missing rendered entry")
+	}
+
+	notModified := httptest.NewRequest(http.MethodGet, "/admin/logs/live", nil)
+	notModified.Header.Set("If-None-Match", etag)
+	second := httptest.NewRecorder()
+	handler.ServeHTTP(second, notModified)
+	if second.Code != http.StatusNotModified {
+		t.Fatalf("conditional status = %d, want 304", second.Code)
+	}
+	if second.Body.Len() != 0 {
+		t.Fatalf("304 body = %q, want empty", second.Body.String())
+	}
+	if got := second.Header().Get("ETag"); got != etag {
+		t.Fatalf("304 ETag = %q, want %q", got, etag)
+	}
+
+	changedFilter := httptest.NewRequest(http.MethodGet, "/admin/logs/live?status=error", nil)
+	changedFilter.Header.Set("If-None-Match", etag)
+	third := httptest.NewRecorder()
+	handler.ServeHTTP(third, changedFilter)
+	if third.Code != http.StatusOK {
+		t.Fatalf("changed filter status = %d, want 200", third.Code)
+	}
+	if got := third.Header().Get("ETag"); got == etag || got == "" {
+		t.Fatalf("changed filter ETag = %q, want a new ETag", got)
+	}
+	if captured.Status != "error" {
+		t.Fatalf("captured filter = %+v", captured)
+	}
+
+	if !logsETagMatches(`"other", `+etag, etag) || !logsETagMatches("*", etag) {
+		t.Fatal("ETag list/wildcard matching failed")
+	}
+	if logsETagMatches(`"other"`, etag) {
+		t.Fatal("unrelated ETag matched")
 	}
 }
 
