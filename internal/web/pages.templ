@@ -53,6 +53,10 @@ templ AdminLogsLive(data model.LogsData) {
 	@logs.LivePanel(data)
 }
 
+templ AdminLogDetail(entry model.LogEntryView) {
+	@logs.Detail(entry)
+}
+
 templ AdminLogin(data model.LoginData) {
 	@login.Page(data)
 }

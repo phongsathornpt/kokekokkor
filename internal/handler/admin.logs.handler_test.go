@@ -257,6 +257,101 @@ func TestAdminLogsLiveFragmentSupportsConditionalRequests(t *testing.T) {
 	}
 }
 
+func TestAdminLogsDetailRendersRetainedEntry(t *testing.T) {
+	entry := requestlog.Entry{
+		ID:        "log-1",
+		Timestamp: time.Date(2026, 12, 18, 10, 20, 30, 0, time.UTC),
+		RequestID: "req-abc123",
+		Method:    http.MethodPost,
+		Endpoint:  "/v1/chat/completions",
+		Protocol:  "openai",
+		Source:    "Antigravity",
+		Model:     "portable",
+		Stream:    true,
+		Route: []requestlog.Attempt{
+			{ProviderID: "primary", Protocol: "openai", Model: "gpt-4o-mini"},
+			{ProviderID: "backup", Protocol: "anthropic", Model: "claude-sonnet"},
+		},
+		ProviderID:       "backup",
+		ProviderProtocol: "anthropic",
+		UpstreamModel:    "claude-sonnet",
+		Status:           requestlog.StatusError,
+		StatusCode:       http.StatusBadGateway,
+		Duration:         125 * time.Millisecond,
+		Bytes:            2048,
+		Error:            "HTTP 502 Bad Gateway",
+	}
+	reader := &stubLogReader{details: map[string]requestlog.Entry{"log-1": entry}}
+	handler := NewRequestLogsAdminHandler(http.NotFoundHandler(), nil, nil, reader)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/logs/detail?id=log-1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("detail status = %d, want 200", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Fatalf("detail Content-Type = %q", got)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("detail Cache-Control = %q", got)
+	}
+	html := rec.Body.String()
+	for _, want := range []string{
+		`data-log-detail-content`,
+		`POST /v1/chat/completions`,
+		`req-abc123`,
+		`portable`,
+		`claude-sonnet`,
+		`primary`,
+		`backup`,
+		`Serving`,
+		`2-step fallback chain`,
+		`Error</h3>`,
+		`HTTP 502 Bad Gateway`,
+		`SSE stream`,
+		`Antigravity`,
+		`125 ms latency`,
+		`2.0 KB transferred`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("log detail fragment missing %q", want)
+		}
+	}
+	if strings.Contains(html, `data-logs-page`) || strings.Contains(html, `<html`) {
+		t.Fatal("log detail fragment rendered full page chrome")
+	}
+
+	for _, tc := range []struct {
+		name   string
+		method string
+		target string
+		want   int
+		allow  string
+	}{
+		{name: "missing id", method: http.MethodGet, target: "/admin/logs/detail", want: http.StatusBadRequest},
+		{name: "unknown id", method: http.MethodGet, target: "/admin/logs/detail?id=missing", want: http.StatusNotFound},
+		{name: "write rejected", method: http.MethodPost, target: "/admin/logs/detail?id=log-1", want: http.StatusMethodNotAllowed, allow: "GET, HEAD"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRecorder()
+			handler.ServeHTTP(r, httptest.NewRequest(tc.method, tc.target, nil))
+			if r.Code != tc.want {
+				t.Fatalf("status = %d, want %d", r.Code, tc.want)
+			}
+			if tc.allow != "" && r.Header().Get("Allow") != tc.allow {
+				t.Fatalf("Allow = %q, want %q", r.Header().Get("Allow"), tc.allow)
+			}
+		})
+	}
+
+	snapshotOnly := NewRequestLogsAdminHandler(http.NotFoundHandler(), nil, nil, snapshotOnlyLogReader{})
+	rec = httptest.NewRecorder()
+	snapshotOnly.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/logs/detail?id=log-1", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("reader without Get status = %d, want 404", rec.Code)
+	}
+}
+
 func TestAdminLogsDelegatesFallbackAndRejectsWrites(t *testing.T) {
 	fallbackCalled := false
 	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -364,6 +459,7 @@ func TestParseAdminLogFilterIgnoresInvalidLimit(t *testing.T) {
 type stubLogReader struct {
 	snapshot requestlog.Snapshot
 	got      *requestlog.Filter
+	details  map[string]requestlog.Entry
 }
 
 func (s *stubLogReader) Snapshot(filter requestlog.Filter) requestlog.Snapshot {
@@ -371,4 +467,15 @@ func (s *stubLogReader) Snapshot(filter requestlog.Filter) requestlog.Snapshot {
 		*s.got = filter
 	}
 	return s.snapshot
+}
+
+func (s *stubLogReader) Get(id string) (requestlog.Entry, bool) {
+	entry, ok := s.details[id]
+	return entry, ok
+}
+
+type snapshotOnlyLogReader struct{}
+
+func (snapshotOnlyLogReader) Snapshot(requestlog.Filter) requestlog.Snapshot {
+	return requestlog.Snapshot{}
 }

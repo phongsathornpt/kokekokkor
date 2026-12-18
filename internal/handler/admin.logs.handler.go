@@ -61,6 +61,14 @@ func (h *requestLogsAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		}
 		h.renderLogs(w, r, true)
 		return
+	case "/admin/logs/detail":
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		h.renderLogDetail(w, r)
+		return
 	}
 	if h.fallback != nil {
 		h.fallback.ServeHTTP(w, r)
@@ -107,6 +115,28 @@ func (h *requestLogsAdminHandler) renderLogs(w http.ResponseWriter, r *http.Requ
 	data := buildAdminLogsData(filter, logsSnapshot, snapshot)
 	chrome := buildChrome("logs", AdminCSRFToken(ctx), snapshot, mitmStatus)
 	_ = web.AdminLogs(chrome, data).Render(ctx, w)
+}
+
+func (h *requestLogsAdminHandler) renderLogDetail(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
+	if id == "" {
+		http.Error(w, "missing request id", http.StatusBadRequest)
+		return
+	}
+	reader, ok := h.logs.(RequestLogEntryReader)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	entry, found := reader.Get(id)
+	if !found {
+		http.Error(w, "request log entry not found", http.StatusNotFound)
+		return
+	}
+	view := logEntryView(entry)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = web.AdminLogDetail(view).Render(r.Context(), w)
 }
 
 func logsLiveETag(version uint64, filter requestlog.Filter) string {
@@ -180,42 +210,46 @@ func buildAdminLogsData(filter requestlog.Filter, snapshot requestlog.Snapshot, 
 		data.AvgLatency = formatLogDuration(snapshot.Stats.AvgDuration)
 	}
 	for _, entry := range snapshot.Entries {
-		view := model.LogEntryView{
-			ID:               entry.ID,
-			Timestamp:        entry.Timestamp.Local().Format("2006-01-02 15:04:05"),
-			Date:             entry.Timestamp.Local().Format("2006-01-02"),
-			Clock:            entry.Timestamp.Local().Format("15:04:05"),
-			RequestID:        entry.RequestID,
-			Method:           entry.Method,
-			Endpoint:         entry.Endpoint,
-			Protocol:         entry.Protocol,
-			Source:           entry.Source,
-			Model:            entry.Model,
-			Stream:           entry.Stream,
-			ProviderID:       entry.ProviderID,
-			ProviderProtocol: entry.ProviderProtocol,
-			UpstreamModel:    entry.UpstreamModel,
-			Status:           entry.Status,
-			StatusCode:       entry.StatusCode,
-			Duration:         formatLogDuration(entry.Duration),
-			DurationMS:       entry.Duration.Milliseconds(),
-			Bytes:            formatLogBytes(entry.Bytes),
-			Error:            entry.Error,
-			Fallback:         len(entry.Route) > 1,
-		}
-		if view.Model == "" {
-			view.Model = "—"
-		}
-		for _, attempt := range entry.Route {
-			view.Route = append(view.Route, model.LogAttemptView{
-				ProviderID: attempt.ProviderID,
-				Protocol:   attempt.Protocol,
-				Model:      attempt.Model,
-			})
-		}
-		data.Entries = append(data.Entries, view)
+		data.Entries = append(data.Entries, logEntryView(entry))
 	}
 	return data
+}
+
+func logEntryView(entry requestlog.Entry) model.LogEntryView {
+	view := model.LogEntryView{
+		ID:               entry.ID,
+		Timestamp:        entry.Timestamp.Local().Format("2006-01-02 15:04:05"),
+		Date:             entry.Timestamp.Local().Format("2006-01-02"),
+		Clock:            entry.Timestamp.Local().Format("15:04:05"),
+		RequestID:        entry.RequestID,
+		Method:           entry.Method,
+		Endpoint:         entry.Endpoint,
+		Protocol:         entry.Protocol,
+		Source:           entry.Source,
+		Model:            entry.Model,
+		Stream:           entry.Stream,
+		ProviderID:       entry.ProviderID,
+		ProviderProtocol: entry.ProviderProtocol,
+		UpstreamModel:    entry.UpstreamModel,
+		Status:           entry.Status,
+		StatusCode:       entry.StatusCode,
+		Duration:         formatLogDuration(entry.Duration),
+		DurationMS:       entry.Duration.Milliseconds(),
+		Bytes:            formatLogBytes(entry.Bytes),
+		Error:            entry.Error,
+		Fallback:         len(entry.Route) > 1,
+	}
+	if view.Model == "" {
+		view.Model = "—"
+	}
+	for _, attempt := range entry.Route {
+		view.Route = append(view.Route, model.LogAttemptView{
+			ProviderID: attempt.ProviderID,
+			Protocol:   attempt.Protocol,
+			Model:      attempt.Model,
+		})
+	}
+	return view
 }
 
 func mergeLogProviders(logProviders []string, catalog domaincatalog.Snapshot) []string {

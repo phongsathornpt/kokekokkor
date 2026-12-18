@@ -26,6 +26,12 @@ type RequestLogReader interface {
 	Snapshot(requestlog.Filter) requestlog.Snapshot
 }
 
+// RequestLogEntryReader optionally exposes a single retained entry for the
+// request detail drawer. RequestLogService implements it.
+type RequestLogEntryReader interface {
+	Get(string) (requestlog.Entry, bool)
+}
+
 type requestLogTraceKey struct{}
 
 type requestLogTrace struct {

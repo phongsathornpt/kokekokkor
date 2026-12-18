@@ -149,6 +149,22 @@ func (s *RequestLogService) Snapshot(filter requestlog.Filter) requestlog.Snapsh
 	return result
 }
 
+// Get returns one retained log entry by ID so the admin detail drawer can
+// inspect a row without embedding its full payload in the table markup.
+func (s *RequestLogService) Get(id string) (requestlog.Entry, bool) {
+	if s == nil || id == "" {
+		return requestlog.Entry{}, false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for i := range s.entries {
+		if s.entries[i].ID == id {
+			return cloneEntry(s.entries[i]), true
+		}
+	}
+	return requestlog.Entry{}, false
+}
+
 func cloneEntry(entry requestlog.Entry) requestlog.Entry {
 	entry.Route = append([]requestlog.Attempt(nil), entry.Route...)
 	return entry

@@ -116,6 +116,25 @@ templ Page(data model.LogsData) {
 		<div id="logs-live" data-logs-live role="region" aria-label="Live request log">
 			@LivePanel(data)
 		</div>
+
+		<div id="log-detail-drawer" class="fixed inset-0 z-[60] hidden" data-log-detail-drawer>
+			<div class="absolute inset-0 bg-black/55 backdrop-blur-[2px]" data-close-log-detail aria-hidden="true"></div>
+			<aside id="log-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="log-detail-title" tabindex="-1" data-log-detail-dialog class="absolute inset-y-0 right-0 flex h-full w-full max-w-[34rem] flex-col border-l border-[var(--ctp-surface0)] bg-[var(--ctp-base)] shadow-2xl shadow-black/40 focus:outline-none">
+				<div class="flex flex-none items-start justify-between gap-4 border-b border-[var(--ctp-surface0)]/60 px-5 py-4 sm:px-7">
+					<div class="min-w-0">
+						<div class={ shared.EyebrowClass }>Request details</div>
+						<h2 id="log-detail-title" class="mt-1 text-base font-semibold tracking-tight text-[var(--ctp-text)]">Route and provider trace</h2>
+					</div>
+					<button type="button" data-close-log-detail class={ shared.ButtonClass("ghost", "min-h-[44px] px-2.5 py-2") }>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+						Close
+					</button>
+				</div>
+				<div class="flex-1 overflow-y-auto px-5 py-5 sm:px-7" data-log-detail-body>
+					<p class="text-xs text-[var(--ctp-muted)]">Select a request to inspect its route plan.</p>
+				</div>
+			</aside>
+		</div>
 	</section>
 }
 
@@ -230,6 +249,7 @@ templ LivePanel(data model.LogsData) {
 								<th scope="col" class="px-4 py-2.5 font-semibold">Provider</th>
 								<th scope="col" class="px-4 py-2.5 font-semibold">Status</th>
 								<th scope="col" class="px-4 py-2.5 text-right font-semibold">Latency</th>
+								<th scope="col" class="px-4 py-2.5 text-right font-semibold">Details</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -327,5 +347,109 @@ templ logRow(entry model.LogEntryView) {
 			<div class="font-mono text-[11px] font-medium text-[var(--ctp-subtext1)]">{ entry.Duration }</div>
 			<div class="mt-1 font-mono text-[10px] text-[var(--ctp-muted)]">{ entry.Bytes }</div>
 		</td>
+		<td class="px-4 py-2.5 text-right align-top">
+			<button type="button" data-log-detail={ entry.ID } aria-label={ "View details for request " + entry.RequestID } class={ shared.ButtonClass("ghost", "min-h-[44px] min-w-[44px] px-2.5 py-1.5 text-[11px]") }>
+				View
+			</button>
+		</td>
 	</tr>
+}
+
+templ Detail(entry model.LogEntryView) {
+	<div data-log-detail-content class="grid gap-5">
+		<div class="flex flex-wrap items-center gap-2">
+			<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold " + shared.Tone(entry.Status == "success", "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", shared.Tone(entry.Status == "error", "border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/10 text-[var(--ctp-red-ink)]", "border-[var(--ctp-blue)]/30 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]")) }>
+				@shared.Dot(shared.Tone(entry.Status == "success", "ok", shared.Tone(entry.Status == "error", "error", "info")), shared.Tone(entry.Status == "pending", "animate-pulse motion-reduce:animate-none", ""))
+				<span>{ entry.StatusLabel() }</span>
+			</span>
+			if entry.StatusCode != 0 {
+				<span class={ shared.Pill("px-2.5 py-1 text-[10px]") }>HTTP { entry.StatusCode }</span>
+			}
+			<span class={ shared.Pill("px-2.5 py-1 text-[10px] uppercase") }>{ entry.Protocol }</span>
+			if entry.Stream {
+				<span class={ shared.Pill("border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 px-2.5 py-1 text-[10px] text-[var(--ctp-green-ink)]") }>SSE stream</span>
+			}
+			if entry.Source != "" {
+				<span class={ shared.Pill("border-[var(--ctp-lavender)]/30 bg-[var(--ctp-lavender)]/10 px-2.5 py-1 text-[10px] text-[var(--ctp-lavender-ink)]") }>{ entry.Source }</span>
+			}
+		</div>
+
+		<dl class="grid gap-2.5 sm:grid-cols-2">
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Request</dt>
+				<dd class="mt-1.5 break-all font-mono text-[11px] font-medium text-[var(--ctp-text)]">{ entry.Method } { entry.Endpoint }</dd>
+				<dd class="mt-1 break-all font-mono text-[10px] text-[var(--ctp-muted)]">#{ entry.RequestID }</dd>
+			</div>
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Timestamp</dt>
+				<dd class="mt-1.5 font-mono text-[11px] font-medium text-[var(--ctp-text)]">{ entry.Timestamp }</dd>
+				<dd class="mt-1 font-mono text-[10px] text-[var(--ctp-muted)]">local server time</dd>
+			</div>
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Requested model</dt>
+				<dd class="mt-1.5 break-words font-mono text-[11px] font-medium text-[var(--ctp-text)]">{ entry.Model }</dd>
+				if entry.UpstreamModel != "" && entry.UpstreamModel != entry.Model {
+					<dd class="mt-1 flex items-center gap-1 break-words font-mono text-[10px] text-[var(--ctp-subtext0)]">
+						<span aria-hidden="true">→</span>
+						<span>{ entry.UpstreamModel }</span>
+					</dd>
+				}
+			</div>
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Provider</dt>
+				if entry.ProviderID == "" {
+					<dd class="mt-1.5 font-mono text-[11px] text-[var(--ctp-muted)]">—</dd>
+				} else {
+					<dd class="mt-1.5 break-words font-mono text-[11px] font-semibold text-[var(--ctp-blue-ink)]">{ entry.ProviderID }</dd>
+					<dd class="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ctp-muted)]">{ entry.ProviderProtocol }</dd>
+				}
+			</div>
+			<div class="min-w-0 rounded-xl border border-[var(--ctp-surface0)]/60 bg-[var(--ctp-mantle)]/35 p-3 sm:col-span-2">
+				<dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Outcome</dt>
+				<dd class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[var(--ctp-subtext1)]">
+					<span>{ entry.Duration } latency</span>
+					<span class="text-[var(--ctp-muted)]">·</span>
+					<span>{ entry.Bytes } transferred</span>
+					<span class="text-[var(--ctp-muted)]">·</span>
+					<span>{ len(entry.Route) } route attempts</span>
+				</dd>
+			</div>
+		</dl>
+
+		<section class="min-w-0">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<h3 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-subtext0)]">Route plan</h3>
+				if entry.Fallback {
+					<span class="inline-flex items-center gap-1 rounded-full border border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--ctp-yellow-ink)]">{ len(entry.Route) }-step fallback chain</span>
+				}
+			</div>
+			if len(entry.Route) == 0 {
+				<p class="mt-2 rounded-xl border border-dashed border-[var(--ctp-surface1)]/70 px-3 py-2.5 text-xs text-[var(--ctp-muted)]">No upstream route plan was resolved for this request.</p>
+			} else {
+				<ol class="mt-2.5 grid gap-1.5">
+					for idx, attempt := range entry.Route {
+						<li class="flex min-w-0 items-start gap-2.5 rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/30 px-3 py-2">
+							<span class="mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-md bg-[var(--ctp-surface0)]/70 font-mono text-[10px] font-semibold text-[var(--ctp-subtext1)]">{ idx + 1 }</span>
+							<div class="min-w-0 flex-1">
+								<div class="flex flex-wrap items-center gap-1.5">
+									<span class="break-all font-mono text-[11px] font-semibold text-[var(--ctp-text)]">{ attempt.ProviderID }</span>
+									if entry.ProviderID != "" && attempt.ProviderID == entry.ProviderID {
+										<span class="inline-flex items-center rounded-full border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-[var(--ctp-green-ink)]">Serving</span>
+									}
+								</div>
+								<div class="mt-0.5 break-all font-mono text-[10px] text-[var(--ctp-muted)]">{ attempt.Model } · { attempt.Protocol }</div>
+							</div>
+						</li>
+					}
+				</ol>
+			}
+		</section>
+
+		if entry.Error != "" {
+			<section class="min-w-0 rounded-xl border border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/10 p-3">
+				<h3 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-red-ink)]">Error</h3>
+				<p class="mt-1.5 break-words font-mono text-[11px] text-[var(--ctp-red-ink)]">{ entry.Error }</p>
+			</section>
+		}
+	</div>
 }

@@ -70,6 +70,49 @@ func TestRequestLogServiceRecordsPendingAndCompletedEntries(t *testing.T) {
 	}
 }
 
+func TestRequestLogServiceGetReturnsClonedEntry(t *testing.T) {
+	service := NewRequestLogService(2)
+	service.Record(requestlog.Entry{
+		ID:         "req-get",
+		Status:     requestlog.StatusPending,
+		ProviderID: "primary",
+		Route: []requestlog.Attempt{
+			{ProviderID: "primary", Protocol: "openai", Model: "gpt-4o-mini"},
+		},
+	})
+	got, ok := service.Get("req-get")
+	if !ok || got.Status != requestlog.StatusPending || len(got.Route) != 1 {
+		t.Fatalf("Get pending = (%+v, %v)", got, ok)
+	}
+	got.Route[0].ProviderID = "mutated"
+
+	again, ok := service.Get("req-get")
+	if !ok || again.Route[0].ProviderID != "primary" {
+		t.Fatalf("Get returned mutable route slice: %+v", again.Route)
+	}
+
+	service.Record(requestlog.Entry{
+		ID:         "req-get",
+		Status:     requestlog.StatusSuccess,
+		ProviderID: "primary",
+		Route:      again.Route,
+	})
+	got, ok = service.Get("req-get")
+	if !ok || got.Status != requestlog.StatusSuccess {
+		t.Fatalf("Get updated = (%+v, %v)", got, ok)
+	}
+	if _, ok := service.Get("missing"); ok {
+		t.Fatal("Get(missing) reported found")
+	}
+	if _, ok := service.Get(""); ok {
+		t.Fatal("Get(empty) reported found")
+	}
+	var nilService *RequestLogService
+	if _, ok := nilService.Get("req-get"); ok {
+		t.Fatal("nil service Get reported found")
+	}
+}
+
 func TestRequestLogServiceFiltersAndStats(t *testing.T) {
 	service := NewRequestLogService(20)
 	base := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)

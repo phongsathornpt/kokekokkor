@@ -138,7 +138,7 @@ let providerDrawerReturnFocus = null;
 function updateBodyScrollLock() {
   const mobileDrawer = document.getElementById("mobile-nav");
   const mobileOpen = Boolean(mobileDrawer && !mobileDrawer.classList.contains("hidden"));
-  document.body.classList.toggle("overflow-hidden", mobileOpen || isProviderDrawerOpen());
+  document.body.classList.toggle("overflow-hidden", mobileOpen || isProviderDrawerOpen() || isLogDetailDrawerOpen());
 }
 
 function setDrawerOpen(open) {
@@ -564,6 +564,10 @@ document.addEventListener("change", (event) => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    if (isLogDetailDrawerOpen()) {
+      closeLogDetailDrawer();
+      return;
+    }
     if (isProviderDrawerOpen()) {
       closeProviderDrawer();
       return;
@@ -573,6 +577,10 @@ document.addEventListener("keydown", (event) => {
     document.querySelectorAll("header details[open]").forEach((details) => {
       details.removeAttribute("open");
     });
+    return;
+  }
+  if (event.key === "Tab" && isLogDetailDrawerOpen()) {
+    trapLogDetailTab(event);
     return;
   }
   if (event.key !== "Tab" || !isProviderDrawerOpen()) {
@@ -658,6 +666,202 @@ document.addEventListener("htmx:after:swap", (event) => {
     updateBodyScrollLock();
   }
 });
+
+let logDetailReturnFocus = null;
+let logDetailController = null;
+let logDetailRequestSeq = 0;
+
+function logDetailRoot() {
+  return document.querySelector("[data-log-detail-drawer]");
+}
+
+function logDetailDialog() {
+  const root = logDetailRoot();
+  return root ? root.querySelector("[data-log-detail-dialog]") : null;
+}
+
+function isLogDetailDrawerOpen() {
+  const root = logDetailRoot();
+  return Boolean(root && !root.classList.contains("hidden"));
+}
+
+function logDetailFocusable() {
+  const dialog = logDetailDialog();
+  if (!dialog) {
+    return [];
+  }
+  return Array.from(
+    dialog.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => element.offsetParent !== null);
+}
+
+function setLogDetailMessage(body, titleText, message, retryID) {
+  if (!body) {
+    return;
+  }
+  body.replaceChildren();
+  const box = document.createElement("div");
+  box.className = "rounded-xl border border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/10 p-4";
+  const title = document.createElement("p");
+  title.className = "text-xs font-semibold text-[var(--ctp-red-ink)]";
+  title.textContent = titleText;
+  const text = document.createElement("p");
+  text.className = "mt-1.5 text-xs leading-relaxed text-[var(--ctp-body)]";
+  text.textContent = message;
+  box.append(title, text);
+  if (retryID) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("data-log-detail-retry", retryID);
+    button.className =
+      "mt-3 inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] px-3 py-2 text-xs font-semibold text-[var(--ctp-subtext1)] transition-colors hover:border-[var(--ctp-surface1)] hover:bg-[var(--ctp-surface0)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none";
+    button.textContent = "Retry";
+    box.append(button);
+  }
+  body.append(box);
+}
+
+function setLogDetailLoading(body) {
+  if (!body) {
+    return;
+  }
+  body.replaceChildren();
+  const text = document.createElement("p");
+  text.className = "text-xs text-[var(--ctp-muted)]";
+  text.textContent = "Loading request details…";
+  body.append(text);
+}
+
+async function loadLogDetail(id) {
+  const root = logDetailRoot();
+  const body = root ? root.querySelector("[data-log-detail-body]") : null;
+  if (!root || !body || !id) {
+    return;
+  }
+  if (logDetailController) {
+    logDetailController.abort();
+  }
+  const seq = ++logDetailRequestSeq;
+  const controller = new AbortController();
+  logDetailController = controller;
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(`/admin/logs/detail?id=${encodeURIComponent(id)}`, {
+      headers: { Accept: "text/html" },
+      credentials: "same-origin",
+      signal: controller.signal,
+    });
+    if (seq !== logDetailRequestSeq || !isLogDetailDrawerOpen()) {
+      return;
+    }
+    if (response.status === 404) {
+      setLogDetailMessage(
+        body,
+        "Request no longer retained",
+        "This request may have rolled out of the 500-entry live buffer or the server restarted.",
+        null,
+      );
+      return;
+    }
+    if (!response.ok || (response.redirected && response.url.includes("/admin/login"))) {
+      throw new Error(`request detail HTTP ${response.status}`);
+    }
+    const html = await response.text();
+    if (seq !== logDetailRequestSeq || !isLogDetailDrawerOpen()) {
+      return;
+    }
+    if (!html.includes("data-log-detail-content")) {
+      throw new Error("request detail returned an unexpected fragment");
+    }
+    body.innerHTML = html;
+  } catch {
+    if (seq !== logDetailRequestSeq || !isLogDetailDrawerOpen()) {
+      return;
+    }
+    setLogDetailMessage(
+      body,
+      "Unable to load request details",
+      "The connection dropped or the response was invalid. Retry the detail fetch.",
+      id,
+    );
+  } finally {
+    clearTimeout(timeout);
+    if (logDetailController === controller) {
+      logDetailController = null;
+    }
+  }
+}
+
+function openLogDetailDrawer(id, trigger) {
+  const root = logDetailRoot();
+  const dialog = logDetailDialog();
+  if (!root || !dialog || !id) {
+    return;
+  }
+  if (!isLogDetailDrawerOpen()) {
+    logDetailReturnFocus = trigger || document.activeElement;
+  }
+  root.classList.remove("hidden");
+  updateBodyScrollLock();
+  setLogDetailLoading(root.querySelector("[data-log-detail-body]"));
+  if (dialog.focus) {
+    dialog.focus({ preventScroll: true });
+  }
+  loadLogDetail(id);
+}
+
+function closeLogDetailDrawer(options = {}) {
+  const restoreFocus = options.restoreFocus !== false;
+  const root = logDetailRoot();
+  if (!root) {
+    return;
+  }
+  root.classList.add("hidden");
+  if (logDetailController) {
+    logDetailController.abort();
+    logDetailController = null;
+  }
+  logDetailRequestSeq += 1;
+  const body = root.querySelector("[data-log-detail-body]");
+  if (body) {
+    body.replaceChildren();
+  }
+  updateBodyScrollLock();
+  if (restoreFocus && logDetailReturnFocus && logDetailReturnFocus.isConnected && logDetailReturnFocus.focus) {
+    logDetailReturnFocus.focus();
+  }
+  logDetailReturnFocus = null;
+}
+
+function trapLogDetailTab(event) {
+  const dialog = logDetailDialog();
+  const focusable = logDetailFocusable();
+  if (focusable.length === 0) {
+    event.preventDefault();
+    if (dialog && dialog.focus) {
+      dialog.focus({ preventScroll: true });
+    }
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+  const inside = dialog && active && dialog.contains(active);
+  if (!inside) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+  if (event.shiftKey && (active === first || active === dialog)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
 
 const logsLive = {
   root: null,
@@ -965,6 +1169,7 @@ function initLogsLive() {
   if (!root) {
     stopLogsTimer();
     abortLogsRequest();
+    closeLogDetailDrawer({ restoreFocus: false });
     logsLive.root = null;
     logsLive.lastHTML = "";
     logsLive.pendingHTML = "";
@@ -977,6 +1182,7 @@ function initLogsLive() {
   }
   stopLogsTimer();
   abortLogsRequest();
+  closeLogDetailDrawer({ restoreFocus: false });
   logsLive.root = root;
   logsLive.enabled = true;
   logsLive.requestSeq += 1;
@@ -992,6 +1198,24 @@ function initLogsLive() {
 document.addEventListener("click", (event) => {
   const target = event.target;
   if (!target || !target.closest) {
+    return;
+  }
+  const detailTrigger = target.closest("[data-log-detail]");
+  if (detailTrigger) {
+    event.preventDefault();
+    openLogDetailDrawer(detailTrigger.getAttribute("data-log-detail"), detailTrigger);
+    return;
+  }
+  const closeDetail = target.closest("[data-close-log-detail]");
+  if (closeDetail) {
+    event.preventDefault();
+    closeLogDetailDrawer();
+    return;
+  }
+  const retryDetail = target.closest("[data-log-detail-retry]");
+  if (retryDetail) {
+    event.preventDefault();
+    loadLogDetail(retryDetail.getAttribute("data-log-detail-retry"));
     return;
   }
   const toggle = target.closest("[data-logs-autorefresh]");

@@ -158,6 +158,93 @@ func TestLogsPageLivePanelOmitsPageChrome(t *testing.T) {
 	}
 }
 
+func TestLogsPageRendersDetailDrawerAndRowTrigger(t *testing.T) {
+	html := renderLogsPage(t, model.LogsData{Entries: []model.LogEntryView{{
+		ID:        "log-detail-1",
+		RequestID: "req-detail",
+		Model:     "portable",
+		Status:    "success",
+	}}})
+	for _, want := range []string{
+		`data-log-detail-drawer`,
+		`data-log-detail-dialog`,
+		`data-close-log-detail`,
+		`data-log-detail-body`,
+		`id="log-detail-title"`,
+		`data-log-detail="log-detail-1"`,
+		`aria-label="View details for request req-detail"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("logs page missing detail affordance %q", want)
+		}
+	}
+}
+
+func TestLogDetailFragmentRendersRoutePlanAndError(t *testing.T) {
+	var buf bytes.Buffer
+	entry := model.LogEntryView{
+		ID:        "log-1",
+		Timestamp: "2026-12-18 10:20:30",
+		RequestID: "req-abc123",
+		Method:    "POST",
+		Endpoint:  "/v1/chat/completions",
+		Protocol:  "openai",
+		Source:    "Antigravity",
+		Model:     "portable",
+		Stream:    true,
+		Route: []model.LogAttemptView{
+			{ProviderID: "primary", Protocol: "openai", Model: "gpt-4o-mini"},
+			{ProviderID: "backup", Protocol: "anthropic", Model: "claude-sonnet"},
+		},
+		ProviderID:       "backup",
+		ProviderProtocol: "anthropic",
+		UpstreamModel:    "claude-sonnet",
+		Status:           "error",
+		StatusCode:       502,
+		Duration:         "125 ms",
+		Bytes:            "2.0 KB",
+		Error:            "HTTP 502 Bad Gateway",
+		Fallback:         true,
+	}
+	if err := Detail(entry).Render(context.Background(), &buf); err != nil {
+		t.Fatalf("render log detail: %v", err)
+	}
+	html := buf.String()
+	for _, want := range []string{
+		`data-log-detail-content`,
+		`POST /v1/chat/completions`,
+		`#req-abc123`,
+		`portable`,
+		`claude-sonnet`,
+		`primary`,
+		`backup`,
+		`Serving`,
+		`2-step fallback chain`,
+		`Error</h3>`,
+		`HTTP 502 Bad Gateway`,
+		`125 ms latency`,
+		`2.0 KB transferred`,
+		`SSE stream`,
+		`Antigravity`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("log detail missing %q", want)
+		}
+	}
+
+	buf.Reset()
+	if err := Detail(model.LogEntryView{Model: "—", Status: "pending"}).Render(context.Background(), &buf); err != nil {
+		t.Fatalf("render empty log detail: %v", err)
+	}
+	empty := buf.String()
+	if !strings.Contains(empty, "No upstream route plan was resolved for this request.") {
+		t.Error("empty detail missing route fallback copy")
+	}
+	if strings.Contains(empty, "Serving") || strings.Contains(empty, "Error</h3>") {
+		t.Error("empty detail rendered serving/error sections")
+	}
+}
+
 func TestLogEntryStatusLabel(t *testing.T) {
 	cases := map[string]string{
 		"success": "Success",
