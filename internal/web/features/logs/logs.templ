@@ -6,7 +6,7 @@ import (
 )
 
 templ Page(data model.LogsData) {
-	<section data-logs-page data-logs-live-url="/admin/logs/live" data-logs-refresh-ms="2000">
+	<section data-logs-page data-logs-live-url="/admin/logs/live" data-logs-stream-url="/admin/logs/stream" data-logs-refresh-ms="2000">
 		<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
 			<div class="min-w-0 max-w-2xl">
 				<div class={ shared.EyebrowClass }>Observability</div>

@@ -242,6 +242,37 @@ func TestAdminDashboardInBrowser(t *testing.T) {
 		}
 	})
 
+	t.Run("live logs stream new requests over SSE without reload", func(t *testing.T) {
+		page := newPage(t)
+		signIn(page)
+		if _, err := page.Goto(env.serverURL + "/admin/logs"); err != nil {
+			t.Fatalf("goto /admin/logs error = %v", err)
+		}
+		assert.Locator(page.Locator("[data-logs-page]")).ToBeVisible()
+
+		gatewayRequest, err := http.NewRequest(
+			http.MethodPost,
+			env.serverURL+"/v1/chat/completions",
+			strings.NewReader(`{"model":"gpt-4o-live-stream","messages":[{"role":"user","content":"hello"}]}`),
+		)
+		if err != nil {
+			t.Fatalf("build gateway request: %v", err)
+		}
+		gatewayRequest.Header.Set("Authorization", "Bearer "+env.gatewayKey)
+		gatewayRequest.Header.Set("Content-Type", "application/json")
+		gatewayRequest.Header.Set("X-Request-ID", "c1c2c3c4c5c6")
+		gatewayResponse, err := env.client.Do(gatewayRequest)
+		if err != nil {
+			t.Fatalf("gateway request error = %v", err)
+		}
+		_, _ = io.Copy(io.Discard, gatewayResponse.Body)
+		gatewayResponse.Body.Close()
+		if gatewayResponse.StatusCode != http.StatusOK {
+			t.Fatalf("gateway status = %d, want 200", gatewayResponse.StatusCode)
+		}
+		assert.Locator(page.GetByText("gpt-4o-live-stream")).ToBeVisible()
+	})
+
 	t.Run("sign out returns to the login page", func(t *testing.T) {
 		page := newPage(t)
 		signIn(page)

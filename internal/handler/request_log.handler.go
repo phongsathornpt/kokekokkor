@@ -32,6 +32,12 @@ type RequestLogEntryReader interface {
 	Get(string) (requestlog.Entry, bool)
 }
 
+// RequestLogSubscriber exposes coalescing change notifications for the SSE
+// live fragment stream. RequestLogService implements it.
+type RequestLogSubscriber interface {
+	Subscribe() (<-chan struct{}, func())
+}
+
 type requestLogTraceKey struct{}
 
 type requestLogTrace struct {

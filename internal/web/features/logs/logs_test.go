@@ -63,6 +63,7 @@ func TestLogsPageRendersRequestModelRouteAndProvider(t *testing.T) {
 	for _, want := range []string{
 		`data-logs-page`,
 		`data-logs-live-url="/admin/logs/live"`,
+		`data-logs-stream-url="/admin/logs/stream"`,
 		`data-logs-refresh-ms="2000"`,
 		`data-logs-updated`,
 		`data-logs-error`,

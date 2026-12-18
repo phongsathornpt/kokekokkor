@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"hash/fnv"
 	"math"
@@ -68,6 +70,14 @@ func (h *requestLogsAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		h.renderLogDetail(w, r)
+		return
+	case "/admin/logs/stream":
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		h.renderLogsStream(w, r)
 		return
 	}
 	if h.fallback != nil {
@@ -137,6 +147,82 @@ func (h *requestLogsAdminHandler) renderLogDetail(w http.ResponseWriter, r *http
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = web.AdminLogDetail(view).Render(r.Context(), w)
+}
+
+func (h *requestLogsAdminHandler) renderLogsStream(w http.ResponseWriter, r *http.Request) {
+	subscriber, ok := h.logs.(RequestLogSubscriber)
+	if !ok {
+		http.Error(w, "live stream unavailable", http.StatusNotImplemented)
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	filter := parseAdminLogFilter(r)
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+
+	updates, cancel := subscriber.Subscribe()
+	defer cancel()
+	ctx := r.Context()
+	var lastETag string
+	sendUpdate := func() bool {
+		var snapshot requestlog.Snapshot
+		if h.logs != nil {
+			snapshot = h.logs.Snapshot(filter)
+		}
+		etag := logsLiveETag(snapshot.Version, filter)
+		if etag == lastETag {
+			return true
+		}
+		data := buildAdminLogsData(filter, snapshot, domaincatalog.Snapshot{})
+		var rendered bytes.Buffer
+		if err := web.AdminLogsLive(data).Render(ctx, &rendered); err != nil {
+			return false
+		}
+		payload, err := json.Marshal(map[string]string{
+			"etag": etag,
+			"html": rendered.String(),
+		})
+		if err != nil {
+			return false
+		}
+		if _, err := fmt.Fprintf(w, "event: update\ndata: %s\n\n", payload); err != nil {
+			return false
+		}
+		flusher.Flush()
+		lastETag = etag
+		return true
+	}
+
+	if !sendUpdate() {
+		return
+	}
+	heartbeat := time.NewTicker(15 * time.Second)
+	defer heartbeat.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case _, open := <-updates:
+			if !open {
+				return
+			}
+			if !sendUpdate() {
+				return
+			}
+		case <-heartbeat.C:
+			if _, err := fmt.Fprint(w, ": keep-alive\n\n"); err != nil {
+				return
+			}
+			flusher.Flush()
+		}
+	}
 }
 
 func logsLiveETag(version uint64, filter requestlog.Filter) string {

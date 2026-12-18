@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"net/http"
@@ -352,6 +353,121 @@ func TestAdminLogsDetailRendersRetainedEntry(t *testing.T) {
 	}
 }
 
+func TestAdminLogsStreamEmitsUpdatesOnSubscriberSignal(t *testing.T) {
+	updates := make(chan struct{}, 1)
+	reader := &stubLogReader{
+		subCh: updates,
+		snapshot: requestlog.Snapshot{
+			Version: 1,
+			Entries: []requestlog.Entry{{
+				ID:        "log-1",
+				Timestamp: time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC),
+				Model:     "first-model",
+				Status:    requestlog.StatusSuccess,
+			}},
+			Stats: requestlog.Stats{Total: 1, Success: 1},
+		},
+	}
+	handler := NewRequestLogsAdminHandler(http.NotFoundHandler(), nil, nil, reader)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/admin/logs/stream?q=model", nil)
+	if err != nil {
+		t.Fatalf("build stream request: %v", err)
+	}
+	resp, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatalf("open stream: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("stream status = %d, want 200", resp.StatusCode)
+	}
+	if got := resp.Header.Get("Content-Type"); got != "text/event-stream" {
+		t.Fatalf("stream Content-Type = %q", got)
+	}
+	if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("stream Cache-Control = %q", got)
+	}
+	if got := resp.Header.Get("X-Accel-Buffering"); got != "no" {
+		t.Fatalf("stream X-Accel-Buffering = %q", got)
+	}
+
+	lines := make(chan string, 128)
+	go func() {
+		defer close(lines)
+		scanner := bufio.NewScanner(resp.Body)
+		scanner.Buffer(make([]byte, 64*1024), 2*1024*1024)
+		for scanner.Scan() {
+			lines <- scanner.Text()
+		}
+	}()
+	readUntil := func(needle string) string {
+		t.Helper()
+		deadline := time.After(3 * time.Second)
+		var seen strings.Builder
+		for {
+			select {
+			case line, ok := <-lines:
+				if !ok {
+					t.Fatalf("stream closed before %q; saw %q", needle, seen.String())
+				}
+				seen.WriteString(line)
+				seen.WriteString("\n")
+				if strings.Contains(line, needle) {
+					return seen.String()
+				}
+			case <-deadline:
+				t.Fatalf("timed out waiting for %q in stream; saw %q", needle, seen.String())
+			}
+		}
+	}
+
+	initial := readUntil("first-model")
+	if !strings.Contains(initial, "event: update") || !strings.Contains(initial, `"etag":"`) {
+		t.Fatalf("initial SSE frame = %q", initial)
+	}
+
+	reader.snapshot = requestlog.Snapshot{
+		Version: 2,
+		Entries: []requestlog.Entry{{
+			ID:        "log-2",
+			Timestamp: time.Date(2026, 12, 18, 10, 0, 1, 0, time.UTC),
+			Model:     "second-model",
+			Status:    requestlog.StatusSuccess,
+		}},
+		Stats: requestlog.Stats{Total: 1, Success: 1},
+	}
+	updates <- struct{}{}
+	updated := readUntil("second-model")
+	if !strings.Contains(updated, "event: update") {
+		t.Fatalf("updated SSE frame = %q", updated)
+	}
+}
+
+func TestAdminLogsStreamRouteRejectsUnsupportedReadersAndMethods(t *testing.T) {
+	handler := NewRequestLogsAdminHandler(http.NotFoundHandler(), nil, nil, snapshotOnlyLogReader{})
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/logs/stream", nil))
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("non-subscriber stream status = %d, want 501", rec.Code)
+	}
+
+	reader := &stubLogReader{}
+	handler = NewRequestLogsAdminHandler(http.NotFoundHandler(), nil, nil, reader)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/admin/logs/stream", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST stream status = %d, want 405", rec.Code)
+	}
+	if got := rec.Header().Get("Allow"); got != "GET" {
+		t.Fatalf("POST stream Allow = %q", got)
+	}
+}
+
 func TestAdminLogsDelegatesFallbackAndRejectsWrites(t *testing.T) {
 	fallbackCalled := false
 	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -460,6 +576,8 @@ type stubLogReader struct {
 	snapshot requestlog.Snapshot
 	got      *requestlog.Filter
 	details  map[string]requestlog.Entry
+	subCh    chan struct{}
+	subStop  func()
 }
 
 func (s *stubLogReader) Snapshot(filter requestlog.Filter) requestlog.Snapshot {
@@ -472,6 +590,16 @@ func (s *stubLogReader) Snapshot(filter requestlog.Filter) requestlog.Snapshot {
 func (s *stubLogReader) Get(id string) (requestlog.Entry, bool) {
 	entry, ok := s.details[id]
 	return entry, ok
+}
+
+func (s *stubLogReader) Subscribe() (<-chan struct{}, func()) {
+	if s.subCh == nil {
+		return nil, func() {}
+	}
+	if s.subStop != nil {
+		return s.subCh, s.subStop
+	}
+	return s.subCh, func() {}
 }
 
 type snapshotOnlyLogReader struct{}

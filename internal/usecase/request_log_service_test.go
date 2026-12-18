@@ -113,6 +113,40 @@ func TestRequestLogServiceGetReturnsClonedEntry(t *testing.T) {
 	}
 }
 
+func TestRequestLogServiceNotifiesSubscribers(t *testing.T) {
+	service := NewRequestLogService(2)
+	updates, cancel := service.Subscribe()
+	defer cancel()
+
+	service.Record(requestlog.Entry{ID: "notify-1", Status: requestlog.StatusPending})
+	select {
+	case <-updates:
+	case <-time.After(time.Second):
+		t.Fatal("subscriber did not receive record notification")
+	}
+
+	service.Record(requestlog.Entry{ID: "notify-1", Status: requestlog.StatusSuccess})
+	select {
+	case <-updates:
+	case <-time.After(time.Second):
+		t.Fatal("subscriber did not receive update notification")
+	}
+
+	cancel()
+	if _, ok := <-updates; ok {
+		t.Fatal("cancelled subscriber channel stayed open")
+	}
+	// Cancelling twice is idempotent.
+	cancel()
+
+	var nilService *RequestLogService
+	closed, stop := nilService.Subscribe()
+	if _, ok := <-closed; ok {
+		t.Fatal("nil service subscriber channel stayed open")
+	}
+	stop()
+}
+
 func TestRequestLogServiceFiltersAndStats(t *testing.T) {
 	service := NewRequestLogService(20)
 	base := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)

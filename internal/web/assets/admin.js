@@ -875,6 +875,8 @@ const logsLive = {
   followTop: true,
   controller: null,
   etag: "",
+  stream: null,
+  streamConnected: false,
   updatedLabel: "",
 };
 
@@ -918,6 +920,90 @@ function logsFilterURL(root) {
   const query = logsFilterParams(root).toString();
   const base = root.dataset.logsLiveUrl || "/admin/logs/live";
   return query ? `${base}?${query}` : base;
+}
+
+function logsStreamURL(root) {
+  const query = logsFilterParams(root).toString();
+  const base = root.dataset.logsStreamUrl || "/admin/logs/stream";
+  return query ? `${base}?${query}` : base;
+}
+
+function closeLogsStream() {
+  if (logsLive.stream) {
+    const stream = logsLive.stream;
+    logsLive.stream = null;
+    logsLive.streamConnected = false;
+    stream.close();
+  }
+}
+
+function applyStreamPayload(root, raw) {
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!payload || typeof payload.html !== "string") {
+    return;
+  }
+  if (payload.etag) {
+    logsLive.etag = payload.etag;
+  }
+  const target = root.querySelector("[data-logs-live]");
+  if (!target) {
+    return;
+  }
+  if (logsLive.lastHTML !== payload.html) {
+    const scroll = target.querySelector("[data-logs-scroll]");
+    const atTop = !scroll || scroll.scrollTop <= 8;
+    if (logsLive.followTop || atTop) {
+      applyLogsHTML(target, payload.html, false);
+      setNewLogsButton(root, 0);
+    } else {
+      logsLive.pendingHTML = payload.html;
+      logsLive.pendingNew = countIncomingNewLogs(payload.html, target);
+      setNewLogsButton(root, logsLive.pendingNew || 1);
+    }
+  }
+  markLogsUpdated(root);
+  setLogsError(root, false);
+  setLogsLiveIndicator(root, logsLive.enabled ? "live" : "paused");
+}
+
+function connectLogsStream(root) {
+  closeLogsStream();
+  if (!root || !logsLive.enabled || typeof window.EventSource !== "function") {
+    return false;
+  }
+  const stream = new EventSource(logsStreamURL(root));
+  logsLive.stream = stream;
+  stream.addEventListener("open", () => {
+    if (logsLive.stream !== stream) {
+      return;
+    }
+    logsLive.streamConnected = true;
+    stopLogsTimer();
+    setLogsError(root, false);
+    setLogsLiveIndicator(root, "live");
+  });
+  stream.addEventListener("update", (event) => {
+    if (logsLive.stream !== stream) {
+      return;
+    }
+    applyStreamPayload(root, event.data);
+  });
+  stream.addEventListener("error", () => {
+    if (logsLive.stream !== stream) {
+      return;
+    }
+    closeLogsStream();
+    if (logsLive.root === root && root.isConnected && logsLive.enabled) {
+      scheduleLogsRefresh(root);
+      refreshLogsLive();
+    }
+  });
+  return true;
 }
 
 function syncLogsURL(root) {
@@ -1026,9 +1112,15 @@ async function refreshLogsLive(manual = false) {
   if (!root || (!logsLive.enabled && !manual) || (!manual && document.hidden)) {
     return false;
   }
+  if (!manual && logsLive.streamConnected) {
+    return true;
+  }
   const target = root.querySelector("[data-logs-live]");
   if (!target) {
     return false;
+  }
+  if (manual) {
+    closeLogsStream();
   }
   abortLogsRequest();
   const seq = ++logsLive.requestSeq;
@@ -1109,6 +1201,10 @@ async function refreshLogsLive(manual = false) {
     if (logsLive.controller === controller) {
       logsLive.controller = null;
     }
+    if (manual && seq === logsLive.requestSeq && logsLive.root === root && root.isConnected && logsLive.enabled) {
+      connectLogsStream(root);
+      scheduleLogsRefresh(root);
+    }
   }
 }
 
@@ -1117,11 +1213,11 @@ function scheduleLogsRefresh(root) {
   const interval = Math.max(1000, Number(root.dataset.logsRefreshMs) || 2000);
   logsLive.timer = setTimeout(async () => {
     logsLive.timer = 0;
-    if (logsLive.root !== root || !root.isConnected) {
+    if (logsLive.root !== root || !root.isConnected || logsLive.streamConnected) {
       return;
     }
     await refreshLogsLive(false);
-    if (logsLive.root === root && root.isConnected && logsLive.enabled) {
+    if (logsLive.root === root && root.isConnected && logsLive.enabled && !logsLive.streamConnected) {
       scheduleLogsRefresh(root);
     }
   }, interval);
@@ -1133,11 +1229,13 @@ function syncLogsAutoRefresh(root) {
     button.setAttribute("aria-pressed", logsLive.enabled ? "true" : "false");
   }
   if (logsLive.enabled) {
+    connectLogsStream(root);
     scheduleLogsRefresh(root);
     setLogsLiveIndicator(root, "live");
   } else {
     stopLogsTimer();
     abortLogsRequest();
+    closeLogsStream();
     setLogsLiveIndicator(root, "paused");
   }
 }
@@ -1159,7 +1257,7 @@ function applyPendingLogs(root) {
   markLogsUpdated(root);
   setLogsError(root, false);
   setLogsLiveIndicator(root, logsLive.enabled ? "live" : "paused");
-  if (logsLive.enabled) {
+  if (logsLive.enabled && !logsLive.streamConnected) {
     scheduleLogsRefresh(root);
   }
 }
@@ -1169,6 +1267,7 @@ function initLogsLive() {
   if (!root) {
     stopLogsTimer();
     abortLogsRequest();
+    closeLogsStream();
     closeLogDetailDrawer({ restoreFocus: false });
     logsLive.root = null;
     logsLive.lastHTML = "";
@@ -1182,6 +1281,7 @@ function initLogsLive() {
   }
   stopLogsTimer();
   abortLogsRequest();
+  closeLogsStream();
   closeLogDetailDrawer({ restoreFocus: false });
   logsLive.root = root;
   logsLive.enabled = true;
@@ -1338,7 +1438,7 @@ document.addEventListener("htmx:after:swap", initLogsLive);
 document.addEventListener("htmx:after:settle", initLogsLive);
 document.addEventListener("htmx:after:history:restore", initLogsLive);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && logsLive.enabled) {
+  if (!document.hidden && logsLive.enabled && !logsLive.streamConnected) {
     refreshLogsLive();
   }
 });

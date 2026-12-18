@@ -19,11 +19,13 @@ const (
 // RequestLogService owns the bounded in-memory live request log ring. It is
 // safe for concurrent gateway and admin reads/writes.
 type RequestLogService struct {
-	mu       sync.RWMutex
-	capacity int
-	entries  []requestlog.Entry
-	seq      uint64
-	version  uint64
+	mu          sync.RWMutex
+	capacity    int
+	entries     []requestlog.Entry
+	seq         uint64
+	version     uint64
+	nextSub     uint64
+	subscribers map[uint64]chan struct{}
 }
 
 // NewRequestLogService creates the live request log service. The optional
@@ -63,15 +65,61 @@ func (s *RequestLogService) Record(entry requestlog.Entry) {
 		s.seq++
 		entry.ID = fmt.Sprintf("log-%d", s.seq)
 	}
+	updated := false
 	for i := range s.entries {
 		if s.entries[i].ID == entry.ID {
 			s.entries[i] = entry
-			return
+			updated = true
+			break
 		}
 	}
-	s.entries = append([]requestlog.Entry{entry}, s.entries...)
-	if len(s.entries) > s.capacity {
-		s.entries = s.entries[:s.capacity]
+	if !updated {
+		s.entries = append([]requestlog.Entry{entry}, s.entries...)
+		if len(s.entries) > s.capacity {
+			s.entries = s.entries[:s.capacity]
+		}
+	}
+	s.notifyLocked()
+}
+
+// Subscribe registers a coalescing notification channel that receives a
+// signal after each recorded or updated entry. Cancel removes the subscriber
+// and closes the channel.
+func (s *RequestLogService) Subscribe() (<-chan struct{}, func()) {
+	if s == nil {
+		ch := make(chan struct{})
+		close(ch)
+		return ch, func() {}
+	}
+	ch := make(chan struct{}, 1)
+	s.mu.Lock()
+	if s.subscribers == nil {
+		s.subscribers = make(map[uint64]chan struct{})
+	}
+	s.nextSub++
+	id := s.nextSub
+	s.subscribers[id] = ch
+	s.mu.Unlock()
+	var once sync.Once
+	cancel := func() {
+		once.Do(func() {
+			s.mu.Lock()
+			if existing, ok := s.subscribers[id]; ok {
+				delete(s.subscribers, id)
+				close(existing)
+			}
+			s.mu.Unlock()
+		})
+	}
+	return ch, cancel
+}
+
+func (s *RequestLogService) notifyLocked() {
+	for _, ch := range s.subscribers {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
 	}
 }
 
