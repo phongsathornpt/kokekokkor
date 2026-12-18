@@ -30,9 +30,11 @@ type chatStreamChoice struct {
 	FinishReason *string         `json:"finish_reason"`
 }
 type chatStreamDelta struct {
-	Role      string               `json:"role,omitempty"`
-	Content   *string              `json:"content,omitempty"`
-	ToolCalls []chatStreamToolCall `json:"tool_calls,omitempty"`
+	Role             string               `json:"role,omitempty"`
+	Content          *string              `json:"content,omitempty"`
+	ReasoningContent *string              `json:"reasoning_content,omitempty"`
+	Reasoning        *string              `json:"reasoning,omitempty"`
+	ToolCalls        []chatStreamToolCall `json:"tool_calls,omitempty"`
 }
 type chatStreamToolCall struct {
 	Index    int                    `json:"index"`
@@ -58,6 +60,7 @@ func DecodeChatStream(r io.Reader, emit func(llm.StreamEvent) error) error {
 	stopSeen := false
 	var pendingStop llm.StopReason
 	textBlock := -1
+	reasoningBlock := -1
 	nextBlock := 0
 	toolBlocks := make(map[int]int)
 	openBlocks := make(map[int]struct{})
@@ -103,6 +106,27 @@ func DecodeChatStream(r io.Reader, emit func(llm.StreamEvent) error) error {
 		for _, choice := range chunk.Choices {
 			if choice.Index != 0 {
 				return fmt.Errorf("OpenAI stream choice index %d is unsupported", choice.Index)
+			}
+			if reasoning := chatDeltaReasoning(choice.Delta); reasoning != "" {
+				if reasoningBlock < 0 {
+					reasoningBlock = nextBlock
+					nextBlock++
+					openBlocks[reasoningBlock] = struct{}{}
+					if err := emit(llm.StreamEvent{
+						Type:  llm.StreamEventContentStart,
+						Index: reasoningBlock,
+						Block: llm.ReasoningBlock{},
+					}); err != nil {
+						return err
+					}
+				}
+				if err := emit(llm.StreamEvent{
+					Type:           llm.StreamEventReasoningDelta,
+					Index:          reasoningBlock,
+					ReasoningDelta: reasoning,
+				}); err != nil {
+					return err
+				}
 			}
 			if choice.Delta.Content != nil {
 				if textBlock < 0 {
@@ -177,6 +201,15 @@ func DecodeChatStream(r io.Reader, emit func(llm.StreamEvent) error) error {
 		return fmt.Errorf("OpenAI stream ended before [DONE]")
 	}
 	return nil
+}
+func chatDeltaReasoning(delta chatStreamDelta) string {
+	if delta.ReasoningContent != nil {
+		return *delta.ReasoningContent
+	}
+	if delta.Reasoning != nil {
+		return *delta.Reasoning
+	}
+	return ""
 }
 func closeOpenBlocks(open map[int]struct{}, emit func(llm.StreamEvent) error) error {
 	indexes := make([]int, 0, len(open))
@@ -285,7 +318,8 @@ func (e *ChatStreamEncoder) Encode(event llm.StreamEvent) error {
 	case llm.StreamEventContentStart, llm.StreamEventContentStop:
 		return nil
 	case llm.StreamEventReasoningDelta:
-		return fmt.Errorf("reasoning stream events are not supported by Chat Completions translation")
+		text := event.ReasoningDelta
+		return e.writeChoice(chatStreamDelta{ReasoningContent: &text}, nil)
 	case llm.StreamEventError:
 		return fmt.Errorf("upstream stream error cannot be represented as a Chat Completions chunk")
 	default:
