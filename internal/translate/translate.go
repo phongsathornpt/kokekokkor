@@ -61,8 +61,13 @@ func GeminiToAnthropicRequest(request llm.Request) (llm.Request, error) {
 	if err := rejectMetadata(request.Metadata); err != nil {
 		return llm.Request{}, err
 	}
-	if request.Reasoning != nil {
-		return llm.Request{}, unsupported("thinking", "Gemini thinking controls cannot yet be represented in Anthropic Messages")
+	reasoning, err := geminiReasoningToPortable(request.Reasoning)
+	if err != nil {
+		return llm.Request{}, err
+	}
+	request.Reasoning, err = openAIReasoningToAnthropic(reasoning)
+	if err != nil {
+		return llm.Request{}, err
 	}
 	if err := rejectNestedMetadata(request); err != nil {
 		return llm.Request{}, err
@@ -93,14 +98,14 @@ func GeminiToAnthropicRequest(request llm.Request) (llm.Request, error) {
 }
 
 func AnthropicToGeminiResponse(response llm.Response) (llm.Response, error) {
-	return portableGeminiAnthropicResponse(response, "Anthropic")
+	return portableGeminiAnthropicResponse(response, "Anthropic", true)
 }
 
 func GeminiToAnthropicResponse(response llm.Response) (llm.Response, error) {
-	return portableGeminiAnthropicResponse(response, "Gemini")
+	return portableGeminiAnthropicResponse(response, "Gemini", false)
 }
 
-func portableGeminiAnthropicResponse(response llm.Response, source string) (llm.Response, error) {
+func portableGeminiAnthropicResponse(response llm.Response, source string, allowReasoning bool) (llm.Response, error) {
 	if err := rejectMetadata(response.Metadata); err != nil {
 		return llm.Response{}, err
 	}
@@ -118,7 +123,15 @@ func portableGeminiAnthropicResponse(response llm.Response, source string) (llm.
 			}
 		case llm.ToolCallBlock:
 		case llm.ReasoningBlock:
-			return llm.Response{}, unsupported("thinking", source+" reasoning/thought output is not translated yet")
+			if !allowReasoning {
+				return llm.Response{}, unsupported("thinking", source+" reasoning/thought output is not translated yet")
+			}
+			if value.RedactedData != "" {
+				return llm.Response{}, unsupported("redacted_thinking", "opaque redacted reasoning cannot be mapped to Gemini thought parts")
+			}
+			if len(value.Metadata) != 0 {
+				return llm.Response{}, unsupported("reasoning metadata", "thinking blocks contain provider-specific metadata")
+			}
 		default:
 			return llm.Response{}, unsupported("response content", fmt.Sprintf("%s block %T cannot be represented portably", source, block))
 		}
@@ -192,12 +205,12 @@ func AnthropicToGeminiStreamEvent(event llm.StreamEvent) error {
 	}
 	switch event.Type {
 	case llm.StreamEventReasoningDelta:
-		return unsupported("thinking stream", "Anthropic thinking cannot yet be represented as Gemini thought parts")
+		return nil
 	case llm.StreamEventError:
 		return unsupported("stream error", "Anthropic stream errors are not mapped to Gemini stream chunks")
 	case llm.StreamEventContentStart:
 		switch event.Block.(type) {
-		case llm.TextBlock, llm.ToolCallBlock:
+		case llm.TextBlock, llm.ToolCallBlock, llm.ReasoningBlock:
 		default:
 			return unsupported("response content", fmt.Sprintf("stream block %T cannot be represented in Gemini output", event.Block))
 		}
@@ -479,9 +492,11 @@ func GeminiToOpenAIRequest(request llm.Request) (llm.Request, error) {
 	if err := rejectMetadata(request.Metadata); err != nil {
 		return llm.Request{}, err
 	}
-	if request.Reasoning != nil {
-		return llm.Request{}, unsupported("thinking", "Gemini thinking controls cannot yet be represented in Chat Completions")
+	reasoning, err := geminiReasoningToPortable(request.Reasoning)
+	if err != nil {
+		return llm.Request{}, err
 	}
+	request.Reasoning = reasoning
 	if request.ToolChoice != nil && request.ToolChoice.DisableParallel {
 		return llm.Request{}, unsupported("tool configuration", "Gemini parallel-tool policy cannot yet be represented in Chat Completions")
 	}
@@ -543,7 +558,12 @@ func OpenAIToGeminiResponse(response llm.Response) (llm.Response, error) {
 		case llm.DocumentBlock, llm.ImageBlock:
 			return llm.Response{}, unsupported("response media", "Gemini response translation currently supports text and function calls only")
 		case llm.ReasoningBlock:
-			return llm.Response{}, unsupported("reasoning", "OpenAI reasoning content cannot yet be represented losslessly as Gemini thought parts")
+			if len(value.Metadata) != 0 {
+				return llm.Response{}, unsupported("reasoning metadata", "reasoning content contains provider-specific metadata")
+			}
+			if value.RedactedData != "" {
+				return llm.Response{}, unsupported("redacted_reasoning", "opaque redacted reasoning cannot be represented as Gemini thought parts")
+			}
 		}
 	}
 	response.Metadata = nil
@@ -698,12 +718,12 @@ func OpenAIToGeminiStreamEvent(event llm.StreamEvent) error {
 	}
 	switch event.Type {
 	case llm.StreamEventReasoningDelta:
-		return unsupported("reasoning stream", "OpenAI reasoning cannot yet be represented as Gemini thought parts")
+		return nil
 	case llm.StreamEventError:
 		return unsupported("stream error", "OpenAI stream errors are not mapped to Gemini stream chunks")
 	case llm.StreamEventContentStart:
 		switch event.Block.(type) {
-		case llm.TextBlock, llm.ToolCallBlock:
+		case llm.TextBlock, llm.ToolCallBlock, llm.ReasoningBlock:
 		default:
 			return unsupported("response content", fmt.Sprintf("stream block %T cannot be represented in Gemini output", event.Block))
 		}
@@ -882,6 +902,66 @@ func validateGeminiRealtimeToolResult(result *llm.ToolResultBlock) error {
 		return unsupported("realtime tool result", fmt.Sprintf("content block %T is not portable", result.Content[0]))
 	}
 	return nil
+}
+
+func geminiReasoningToPortable(reasoning *llm.ReasoningConfig) (*llm.ReasoningConfig, error) {
+	if reasoning == nil {
+		return nil, nil
+	}
+	if err := rejectReasoningMetadata(reasoning.Metadata); err != nil {
+		return nil, err
+	}
+	effort := strings.ToLower(strings.TrimSpace(reasoning.Effort))
+	if effort == "" && reasoning.BudgetTokens == 0 && reasoning.Summary == "" && reasoning.Mode == "" {
+		return nil, unsupported("thinking", "Gemini thinking controls cannot be represented losslessly without an explicit level or budget")
+	}
+	if reasoning.Summary == "" {
+		reasoning = cloneReasoning(reasoning)
+		reasoning.Summary = "none"
+	}
+	if err := validatePortableSummary(reasoning.Summary); err != nil {
+		return nil, err
+	}
+	result := cloneReasoning(reasoning)
+	result.Metadata = nil
+
+	if effort == "" {
+		switch {
+		case result.BudgetTokens > 0:
+			switch {
+			case result.BudgetTokens <= 2048:
+				effort = "low"
+			case result.BudgetTokens <= 16384:
+				effort = "medium"
+			default:
+				effort = "high"
+			}
+		case result.Mode == "dynamic":
+			effort = "medium"
+		case result.Mode == "disabled" || (!result.Enabled && result.Mode == ""):
+			effort = "none"
+		}
+	}
+	result.Effort = effort
+	switch effort {
+	case "":
+		// The only explicit control was includeThoughts/summary; chat
+		// completions has no request-side summary toggle, matching 9router's
+		// normalization which drops thinkingConfig in that case.
+		return nil, nil
+	case "none":
+		result.Enabled = false
+		result.Mode = "disabled"
+		result.Effort = "none"
+	case "auto":
+		return nil, nil
+	case "minimal", "low", "medium", "high", "xhigh", "max":
+		result.Enabled = true
+		result.Effort = effort
+	default:
+		return nil, unsupported("reasoning effort", "Gemini thinking level "+effort+" has no portable target mapping")
+	}
+	return result, nil
 }
 
 func openAIReasoningToAnthropic(reasoning *llm.ReasoningConfig) (*llm.ReasoningConfig, error) {

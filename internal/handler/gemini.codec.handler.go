@@ -906,7 +906,11 @@ func (e *GenerateContentStreamEncoder) Encode(event llm.StreamEvent) error {
 		usage := usageMetadata(e.latestUsage)
 		return e.writeChunk(nil, finish, usage)
 	case llm.StreamEventReasoningDelta:
-		return fmt.Errorf("reasoning stream events are not supported by Gemini generateContent translation")
+		text := event.ReasoningDelta
+		if text == "" {
+			return nil
+		}
+		return e.writeChunk([]geminiPart{{Text: &text, Thought: true}}, "", nil)
 	case llm.StreamEventError:
 		return fmt.Errorf("upstream stream errors cannot be represented as Gemini generateContent chunks")
 	default:

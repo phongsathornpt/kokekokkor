@@ -335,6 +335,50 @@ func TestTranslationNeverReturnsPartialResult(t *testing.T) {
 	}
 }
 
+func TestGeminiReasoningTranslatesExplicitLevelsAndThoughtOutput(t *testing.T) {
+	request := portableRequest(false)
+	request.Reasoning = &llm.ReasoningConfig{Enabled: true, Effort: "high", Summary: "auto"}
+	openAI, err := GeminiToOpenAIRequest(request)
+	if err != nil {
+		t.Fatalf("GeminiToOpenAIRequest: %v", err)
+	}
+	if openAI.Reasoning == nil || openAI.Reasoning.Effort != "high" {
+		t.Fatalf("openAI.Reasoning = %+v, want effort high", openAI.Reasoning)
+	}
+	anthropic, err := GeminiToAnthropicRequest(request)
+	if err != nil {
+		t.Fatalf("GeminiToAnthropicRequest: %v", err)
+	}
+	if anthropic.Reasoning == nil || anthropic.Reasoning.Effort != "high" || anthropic.Reasoning.Mode != "adaptive" {
+		t.Fatalf("anthropic.Reasoning = %+v, want adaptive effort high", anthropic.Reasoning)
+	}
+
+	response := portableResponse()
+	response.Content = append([]llm.ContentBlock{llm.ReasoningBlock{Text: "plan"}}, response.Content...)
+	openAIToGemini, err := OpenAIToGeminiResponse(response)
+	if err != nil {
+		t.Fatalf("OpenAIToGeminiResponse: %v", err)
+	}
+	if _, ok := openAIToGemini.Content[0].(llm.ReasoningBlock); !ok {
+		t.Fatalf("OpenAIToGeminiResponse content = %#v, want leading ReasoningBlock", openAIToGemini.Content)
+	}
+	anthropicToGemini, err := AnthropicToGeminiResponse(response)
+	if err != nil {
+		t.Fatalf("AnthropicToGeminiResponse: %v", err)
+	}
+	if _, ok := anthropicToGemini.Content[0].(llm.ReasoningBlock); !ok {
+		t.Fatalf("AnthropicToGeminiResponse content = %#v, want leading ReasoningBlock", anthropicToGemini.Content)
+	}
+
+	event := llm.StreamEvent{Type: llm.StreamEventReasoningDelta, Index: 0, ReasoningDelta: "plan"}
+	if err := OpenAIToGeminiStreamEvent(event); err != nil {
+		t.Fatalf("OpenAIToGeminiStreamEvent(reasoning): %v", err)
+	}
+	if err := AnthropicToGeminiStreamEvent(event); err != nil {
+		t.Fatalf("AnthropicToGeminiStreamEvent(reasoning): %v", err)
+	}
+}
+
 func metadata(key, value string) map[string]json.RawMessage {
 	return map[string]json.RawMessage{key: json.RawMessage(value)}
 }

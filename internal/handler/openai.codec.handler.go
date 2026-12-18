@@ -298,6 +298,9 @@ func decodeChatMessage(message chatMessage) ([]llm.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	if message.ReasoningContent != "" {
+		blocks = append([]llm.ContentBlock{llm.ReasoningBlock{Text: message.ReasoningContent}}, blocks...)
+	}
 	for _, call := range message.ToolCalls {
 		arguments := []byte(call.Function.Arguments)
 		if len(arguments) == 0 {
@@ -311,6 +314,7 @@ func encodeChatMessage(message llm.Message) ([]chatMessage, error) {
 	var normal []llm.ContentBlock
 	var results []llm.ToolResultBlock
 	var calls []chatToolCall
+	var reasoning strings.Builder
 	for _, block := range message.Content {
 		switch value := block.(type) {
 		case llm.ToolResultBlock:
@@ -321,6 +325,8 @@ func encodeChatMessage(message llm.Message) ([]chatMessage, error) {
 				Type:     "function",
 				Function: chatToolFunction{Name: value.Name, Arguments: string(value.Arguments)},
 			})
+		case llm.ReasoningBlock:
+			reasoning.WriteString(value.Text)
 		default:
 			normal = append(normal, block)
 		}
@@ -333,7 +339,8 @@ func encodeChatMessage(message llm.Message) ([]chatMessage, error) {
 			return nil, err
 		}
 		encoded = append(encoded, chatMessage{
-			Role: string(message.Role), Name: message.Name, Content: content, ToolCalls: calls,
+			Role: string(message.Role), Name: message.Name, Content: content,
+			ReasoningContent: reasoning.String(), ToolCalls: calls,
 		})
 	}
 	for _, result := range results {
@@ -611,11 +618,12 @@ type chatRequest struct {
 	ReasoningEffort     string          `json:"reasoning_effort,omitempty"`
 }
 type chatMessage struct {
-	Role       string          `json:"role"`
-	Name       string          `json:"name,omitempty"`
-	Content    json.RawMessage `json:"content,omitempty"`
-	ToolCalls  []chatToolCall  `json:"tool_calls,omitempty"`
-	ToolCallID string          `json:"tool_call_id,omitempty"`
+	Role             string          `json:"role"`
+	Name             string          `json:"name,omitempty"`
+	Content          json.RawMessage `json:"content,omitempty"`
+	ReasoningContent string          `json:"reasoning_content,omitempty"`
+	ToolCalls        []chatToolCall  `json:"tool_calls,omitempty"`
+	ToolCallID       string          `json:"tool_call_id,omitempty"`
 }
 type chatContentPart struct {
 	Type     string        `json:"type"`
