@@ -26,6 +26,7 @@ templ Page(data model.LogsData) {
 				</div>
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
+				<span data-logs-updated class="font-mono text-[11px] text-[var(--ctp-muted)]" aria-live="off">Not updated yet</span>
 				<button type="button" data-logs-autorefresh aria-pressed="true" class={ shared.ButtonClass("", "min-h-[44px]") }>
 					@shared.IconRefresh("h-3.5 w-3.5")
 					<span data-logs-autorefresh-label>Auto-refresh · 2s</span>
@@ -69,6 +70,29 @@ templ Page(data model.LogsData) {
 				</a>
 			}
 		</form>
+
+		<div data-logs-error class="hidden mb-4" role="alert">
+			<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ctp-yellow)]/35 bg-[var(--ctp-yellow)]/10 px-4 py-3">
+				<div class="flex min-w-0 items-start gap-2.5">
+					<span class="mt-1.5">@shared.Dot("warn", "")</span>
+					<div class="min-w-0">
+						<p class="text-xs font-semibold text-[var(--ctp-yellow-ink)]">Live updates disconnected</p>
+						<p class="mt-0.5 text-[11px] text-[var(--ctp-body)]">Showing the last loaded logs. Retry to reconnect before relying on freshness.</p>
+					</div>
+				</div>
+				<button type="button" data-logs-retry class={ shared.ButtonClass("", "min-h-[44px] px-3") }>
+					@shared.IconRefresh("h-3.5 w-3.5")
+					<span>Retry now</span>
+				</button>
+			</div>
+		</div>
+
+		<div data-logs-new-logs-wrapper class="mb-3 hidden">
+			<button type="button" data-logs-new-logs class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--ctp-blue)]/35 bg-[var(--ctp-blue)]/10 px-3 py-2.5 text-xs font-semibold text-[var(--ctp-blue-ink)] transition-colors hover:bg-[var(--ctp-blue)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none sm:w-auto">
+				@shared.IconActivity("h-3.5 w-3.5")
+				<span data-logs-new-logs-label>New logs available ↑</span>
+			</button>
+		</div>
 
 		<div id="logs-live" data-logs-live role="region" aria-label="Live request log">
 			@LivePanel(data)
@@ -142,7 +166,7 @@ templ LivePanel(data model.LogsData) {
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
 					<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 px-2.5 py-1 text-[var(--ctp-subtext0)]">
-						{ len(data.Entries) } shown
+						Showing { len(data.Entries) } of { data.Total }
 					</span>
 					if data.Pending > 0 {
 						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 px-2.5 py-1 text-[var(--ctp-blue-ink)]">
@@ -170,7 +194,7 @@ templ LivePanel(data model.LogsData) {
 					}
 				</div>
 			} else {
-				<div class="max-h-[70vh] overflow-auto" data-logs-scroll>
+				<div class="max-h-[70vh] overflow-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/50" data-logs-scroll tabindex="0" aria-label="Request log rows, scrollable">
 					<table class="w-full min-w-[1040px] border-collapse text-left text-xs" data-logs-table>
 						<caption class="sr-only">Live gateway request log showing endpoint, requested model, route plan, selected provider, status, and latency.</caption>
 						<thead class="sticky top-0 z-10 bg-[var(--ctp-mantle)]/95 text-[10px] uppercase tracking-[0.12em] text-[var(--ctp-muted)] backdrop-blur">
@@ -197,7 +221,7 @@ templ LivePanel(data model.LogsData) {
 }
 
 templ logRow(entry model.LogEntryView) {
-	<tr data-log-row data-log-status={ entry.Status } class={ "border-b border-[var(--ctp-surface0)]/35 align-top transition-colors last:border-b-0 " + shared.Tone(entry.Status == "pending", "bg-[var(--ctp-blue)]/[0.035]", "hover:bg-[var(--ctp-surface0)]/10") }>
+	<tr data-log-row data-log-id={ entry.ID } data-log-status={ entry.Status } class={ "border-b border-[var(--ctp-surface0)]/35 align-top transition-colors last:border-b-0 " + shared.Tone(entry.Status == "pending", "bg-[var(--ctp-blue)]/[0.035]", "hover:bg-[var(--ctp-surface0)]/10") }>
 		<td class="whitespace-nowrap px-4 py-3.5 align-top">
 			<div class="font-mono text-[11px] font-medium text-[var(--ctp-subtext1)]" title={ entry.Timestamp }>{ entry.Clock }</div>
 			<div class="mt-0.5 font-mono text-[10px] text-[var(--ctp-muted)]">{ entry.Date }</div>

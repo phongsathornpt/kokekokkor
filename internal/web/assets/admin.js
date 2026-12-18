@@ -666,6 +666,11 @@ const logsLive = {
   enabled: true,
   requestSeq: 0,
   lastHTML: "",
+  pendingHTML: "",
+  pendingNew: 0,
+  followTop: true,
+  controller: null,
+  updatedLabel: "",
 };
 
 function logsLiveRoot() {
@@ -674,8 +679,48 @@ function logsLiveRoot() {
 
 function stopLogsTimer() {
   if (logsLive.timer) {
-    clearInterval(logsLive.timer);
+    clearTimeout(logsLive.timer);
     logsLive.timer = 0;
+  }
+}
+
+function abortLogsRequest() {
+  if (logsLive.controller) {
+    logsLive.controller.abort();
+    logsLive.controller = null;
+  }
+  logsLive.requestSeq += 1;
+}
+
+function logsFilterParams(root) {
+  const form = root.querySelector("[data-logs-filters]");
+  const params = new URLSearchParams();
+  if (form) {
+    new FormData(form).forEach((value, key) => {
+      const text = String(value).trim();
+      if (text && text !== "all") {
+        params.set(key, text);
+      }
+    });
+  }
+  return params;
+}
+
+function logsFilterURL(root) {
+  const query = logsFilterParams(root).toString();
+  const base = root.dataset.logsLiveUrl || "/admin/logs/live";
+  return query ? `${base}?${query}` : base;
+}
+
+function syncLogsURL(root) {
+  if (!window.history || !window.history.replaceState) {
+    return;
+  }
+  const query = logsFilterParams(root).toString();
+  const next = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+  const current = `${window.location.pathname}${window.location.search}`;
+  if (next !== current) {
+    window.history.replaceState(window.history.state, "", next);
   }
 }
 
@@ -696,69 +741,168 @@ function setLogsLiveIndicator(root, state) {
   }
 }
 
-function logsFilterURL(root) {
-  const form = root.querySelector("[data-logs-filters]");
-  const params = new URLSearchParams();
-  if (form) {
-    new FormData(form).forEach((value, key) => {
-      const text = String(value).trim();
-      if (text && text !== "all") {
-        params.set(key, text);
-      }
-    });
+function markLogsUpdated(root) {
+  const stamp = new Date().toLocaleTimeString([], { hour12: false });
+  logsLive.updatedLabel = `Updated ${stamp}`;
+  const updated = root && root.querySelector("[data-logs-updated]");
+  if (updated) {
+    updated.textContent = logsLive.updatedLabel;
   }
-  const query = params.toString();
-  const base = root.dataset.logsLiveUrl || "/admin/logs/live";
-  return query ? `${base}?${query}` : base;
+}
+
+function setLogsError(root, failed) {
+  const box = root && root.querySelector("[data-logs-error]");
+  if (box) {
+    box.classList.toggle("hidden", !failed);
+  }
+  if (failed) {
+    const updated = root && root.querySelector("[data-logs-updated]");
+    if (updated) {
+      updated.textContent = logsLive.updatedLabel ? `${logsLive.updatedLabel} · disconnected` : "Disconnected";
+    }
+  } else if (logsLive.updatedLabel) {
+    const updated = root && root.querySelector("[data-logs-updated]");
+    if (updated) {
+      updated.textContent = logsLive.updatedLabel;
+    }
+  }
+}
+
+function setNewLogsButton(root, count) {
+  const wrapper = root && root.querySelector("[data-logs-new-logs-wrapper]");
+  const label = root && root.querySelector("[data-logs-new-logs-label]");
+  if (!wrapper) {
+    return;
+  }
+  if (count > 0) {
+    if (label) {
+      label.textContent = `${count} new log${count === 1 ? "" : "s"} available ↑`;
+    }
+    wrapper.classList.remove("hidden");
+  } else {
+    wrapper.classList.add("hidden");
+  }
+}
+
+function countIncomingNewLogs(html, target) {
+  const current = new Set();
+  target.querySelectorAll("[data-log-id]").forEach((node) => {
+    current.add(node.dataset.logId);
+  });
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  let count = 0;
+  template.content.querySelectorAll("[data-log-id]").forEach((node) => {
+    if (!current.has(node.dataset.logId)) {
+      count += 1;
+    }
+  });
+  return count;
+}
+
+function applyLogsHTML(target, html, scrollToTop) {
+  const scroll = target.querySelector("[data-logs-scroll]");
+  const scrollTop = scrollToTop ? 0 : scroll ? scroll.scrollTop : 0;
+  logsLive.lastHTML = html;
+  logsLive.pendingHTML = "";
+  logsLive.pendingNew = 0;
+  target.innerHTML = html;
+  const nextScroll = target.querySelector("[data-logs-scroll]");
+  if (nextScroll) {
+    nextScroll.scrollTop = scrollTop;
+  }
 }
 
 async function refreshLogsLive(manual = false) {
   const root = logsLiveRoot();
   if (!root || (!logsLive.enabled && !manual) || (!manual && document.hidden)) {
-    return;
+    return false;
   }
   const target = root.querySelector("[data-logs-live]");
   if (!target) {
-    return;
+    return false;
   }
+  abortLogsRequest();
   const seq = ++logsLive.requestSeq;
+  const controller = new AbortController();
+  logsLive.controller = controller;
+  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch(logsFilterURL(root), {
       headers: { Accept: "text/html" },
       credentials: "same-origin",
+      signal: controller.signal,
     });
+    if (seq !== logsLive.requestSeq) {
+      return false;
+    }
     if (!response.ok || (response.redirected && response.url.includes("/admin/login"))) {
       throw new Error(`logs refresh HTTP ${response.status}`);
     }
     const html = await response.text();
     if (seq !== logsLive.requestSeq) {
-      return;
+      return false;
     }
     if (!html.includes("data-logs-live-content")) {
       throw new Error("logs refresh returned an unexpected fragment");
     }
-    if (logsLive.lastHTML !== html) {
-      const scroll = target.querySelector("[data-logs-scroll]");
-      const scrollTop = scroll ? scroll.scrollTop : 0;
-      logsLive.lastHTML = html;
-      target.innerHTML = html;
-      const nextScroll = target.querySelector("[data-logs-scroll]");
-      if (nextScroll) {
-        nextScroll.scrollTop = scrollTop;
+    const scroll = target.querySelector("[data-logs-scroll]");
+    const atTop = !scroll || scroll.scrollTop <= 8;
+    if (manual) {
+      if (logsLive.lastHTML !== html) {
+        applyLogsHTML(target, html, true);
+      } else {
+        logsLive.pendingHTML = "";
+        logsLive.pendingNew = 0;
       }
+      logsLive.followTop = true;
+      setNewLogsButton(root, 0);
+    } else if (logsLive.followTop || atTop) {
+      if (logsLive.lastHTML !== html) {
+        applyLogsHTML(target, html, false);
+      }
+      setNewLogsButton(root, 0);
+    } else if (logsLive.lastHTML !== html && logsLive.pendingHTML !== html) {
+      logsLive.pendingHTML = html;
+      logsLive.pendingNew = countIncomingNewLogs(html, target);
+      setNewLogsButton(root, logsLive.pendingNew || 1);
     }
+    markLogsUpdated(root);
+    setLogsError(root, false);
     setLogsLiveIndicator(root, logsLive.enabled ? "live" : "paused");
+    return true;
   } catch {
-    if (root.isConnected && logsLive.enabled) {
-      setLogsLiveIndicator(root, "offline");
+    if (seq !== logsLive.requestSeq) {
+      return false;
+    }
+    if (root.isConnected) {
+      if (logsLive.enabled) {
+        setLogsLiveIndicator(root, "offline");
+      }
+      setLogsError(root, true);
+    }
+    return false;
+  } finally {
+    clearTimeout(timeout);
+    if (logsLive.controller === controller) {
+      logsLive.controller = null;
     }
   }
 }
 
-function startLogsTimer(root) {
+function scheduleLogsRefresh(root) {
   stopLogsTimer();
   const interval = Math.max(1000, Number(root.dataset.logsRefreshMs) || 2000);
-  logsLive.timer = setInterval(() => refreshLogsLive(), interval);
+  logsLive.timer = setTimeout(async () => {
+    logsLive.timer = 0;
+    if (logsLive.root !== root || !root.isConnected) {
+      return;
+    }
+    await refreshLogsLive(false);
+    if (logsLive.root === root && root.isConnected && logsLive.enabled) {
+      scheduleLogsRefresh(root);
+    }
+  }, interval);
 }
 
 function syncLogsAutoRefresh(root) {
@@ -767,11 +911,34 @@ function syncLogsAutoRefresh(root) {
     button.setAttribute("aria-pressed", logsLive.enabled ? "true" : "false");
   }
   if (logsLive.enabled) {
-    startLogsTimer(root);
+    scheduleLogsRefresh(root);
     setLogsLiveIndicator(root, "live");
   } else {
     stopLogsTimer();
+    abortLogsRequest();
     setLogsLiveIndicator(root, "paused");
+  }
+}
+
+function applyPendingLogs(root) {
+  if (!logsLive.pendingHTML) {
+    return;
+  }
+  const target = root.querySelector("[data-logs-live]");
+  if (!target) {
+    return;
+  }
+  stopLogsTimer();
+  logsLive.requestSeq += 1;
+  abortLogsRequest();
+  applyLogsHTML(target, logsLive.pendingHTML, true);
+  logsLive.followTop = true;
+  setNewLogsButton(root, 0);
+  markLogsUpdated(root);
+  setLogsError(root, false);
+  setLogsLiveIndicator(root, logsLive.enabled ? "live" : "paused");
+  if (logsLive.enabled) {
+    scheduleLogsRefresh(root);
   }
 }
 
@@ -779,33 +946,63 @@ function initLogsLive() {
   const root = logsLiveRoot();
   if (!root) {
     stopLogsTimer();
+    abortLogsRequest();
     logsLive.root = null;
+    logsLive.lastHTML = "";
+    logsLive.pendingHTML = "";
+    logsLive.pendingNew = 0;
+    logsLive.updatedLabel = "";
     return;
   }
   if (logsLive.root === root) {
     return;
   }
   stopLogsTimer();
+  abortLogsRequest();
   logsLive.root = root;
   logsLive.enabled = true;
+  logsLive.requestSeq += 1;
   logsLive.lastHTML = "";
+  logsLive.pendingHTML = "";
+  logsLive.pendingNew = 0;
+  logsLive.followTop = true;
+  logsLive.updatedLabel = "";
   syncLogsAutoRefresh(root);
 }
 
 document.addEventListener("click", (event) => {
-  const toggle = event.target.closest && event.target.closest("[data-logs-autorefresh]");
-  if (!toggle) {
+  const target = event.target;
+  if (!target || !target.closest) {
     return;
   }
-  const root = logsLiveRoot();
-  if (!root) {
+  const toggle = target.closest("[data-logs-autorefresh]");
+  if (toggle) {
+    const root = logsLiveRoot();
+    if (!root) {
+      return;
+    }
+    event.preventDefault();
+    logsLive.enabled = !logsLive.enabled;
+    syncLogsAutoRefresh(root);
+    if (logsLive.enabled) {
+      refreshLogsLive();
+    }
     return;
   }
-  event.preventDefault();
-  logsLive.enabled = !logsLive.enabled;
-  syncLogsAutoRefresh(root);
-  if (logsLive.enabled) {
-    refreshLogsLive();
+  const retry = target.closest("[data-logs-retry]");
+  if (retry) {
+    event.preventDefault();
+    refreshLogsLive(true);
+    return;
+  }
+  const newLogs = target.closest("[data-logs-new-logs]");
+  if (newLogs) {
+    const root = logsLiveRoot();
+    if (!root) {
+      return;
+    }
+    event.preventDefault();
+    applyPendingLogs(root);
   }
 });
 
@@ -813,6 +1010,10 @@ document.addEventListener("input", (event) => {
   const target = event.target;
   if (!target || !target.matches || !target.matches('[data-logs-filter="query"]')) {
     return;
+  }
+  const root = logsLiveRoot();
+  if (root) {
+    syncLogsURL(root);
   }
   if (logsLive.filterTimer) {
     clearTimeout(logsLive.filterTimer);
@@ -828,6 +1029,14 @@ document.addEventListener("change", (event) => {
   if (!target || !target.matches || !target.matches('[data-logs-filter="provider"], [data-logs-filter="status"]')) {
     return;
   }
+  const root = logsLiveRoot();
+  if (root) {
+    syncLogsURL(root);
+  }
+  if (logsLive.filterTimer) {
+    clearTimeout(logsLive.filterTimer);
+    logsLive.filterTimer = 0;
+  }
   refreshLogsLive(true);
 });
 
@@ -837,8 +1046,30 @@ document.addEventListener("submit", (event) => {
     return;
   }
   event.preventDefault();
+  const root = logsLiveRoot();
+  if (root) {
+    syncLogsURL(root);
+  }
   refreshLogsLive(true);
 });
+
+document.addEventListener(
+  "scroll",
+  (event) => {
+    const target = event.target;
+    if (!target || !target.matches || !target.matches("[data-logs-scroll]")) {
+      return;
+    }
+    logsLive.followTop = target.scrollTop <= 8;
+    if (logsLive.followTop && logsLive.pendingHTML) {
+      const root = logsLiveRoot();
+      if (root) {
+        applyPendingLogs(root);
+      }
+    }
+  },
+  true,
+);
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initLogsLive);
