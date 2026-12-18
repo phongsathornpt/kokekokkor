@@ -49,6 +49,7 @@ type Filter struct {
 	Protocol string
 	Status   string
 	Limit    int
+	Offset   int
 }
 
 // Stats summarizes the entries matching a filter (before the display limit).

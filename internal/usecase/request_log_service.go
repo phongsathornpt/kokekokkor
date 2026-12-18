@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -16,8 +17,22 @@ const (
 	maxRequestLogLimit        = 500
 )
 
-// RequestLogService owns the bounded in-memory live request log ring. It is
-// safe for concurrent gateway and admin reads/writes.
+const (
+	requestLogArchiveQueueSize  = 1024
+	requestLogArchiveWriteLimit = 3 * time.Second
+)
+
+// RequestLogArchive persists request log entries beyond the live ring and
+// serves historical pages. repository.Store implements it.
+type RequestLogArchive interface {
+	SaveRequestLog(context.Context, requestlog.Entry) error
+	LoadRequestLogs(context.Context) ([]requestlog.Entry, error)
+	LoadRequestLog(context.Context, string) (requestlog.Entry, bool, error)
+}
+
+// RequestLogService owns the bounded in-memory live request log ring and an
+// optional asynchronous SQLite archive. It is safe for concurrent gateway and
+// admin reads/writes.
 type RequestLogService struct {
 	mu          sync.RWMutex
 	capacity    int
@@ -26,6 +41,10 @@ type RequestLogService struct {
 	version     uint64
 	nextSub     uint64
 	subscribers map[uint64]chan struct{}
+	archive     RequestLogArchive
+	archiveCh   chan requestlog.Entry
+	archiveWg   sync.WaitGroup
+	closeOnce   sync.Once
 }
 
 // NewRequestLogService creates the live request log service. The optional
@@ -39,6 +58,48 @@ func NewRequestLogService(capacity ...int) *RequestLogService {
 		capacity: limit,
 		entries:  make([]requestlog.Entry, 0, min(limit, 64)),
 	}
+}
+
+// NewArchivedRequestLogService creates a live request log service backed by an
+// asynchronous persistent archive. A nil archive keeps the in-memory behavior.
+func NewArchivedRequestLogService(archive RequestLogArchive, capacity ...int) *RequestLogService {
+	service := NewRequestLogService(capacity...)
+	if archive == nil {
+		return service
+	}
+	service.archive = archive
+	service.archiveCh = make(chan requestlog.Entry, requestLogArchiveQueueSize)
+	service.archiveWg.Add(1)
+	go service.archiveLoop(service.archiveCh)
+	return service
+}
+
+func (s *RequestLogService) archiveLoop(ch <-chan requestlog.Entry) {
+	defer s.archiveWg.Done()
+	for entry := range ch {
+		ctx, cancel := context.WithTimeout(context.Background(), requestLogArchiveWriteLimit)
+		_ = s.archive.SaveRequestLog(ctx, entry)
+		cancel()
+	}
+}
+
+// Close flushes queued archive writes and stops the background writer. It is
+// safe to call multiple times and on a nil service.
+func (s *RequestLogService) Close() error {
+	if s == nil {
+		return nil
+	}
+	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		ch := s.archiveCh
+		s.archiveCh = nil
+		s.mu.Unlock()
+		if ch != nil {
+			close(ch)
+			s.archiveWg.Wait()
+		}
+	})
+	return nil
 }
 
 // Record inserts a new pending entry or updates an existing entry by ID. An
@@ -77,6 +138,12 @@ func (s *RequestLogService) Record(entry requestlog.Entry) {
 		s.entries = append([]requestlog.Entry{entry}, s.entries...)
 		if len(s.entries) > s.capacity {
 			s.entries = s.entries[:s.capacity]
+		}
+	}
+	if s.archiveCh != nil {
+		select {
+		case s.archiveCh <- cloneEntry(entry):
+		default:
 		}
 	}
 	s.notifyLocked()
@@ -130,14 +197,6 @@ func (s *RequestLogService) Snapshot(filter requestlog.Filter) requestlog.Snapsh
 	if s == nil {
 		return requestlog.Snapshot{}
 	}
-	limit := filter.Limit
-	if limit <= 0 {
-		limit = defaultRequestLogLimit
-	}
-	if limit > maxRequestLogLimit {
-		limit = maxRequestLogLimit
-	}
-
 	s.mu.RLock()
 	version := s.version
 	entries := make([]requestlog.Entry, len(s.entries))
@@ -145,6 +204,50 @@ func (s *RequestLogService) Snapshot(filter requestlog.Filter) requestlog.Snapsh
 		entries[i] = cloneEntry(entry)
 	}
 	s.mu.RUnlock()
+	return snapshotFromEntries(entries, filter, version)
+}
+
+// SnapshotArchived returns a paginated view over the persisted SQLite archive.
+// It requires a configured archive and keeps the same filtering and aggregate
+// statistics semantics as the live ring.
+func (s *RequestLogService) SnapshotArchived(ctx context.Context, filter requestlog.Filter) (requestlog.Snapshot, error) {
+	if s == nil || s.archive == nil {
+		return requestlog.Snapshot{}, fmt.Errorf("request log archive is not configured")
+	}
+	entries, err := s.archive.LoadRequestLogs(ctx)
+	if err != nil {
+		return requestlog.Snapshot{}, fmt.Errorf("load archived request logs: %w", err)
+	}
+	return snapshotFromEntries(entries, filter, 0), nil
+}
+
+// GetArchived loads one persisted entry by ID for the detail drawer.
+func (s *RequestLogService) GetArchived(ctx context.Context, id string) (requestlog.Entry, bool, error) {
+	if s == nil || s.archive == nil || id == "" {
+		return requestlog.Entry{}, false, nil
+	}
+	entry, found, err := s.archive.LoadRequestLog(ctx, id)
+	if err != nil {
+		return requestlog.Entry{}, false, fmt.Errorf("load archived request log: %w", err)
+	}
+	if !found {
+		return requestlog.Entry{}, false, nil
+	}
+	return cloneEntry(entry), true, nil
+}
+
+func snapshotFromEntries(entries []requestlog.Entry, filter requestlog.Filter, version uint64) requestlog.Snapshot {
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = defaultRequestLogLimit
+	}
+	if limit > maxRequestLogLimit {
+		limit = maxRequestLogLimit
+	}
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
 
 	providers := make(map[string]struct{})
 	for _, entry := range entries {
@@ -166,6 +269,7 @@ func (s *RequestLogService) Snapshot(filter requestlog.Filter) requestlog.Snapsh
 	result := requestlog.Snapshot{Providers: providerList, Version: version}
 	var durationTotal time.Duration
 	var durationCount int
+	matched := 0
 	for _, entry := range entries {
 		if !matchesFilter(entry, filter) {
 			continue
@@ -187,8 +291,13 @@ func (s *RequestLogService) Snapshot(filter requestlog.Filter) requestlog.Snapsh
 			durationTotal += entry.Duration
 			durationCount++
 		}
+		if matched < offset {
+			matched++
+			continue
+		}
+		matched++
 		if len(result.Entries) < limit {
-			result.Entries = append(result.Entries, entry)
+			result.Entries = append(result.Entries, cloneEntry(entry))
 		}
 	}
 	if durationCount > 0 {

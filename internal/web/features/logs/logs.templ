@@ -6,90 +6,130 @@ import (
 )
 
 templ Page(data model.LogsData) {
-	<section data-logs-page data-logs-live-url="/admin/logs/live" data-logs-stream-url="/admin/logs/stream" data-logs-refresh-ms="2000">
-		<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-			<div class="min-w-0 max-w-2xl">
-				<div class={ shared.EyebrowClass }>Observability</div>
-				<div class="mt-2 flex flex-wrap items-center gap-3">
-					<h1 class="text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">Live Logs</h1>
+	if data.History {
+		<section data-logs-history>
+			@pageContent(data)
+		</section>
+	} else {
+		<section data-logs-page data-logs-live-url="/admin/logs/live" data-logs-stream-url="/admin/logs/stream" data-logs-refresh-ms="2000">
+			@pageContent(data)
+		</section>
+	}
+}
+
+templ pageContent(data model.LogsData) {
+	<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+		<div class="min-w-0 max-w-2xl">
+			<div class={ shared.EyebrowClass }>Observability</div>
+			<div class="mt-2 flex flex-wrap items-center gap-3">
+				<h1 class="text-2xl font-semibold tracking-tight text-[var(--ctp-text)]">Live Logs</h1>
+				if data.History {
+					<span class="inline-flex items-center gap-2 rounded-full border border-[var(--ctp-blue)]/30 bg-[var(--ctp-blue)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--ctp-blue-ink)]">
+						@shared.Dot("info", "")
+						<span>History</span>
+					</span>
+				} else {
 					<span role="status" aria-live="polite" class="inline-flex items-center gap-2 rounded-full border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--ctp-green-ink)]">
 						@shared.Dot("ok", "animate-pulse motion-reduce:animate-none")
 						<span data-logs-live-label>Live</span>
 					</span>
-				</div>
-				<p class="mt-1 text-sm text-[var(--ctp-body)]">Watch gateway requests resolve client models through route plans to upstream providers in real time.</p>
-				<div class="mt-4 flex min-w-0 flex-wrap items-center gap-1.5">
-					<span class="mr-0.5 shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]">Endpoints</span>
-					<span class={ shared.CodeChipClass }>/v1/chat/completions</span>
-					<span class={ shared.CodeChipClass }>/v1/messages</span>
-					<span class={ shared.CodeChipClass }>/v1beta</span>
-				</div>
+				}
 			</div>
-			<div class="flex flex-wrap items-center gap-2">
+			<p class="mt-1 text-sm text-[var(--ctp-body)]">
+				if data.History {
+					Browse persisted request history from the SQLite archive, filtered and paginated by newest first.
+				} else {
+					Watch gateway requests resolve client models through route plans to upstream providers in real time.
+				}
+			</p>
+			<div class="mt-3 inline-flex items-center gap-1 rounded-xl border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-mantle)]/35 p-1" role="tablist" aria-label="Log source">
+				<a href="/admin/logs" role="tab" aria-selected={ shared.Tone(!data.History, "true", "false") } class={ "inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none " + shared.Tone(!data.History, "bg-[var(--ctp-blue)]/15 text-[var(--ctp-blue-ink)]", "text-[var(--ctp-body)] hover:bg-[var(--ctp-surface0)]/55 hover:text-[var(--ctp-text)]") }>
+					Live stream
+				</a>
+				<a href="/admin/logs/history" role="tab" aria-selected={ shared.Tone(data.History, "true", "false") } class={ "inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 motion-reduce:transition-none " + shared.Tone(data.History, "bg-[var(--ctp-blue)]/15 text-[var(--ctp-blue-ink)]", "text-[var(--ctp-body)] hover:bg-[var(--ctp-surface0)]/55 hover:text-[var(--ctp-text)]") }>
+					History archive
+				</a>
+			</div>
+			<div class="mt-4 flex min-w-0 flex-wrap items-center gap-1.5">
+				<span class="mr-0.5 shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]">Endpoints</span>
+				<span class={ shared.CodeChipClass }>/v1/chat/completions</span>
+				<span class={ shared.CodeChipClass }>/v1/messages</span>
+				<span class={ shared.CodeChipClass }>/v1beta</span>
+			</div>
+		</div>
+		<div class="flex flex-wrap items-center gap-2">
+			if data.History {
+				<span class="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-mantle)]/45 px-3 py-2 text-[11px] font-medium text-[var(--ctp-subtext1)]">
+					@shared.IconLogs("h-3.5 w-3.5")
+					<span>SQLite archive · 5,000 latest</span>
+				</span>
+			} else {
 				<span data-logs-updated class="font-mono text-[11px] text-[var(--ctp-muted)]" aria-live="off">Not updated yet</span>
 				<button type="button" data-logs-autorefresh aria-pressed="true" class={ shared.ButtonClass("", "min-h-[44px]") }>
 					@shared.IconRefresh("h-3.5 w-3.5")
 					<span data-logs-autorefresh-label>Auto-refresh · 2s</span>
 				</button>
+			}
+		</div>
+	</div>
+
+	<form action={ data.FormAction() } method="get" data-logs-filters class="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-mantle)]/35 p-2">
+		<input type="hidden" name="limit" value={ data.LimitValue() } data-logs-limit/>
+		<div class="grid w-full min-w-[220px] gap-1 sm:w-auto sm:flex-1">
+			<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-search">Search</label>
+			<div class="relative w-full">
+				@shared.IconSearch("pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ctp-muted)]")
+				<input id="logs-search" type="search" name="q" value={ data.Query } placeholder="Model, provider, route, request ID…" data-logs-filter="query" class={ shared.FieldInputClass("min-h-[44px] [padding-left:2.25rem] bg-[var(--ctp-crust)]/55") }/>
 			</div>
 		</div>
+		<div class="grid min-w-[160px] flex-1 gap-1 sm:w-auto sm:flex-none">
+			<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-provider">Provider</label>
+			<div class="relative flex items-center">
+				<select id="logs-provider" name="provider" data-logs-filter="provider" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[180px]">
+					<option value="all">All providers</option>
+					for _, provider := range data.Providers {
+						<option value={ provider } selected?={ provider == data.Provider }>{ provider }</option>
+					}
+				</select>
+				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			</div>
+		</div>
+		<div class="grid min-w-[140px] flex-1 gap-1 sm:w-auto sm:flex-none">
+			<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-protocol">Protocol</label>
+			<div class="relative flex items-center">
+				<select id="logs-protocol" name="protocol" data-logs-filter="protocol" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[140px]">
+					<option value="all" selected?={ data.Protocol == "" || data.Protocol == "all" }>All protocols</option>
+					<option value="openai" selected?={ data.Protocol == "openai" }>OpenAI</option>
+					<option value="anthropic" selected?={ data.Protocol == "anthropic" }>Anthropic</option>
+					<option value="gemini" selected?={ data.Protocol == "gemini" }>Gemini</option>
+				</select>
+				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			</div>
+		</div>
+		<div class="grid min-w-[140px] flex-1 gap-1 sm:w-auto sm:flex-none">
+			<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-status">Status</label>
+			<div class="relative flex items-center">
+				<select id="logs-status" name="status" data-logs-filter="status" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[135px]">
+					<option value="all" selected?={ data.Status == "" || data.Status == "all" }>All statuses</option>
+					<option value="pending" selected?={ data.Status == "pending" }>Pending</option>
+					<option value="success" selected?={ data.Status == "success" }>Success</option>
+					<option value="error" selected?={ data.Status == "error" }>Error</option>
+				</select>
+				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			</div>
+		</div>
+		<button type="submit" class={ shared.ButtonClass("primary", "min-h-[44px]") }>
+			@shared.IconFilter("h-3.5 w-3.5")
+			<span>Filter</span>
+		</button>
+		if data.Filtered() {
+			<a href={ data.ClearURL() } class={ shared.ButtonClass("ghost", "min-h-[44px]") }>
+				<span>Clear</span>
+			</a>
+		}
+	</form>
 
-		<form action="/admin/logs" method="get" data-logs-filters class="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-mantle)]/35 p-2">
-			<input type="hidden" name="limit" value={ data.LimitValue() } data-logs-limit/>
-			<div class="grid w-full min-w-[220px] gap-1 sm:w-auto sm:flex-1">
-				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-search">Search</label>
-				<div class="relative w-full">
-					@shared.IconSearch("pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ctp-muted)]")
-					<input id="logs-search" type="search" name="q" value={ data.Query } placeholder="Model, provider, route, request ID…" data-logs-filter="query" class={ shared.FieldInputClass("min-h-[44px] [padding-left:2.25rem] bg-[var(--ctp-crust)]/55") }/>
-				</div>
-			</div>
-			<div class="grid min-w-[160px] flex-1 gap-1 sm:w-auto sm:flex-none">
-				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-provider">Provider</label>
-				<div class="relative flex items-center">
-					<select id="logs-provider" name="provider" data-logs-filter="provider" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[180px]">
-						<option value="all">All providers</option>
-						for _, provider := range data.Providers {
-							<option value={ provider } selected?={ provider == data.Provider }>{ provider }</option>
-						}
-					</select>
-					@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
-				</div>
-			</div>
-			<div class="grid min-w-[140px] flex-1 gap-1 sm:w-auto sm:flex-none">
-				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-protocol">Protocol</label>
-				<div class="relative flex items-center">
-					<select id="logs-protocol" name="protocol" data-logs-filter="protocol" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[140px]">
-						<option value="all" selected?={ data.Protocol == "" || data.Protocol == "all" }>All protocols</option>
-						<option value="openai" selected?={ data.Protocol == "openai" }>OpenAI</option>
-						<option value="anthropic" selected?={ data.Protocol == "anthropic" }>Anthropic</option>
-						<option value="gemini" selected?={ data.Protocol == "gemini" }>Gemini</option>
-					</select>
-					@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
-				</div>
-			</div>
-			<div class="grid min-w-[140px] flex-1 gap-1 sm:w-auto sm:flex-none">
-				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-status">Status</label>
-				<div class="relative flex items-center">
-					<select id="logs-status" name="status" data-logs-filter="status" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[135px]">
-						<option value="all" selected?={ data.Status == "" || data.Status == "all" }>All statuses</option>
-						<option value="pending" selected?={ data.Status == "pending" }>Pending</option>
-						<option value="success" selected?={ data.Status == "success" }>Success</option>
-						<option value="error" selected?={ data.Status == "error" }>Error</option>
-					</select>
-					@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
-				</div>
-			</div>
-			<button type="submit" class={ shared.ButtonClass("primary", "min-h-[44px]") }>
-				@shared.IconFilter("h-3.5 w-3.5")
-				<span>Filter</span>
-			</button>
-			if data.Filtered() {
-				<a href="/admin/logs" hx-boost="true" hx-push-url="true" class={ shared.ButtonClass("ghost", "min-h-[44px]") }>
-					<span>Clear</span>
-				</a>
-			}
-		</form>
-
+	if !data.History {
 		<div data-logs-error class="hidden mb-4" role="alert">
 			<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ctp-yellow)]/35 bg-[var(--ctp-yellow)]/10 px-4 py-3">
 				<div class="flex min-w-0 items-start gap-2.5">
@@ -116,26 +156,30 @@ templ Page(data model.LogsData) {
 		<div id="logs-live" data-logs-live role="region" aria-label="Live request log">
 			@LivePanel(data)
 		</div>
-
-		<div id="log-detail-drawer" class="fixed inset-0 z-[60] hidden" data-log-detail-drawer>
-			<div class="absolute inset-0 bg-black/55 backdrop-blur-[2px]" data-close-log-detail aria-hidden="true"></div>
-			<aside id="log-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="log-detail-title" tabindex="-1" data-log-detail-dialog class="absolute inset-y-0 right-0 flex h-full w-full max-w-[34rem] flex-col border-l border-[var(--ctp-surface0)] bg-[var(--ctp-base)] shadow-2xl shadow-black/40 focus:outline-none">
-				<div class="flex flex-none items-start justify-between gap-4 border-b border-[var(--ctp-surface0)]/60 px-5 py-4 sm:px-7">
-					<div class="min-w-0">
-						<div class={ shared.EyebrowClass }>Request details</div>
-						<h2 id="log-detail-title" class="mt-1 text-base font-semibold tracking-tight text-[var(--ctp-text)]">Route and provider trace</h2>
-					</div>
-					<button type="button" data-close-log-detail class={ shared.ButtonClass("ghost", "min-h-[44px] px-2.5 py-2") }>
-						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-						Close
-					</button>
-				</div>
-				<div class="flex-1 overflow-y-auto px-5 py-5 sm:px-7" data-log-detail-body>
-					<p class="text-xs text-[var(--ctp-muted)]">Select a request to inspect its route plan.</p>
-				</div>
-			</aside>
+	} else {
+		<div data-logs-history-panel role="region" aria-label="Archived request log">
+			@LivePanel(data)
 		</div>
-	</section>
+	}
+
+	<div id="log-detail-drawer" class="fixed inset-0 z-[60] hidden" data-log-detail-drawer>
+		<div class="absolute inset-0 bg-black/55 backdrop-blur-[2px]" data-close-log-detail aria-hidden="true"></div>
+		<aside id="log-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="log-detail-title" tabindex="-1" data-log-detail-dialog class="absolute inset-y-0 right-0 flex h-full w-full max-w-[34rem] flex-col border-l border-[var(--ctp-surface0)] bg-[var(--ctp-base)] shadow-2xl shadow-black/40 focus:outline-none">
+			<div class="flex flex-none items-start justify-between gap-4 border-b border-[var(--ctp-surface0)]/60 px-5 py-4 sm:px-7">
+				<div class="min-w-0">
+					<div class={ shared.EyebrowClass }>Request details</div>
+					<h2 id="log-detail-title" class="mt-1 text-base font-semibold tracking-tight text-[var(--ctp-text)]">Route and provider trace</h2>
+				</div>
+				<button type="button" data-close-log-detail class={ shared.ButtonClass("ghost", "min-h-[44px] px-2.5 py-2") }>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+					Close
+				</button>
+			</div>
+			<div class="flex-1 overflow-y-auto px-5 py-5 sm:px-7" data-log-detail-body>
+				<p class="text-xs text-[var(--ctp-muted)]">Select a request to inspect its route plan.</p>
+			</div>
+		</aside>
+	</div>
 }
 
 templ LivePanel(data model.LogsData) {
@@ -146,7 +190,11 @@ templ LivePanel(data model.LogsData) {
 					<div class="min-w-0">
 						<div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ctp-muted)]">Total requests</div>
 						<div class="mt-2 font-mono text-2xl font-semibold leading-none text-[var(--ctp-text)]">{ data.Total }</div>
-						<div class="mt-1.5 text-[11px] text-[var(--ctp-muted)]">matching retained buffer</div>
+						if data.History {
+							<div class="mt-1.5 text-[11px] text-[var(--ctp-muted)]">matching SQLite archive</div>
+						} else {
+							<div class="mt-1.5 text-[11px] text-[var(--ctp-muted)]">matching retained ring</div>
+						}
 					</div>
 					@shared.IconTile("blue") {
 						@shared.IconLogs("h-4 w-4")
@@ -203,13 +251,29 @@ templ LivePanel(data model.LogsData) {
 					</div>
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-					<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 px-2.5 py-1 text-[var(--ctp-subtext0)]">
-						Showing { len(data.Entries) } of { data.Total }
-					</span>
-					if data.CanLoadMore() {
-						<button type="button" data-logs-show-all class={ shared.ButtonClass("", "min-h-[44px] px-3 text-[11px]") }>
-							<span>Load more</span>
-						</button>
+					if data.History {
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 px-2.5 py-1 text-[var(--ctp-subtext0)]">
+							Showing { data.RangeStart() }–{ data.RangeEnd() } of { data.Total }
+						</span>
+						if data.HasNewer() {
+							<a href={ data.HistoryURL(data.PrevOffset()) } class={ shared.ButtonClass("", "min-h-[44px] px-3 text-[11px]") }>
+								<span>← Newer</span>
+							</a>
+						}
+						if data.HasOlder() {
+							<a href={ data.HistoryURL(data.NextOffset()) } class={ shared.ButtonClass("", "min-h-[44px] px-3 text-[11px]") }>
+								<span>Older →</span>
+							</a>
+						}
+					} else {
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-crust)]/50 px-2.5 py-1 text-[var(--ctp-subtext0)]">
+							Showing { len(data.Entries) } of { data.Total }
+						</span>
+						if data.CanLoadMore() {
+							<button type="button" data-logs-show-all class={ shared.ButtonClass("", "min-h-[44px] px-3 text-[11px]") }>
+								<span>Load more</span>
+							</button>
+						}
 					}
 					if data.Pending > 0 {
 						<span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-blue)]/10 px-2.5 py-1 text-[var(--ctp-blue-ink)]">
@@ -230,8 +294,13 @@ templ LivePanel(data model.LogsData) {
 								<p class="font-medium text-[var(--ctp-text)]">No requests match these filters.</p>
 								<p class="text-xs text-[var(--ctp-body)]">Clear or adjust the filters to see recent traffic.</p>
 							} else {
-								<p class="font-medium text-[var(--ctp-text)]">No requests logged yet.</p>
-								<p class="text-xs text-[var(--ctp-body)]">Send a request to <code class="font-mono text-[var(--ctp-subtext1)]">/v1/chat/completions</code>, <code class="font-mono text-[var(--ctp-subtext1)]">/v1/messages</code>, or <code class="font-mono text-[var(--ctp-subtext1)]">/v1beta</code> and it will appear here live.</p>
+								if data.History {
+									<p class="font-medium text-[var(--ctp-text)]">No archived requests yet.</p>
+									<p class="text-xs text-[var(--ctp-body)]">Gateway requests are saved to the SQLite archive as they complete.</p>
+								} else {
+									<p class="font-medium text-[var(--ctp-text)]">No requests logged yet.</p>
+									<p class="text-xs text-[var(--ctp-body)]">Send a request to <code class="font-mono text-[var(--ctp-subtext1)]">/v1/chat/completions</code>, <code class="font-mono text-[var(--ctp-subtext1)]">/v1/messages</code>, or <code class="font-mono text-[var(--ctp-subtext1)]">/v1beta</code> and it will appear here live.</p>
+								}
 							}
 						</div>
 					}
@@ -239,7 +308,7 @@ templ LivePanel(data model.LogsData) {
 			} else {
 				<div class="overflow-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/50 md:max-h-[70vh]" data-logs-scroll tabindex="0" aria-label="Request log rows, scrollable">
 					<table class="w-full min-w-[1040px] border-collapse text-left text-xs" data-logs-table>
-						<caption class="sr-only">Live gateway request log showing endpoint, requested model, route plan, selected provider, status, and latency.</caption>
+						<caption class="sr-only">Gateway request log showing endpoint, requested model, route plan, selected provider, status, and latency.</caption>
 						<thead class="sticky top-0 z-10 bg-[var(--ctp-mantle)]/95 text-[10px] uppercase tracking-[0.12em] text-[var(--ctp-muted)] backdrop-blur">
 							<tr class="border-b border-[var(--ctp-surface0)]/70">
 								<th scope="col" class="px-4 py-2.5 font-semibold">Time</th>

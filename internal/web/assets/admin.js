@@ -1370,9 +1370,10 @@ document.addEventListener("input", (event) => {
     return;
   }
   const root = logsLiveRoot();
-  if (root) {
-    syncLogsURL(root);
+  if (!root) {
+    return;
   }
+  syncLogsURL(root);
   if (logsLive.filterTimer) {
     clearTimeout(logsLive.filterTimer);
   }
@@ -1388,9 +1389,10 @@ document.addEventListener("change", (event) => {
     return;
   }
   const root = logsLiveRoot();
-  if (root) {
-    syncLogsURL(root);
+  if (!root) {
+    return;
   }
+  syncLogsURL(root);
   if (logsLive.filterTimer) {
     clearTimeout(logsLive.filterTimer);
     logsLive.filterTimer = 0;
@@ -1403,11 +1405,12 @@ document.addEventListener("submit", (event) => {
   if (!form || !form.matches || !form.matches("[data-logs-filters]")) {
     return;
   }
-  event.preventDefault();
   const root = logsLiveRoot();
-  if (root) {
-    syncLogsURL(root);
+  if (!root) {
+    return;
   }
+  event.preventDefault();
+  syncLogsURL(root);
   refreshLogsLive(true);
 });
 

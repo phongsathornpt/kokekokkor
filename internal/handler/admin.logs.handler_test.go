@@ -448,6 +448,149 @@ func TestAdminLogsStreamEmitsUpdatesOnSubscriberSignal(t *testing.T) {
 	}
 }
 
+func TestAdminLogsHistoryPageRendersPaginatedArchive(t *testing.T) {
+	var captured requestlog.Filter
+	reader := &stubLogReader{
+		archiveGot: &captured,
+		archive: requestlog.Snapshot{
+			Entries: []requestlog.Entry{
+				{
+					ID:               "arch-3",
+					Timestamp:        time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC),
+					RequestID:        "req-arch-3",
+					Model:            "portable",
+					Protocol:         "openai",
+					ProviderID:       "backup",
+					ProviderProtocol: "anthropic",
+					Status:           requestlog.StatusSuccess,
+					StatusCode:       200,
+				},
+				{
+					ID:               "arch-4",
+					Timestamp:        time.Date(2026, 12, 18, 8, 0, 0, 0, time.UTC),
+					RequestID:        "req-arch-4",
+					Model:            "claude",
+					Protocol:         "anthropic",
+					ProviderID:       "backup",
+					ProviderProtocol: "anthropic",
+					Status:           requestlog.StatusSuccess,
+					StatusCode:       200,
+				},
+			},
+			Stats: requestlog.Stats{Total: 5, Success: 5, AvgDuration: 2 * time.Millisecond, TotalBytes: 100},
+		},
+	}
+	handler := NewRequestLogsAdminHandler(
+		http.NotFoundHandler(),
+		func(context.Context) (domaincatalog.Snapshot, error) { return domaincatalog.Snapshot{}, nil },
+		nil,
+		reader,
+	)
+
+	request := httptest.NewRequest(http.MethodGet, "/admin/logs/history?q=portable&provider=backup&protocol=openai&status=success&limit=2&offset=2", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, request)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history status = %d, want 200", rec.Code)
+	}
+	if captured.Query != "portable" || captured.Provider != "backup" || captured.Protocol != "openai" || captured.Status != "success" || captured.Limit != 2 || captured.Offset != 2 {
+		t.Fatalf("captured archive filter = %+v", captured)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("history Cache-Control = %q", got)
+	}
+	html := rec.Body.String()
+	for _, want := range []string{
+		`<html`,
+		`data-logs-history`,
+		`>Live Logs</h1>`,
+		`History archive`,
+		`SQLite archive · 5,000 latest`,
+		`action="/admin/logs/history"`,
+		`Showing 3–4 of 5`,
+		`← Newer`,
+		`Older →`,
+		`offset=4`,
+		`protocol=openai`,
+		`provider=backup`,
+		`q=portable`,
+		`status=success`,
+		`arch-3`,
+		`portable`,
+		`claude`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("history page missing %q", want)
+		}
+	}
+	for _, unexpected := range []string{`data-logs-page`, `data-logs-autorefresh`, `data-logs-error`} {
+		if strings.Contains(html, unexpected) {
+			t.Errorf("history page unexpectedly rendered live-only marker %q", unexpected)
+		}
+	}
+
+	invalidOffset := httptest.NewRequest(http.MethodGet, "/admin/logs/history?offset=-50", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, invalidOffset)
+	if rec.Code != http.StatusOK || captured.Offset != 0 {
+		t.Fatalf("negative offset = (status %d, offset %d)", rec.Code, captured.Offset)
+	}
+
+	reader.archiveErr = errors.New("db down")
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/logs/history", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("archive failure status = %d, want 500", rec.Code)
+	}
+
+	unsupported := NewRequestLogsAdminHandler(http.NotFoundHandler(), nil, nil, snapshotOnlyLogReader{})
+	rec = httptest.NewRecorder()
+	unsupported.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/logs/history", nil))
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("unsupported archive status = %d, want 501", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/admin/logs/history", nil))
+	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD" {
+		t.Fatalf("POST history = (%d, %q)", rec.Code, rec.Header().Get("Allow"))
+	}
+}
+
+func TestAdminLogsDetailFallsBackToArchive(t *testing.T) {
+	reader := &stubLogReader{
+		archiveDetails: map[string]requestlog.Entry{
+			"old-log": {
+				ID:         "old-log",
+				Timestamp:  time.Date(2026, 12, 18, 8, 0, 0, 0, time.UTC),
+				RequestID:  "req-old",
+				Method:     http.MethodPost,
+				Endpoint:   "/v1/messages",
+				Protocol:   "anthropic",
+				Model:      "claude-old",
+				Status:     requestlog.StatusSuccess,
+				StatusCode: 200,
+			},
+		},
+	}
+	handler := NewRequestLogsAdminHandler(http.NotFoundHandler(), nil, nil, reader)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/logs/detail?id=old-log", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("archived detail status = %d, want 200", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "claude-old") || !strings.Contains(rec.Body.String(), "req-old") {
+		t.Fatalf("archived detail body = %s", rec.Body.String())
+	}
+
+	reader.archiveGetErr = errors.New("archive down")
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/logs/detail?id=old-log", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("archive detail failure status = %d, want 500", rec.Code)
+	}
+}
+
 func TestAdminLogsStreamRouteRejectsUnsupportedReadersAndMethods(t *testing.T) {
 	handler := NewRequestLogsAdminHandler(http.NotFoundHandler(), nil, nil, snapshotOnlyLogReader{})
 	rec := httptest.NewRecorder()
@@ -573,11 +716,16 @@ func TestParseAdminLogFilterIgnoresInvalidLimit(t *testing.T) {
 }
 
 type stubLogReader struct {
-	snapshot requestlog.Snapshot
-	got      *requestlog.Filter
-	details  map[string]requestlog.Entry
-	subCh    chan struct{}
-	subStop  func()
+	snapshot       requestlog.Snapshot
+	got            *requestlog.Filter
+	details        map[string]requestlog.Entry
+	subCh          chan struct{}
+	subStop        func()
+	archive        requestlog.Snapshot
+	archiveErr     error
+	archiveGot     *requestlog.Filter
+	archiveDetails map[string]requestlog.Entry
+	archiveGetErr  error
 }
 
 func (s *stubLogReader) Snapshot(filter requestlog.Filter) requestlog.Snapshot {
@@ -600,6 +748,21 @@ func (s *stubLogReader) Subscribe() (<-chan struct{}, func()) {
 		return s.subCh, s.subStop
 	}
 	return s.subCh, func() {}
+}
+
+func (s *stubLogReader) SnapshotArchived(_ context.Context, filter requestlog.Filter) (requestlog.Snapshot, error) {
+	if s.archiveGot != nil {
+		*s.archiveGot = filter
+	}
+	return s.archive, s.archiveErr
+}
+
+func (s *stubLogReader) GetArchived(_ context.Context, id string) (requestlog.Entry, bool, error) {
+	if s.archiveGetErr != nil {
+		return requestlog.Entry{}, false, s.archiveGetErr
+	}
+	entry, ok := s.archiveDetails[id]
+	return entry, ok, nil
 }
 
 type snapshotOnlyLogReader struct{}

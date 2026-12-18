@@ -159,6 +159,97 @@ func TestLogsPageLivePanelOmitsPageChrome(t *testing.T) {
 	}
 }
 
+func TestLogsPageHistoryModeRendersArchiveChromeAndPagination(t *testing.T) {
+	html := renderLogsPage(t, model.LogsData{
+		History:     true,
+		Offset:      0,
+		Limit:       100,
+		Total:       250,
+		Success:     250,
+		Query:       "portable",
+		Provider:    "backup",
+		Protocol:    "openai",
+		Status:      "success",
+		Providers:   []string{"backup", "primary"},
+		SuccessRate: "100%",
+		AvgLatency:  "12 ms",
+		TotalBytes:  "1.0 KB",
+		Entries: []model.LogEntryView{{
+			ID:               "arch-101",
+			Timestamp:        "2026-12-18 09:00:00",
+			Date:             "2026-12-18",
+			Clock:            "09:00:00",
+			RequestID:        "req-arch-101",
+			Endpoint:         "/v1/chat/completions",
+			Protocol:         "openai",
+			Model:            "portable",
+			ProviderID:       "backup",
+			ProviderProtocol: "anthropic",
+			Status:           "success",
+			StatusCode:       200,
+			Duration:         "12 ms",
+			Bytes:            "1.0 KB",
+			Route: []model.LogAttemptView{
+				{ProviderID: "backup", Protocol: "anthropic", Model: "claude-sonnet"},
+			},
+		}},
+	})
+	for _, want := range []string{
+		`data-logs-history`,
+		`>History</span>`,
+		`SQLite archive · 5,000 latest`,
+		`Live stream`,
+		`History archive`,
+		`aria-selected="true"`,
+		`action="/admin/logs/history"`,
+		`Showing 1–1 of 250`,
+		`Older →`,
+		`offset=1`,
+		`data-log-detail="arch-101"`,
+		`>portable</div>`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("history logs page missing %q", want)
+		}
+	}
+	for _, unexpected := range []string{`data-logs-page`, `data-logs-autorefresh`, `data-logs-error`, `data-logs-new-logs-wrapper`, `data-logs-show-all`} {
+		if strings.Contains(html, unexpected) {
+			t.Errorf("history logs page unexpectedly rendered live-only marker %q", unexpected)
+		}
+	}
+	if strings.Contains(html, "← Newer") {
+		t.Error("first history page should not offer Newer navigation")
+	}
+
+	newer := renderLogsPage(t, model.LogsData{
+		History: true,
+		Offset:  100,
+		Limit:   100,
+		Total:   250,
+		Entries: make([]model.LogEntryView, 100),
+	})
+	for _, want := range []string{"← Newer", "Older →", "Showing 101–200 of 250"} {
+		if !strings.Contains(newer, want) {
+			t.Errorf("middle history page missing %q", want)
+		}
+	}
+
+	empty := renderLogsPage(t, model.LogsData{History: true})
+	if !strings.Contains(empty, "No archived requests yet.") {
+		t.Error("empty history page missing archive copy")
+	}
+}
+
+func TestLogsPageLiveDoesNotShowHistoryChromeControls(t *testing.T) {
+	html := renderLogsPage(t, model.LogsData{})
+	if strings.Contains(html, "Older →") || strings.Contains(html, "SQLite archive · 5,000 latest") {
+		t.Error("live logs page rendered history-only controls")
+	}
+	if !strings.Contains(html, `data-logs-page`) || !strings.Contains(html, `data-logs-new-logs-wrapper`) {
+		t.Error("live logs page missing live-only controls")
+	}
+}
+
 func TestLogsPageRendersDetailDrawerAndRowTrigger(t *testing.T) {
 	html := renderLogsPage(t, model.LogsData{Entries: []model.LogEntryView{{
 		ID:        "log-detail-1",

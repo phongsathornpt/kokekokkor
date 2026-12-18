@@ -38,6 +38,14 @@ type RequestLogSubscriber interface {
 	Subscribe() (<-chan struct{}, func())
 }
 
+// RequestLogArchiveReader exposes the persisted SQLite history for the admin
+// history tab and detail lookups of older entries. RequestLogService
+// implements it.
+type RequestLogArchiveReader interface {
+	SnapshotArchived(context.Context, requestlog.Filter) (requestlog.Snapshot, error)
+	GetArchived(context.Context, string) (requestlog.Entry, bool, error)
+}
+
 type requestLogTraceKey struct{}
 
 type requestLogTrace struct {

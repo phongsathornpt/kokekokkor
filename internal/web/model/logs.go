@@ -1,6 +1,7 @@
 package model
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -45,6 +46,8 @@ type LogsData struct {
 	Protocol    string
 	Status      string
 	Limit       int
+	Offset      int
+	History     bool
 	Providers   []string
 	Total       int
 	Success     int
@@ -123,14 +126,106 @@ func (d LogsData) LimitValue() string {
 	return strconv.Itoa(limit)
 }
 
-// CanLoadMore reports whether the buffer holds matching entries beyond the
-// currently rendered page.
+// CanLoadMore reports whether the live buffer holds matching entries beyond
+// the currently rendered page.
 func (d LogsData) CanLoadMore() bool {
+	if d.History {
+		return false
+	}
 	limit := d.Limit
 	if limit <= 0 {
 		limit = 100
 	}
 	return limit < 500 && len(d.Entries) < d.Total
+}
+
+// FormAction returns the filter form target for the active log scope.
+func (d LogsData) FormAction() string {
+	if d.History {
+		return "/admin/logs/history"
+	}
+	return "/admin/logs"
+}
+
+// ClearURL returns the filter-clear target for the active log scope.
+func (d LogsData) ClearURL() string {
+	return d.FormAction()
+}
+
+// RangeStart returns the one-based index of the first visible history row.
+func (d LogsData) RangeStart() int {
+	if len(d.Entries) == 0 {
+		return 0
+	}
+	return d.Offset + 1
+}
+
+// RangeEnd returns the one-based index of the last visible history row.
+func (d LogsData) RangeEnd() int {
+	return d.Offset + len(d.Entries)
+}
+
+// HasNewer reports whether a previous history page exists.
+func (d LogsData) HasNewer() bool {
+	return d.Offset > 0
+}
+
+// HasOlder reports whether another history page exists after the current rows.
+func (d LogsData) HasOlder() bool {
+	return d.Offset+len(d.Entries) < d.Total
+}
+
+// PrevOffset returns the offset for the previous history page.
+func (d LogsData) PrevOffset() int {
+	limit := d.pageLimit()
+	prev := d.Offset - limit
+	if prev < 0 {
+		return 0
+	}
+	return prev
+}
+
+// NextOffset returns the offset for the next history page.
+func (d LogsData) NextOffset() int {
+	if len(d.Entries) > 0 {
+		return d.Offset + len(d.Entries)
+	}
+	return d.Offset + d.pageLimit()
+}
+
+func (d LogsData) pageLimit() int {
+	if d.Limit > 0 {
+		return d.Limit
+	}
+	return 100
+}
+
+// HistoryURL builds a paginated history URL that preserves active filters.
+func (d LogsData) HistoryURL(offset int) string {
+	values := url.Values{}
+	if d.Query != "" {
+		values.Set("q", d.Query)
+	}
+	if d.Provider != "" && d.Provider != "all" {
+		values.Set("provider", d.Provider)
+	}
+	if d.Protocol != "" && d.Protocol != "all" {
+		values.Set("protocol", d.Protocol)
+	}
+	if d.Status != "" && d.Status != "all" {
+		values.Set("status", d.Status)
+	}
+	if d.pageLimit() != 100 {
+		values.Set("limit", strconv.Itoa(d.pageLimit()))
+	}
+	if offset > 0 {
+		values.Set("offset", strconv.Itoa(offset))
+	}
+	query := values.Encode()
+	if query == "" {
+		return "/admin/logs/history"
+	}
+	return "/admin/logs/history?" + query
 }
 
 // StatusLabel returns the human-readable request status.

@@ -55,6 +55,14 @@ func (h *requestLogsAdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		}
 		h.renderLogs(w, r, false)
 		return
+	case "/admin/logs/history":
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		h.renderHistory(w, r)
+		return
 	case "/admin/logs/live":
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -127,6 +135,56 @@ func (h *requestLogsAdminHandler) renderLogs(w http.ResponseWriter, r *http.Requ
 	_ = web.AdminLogs(chrome, data).Render(ctx, w)
 }
 
+func (h *requestLogsAdminHandler) renderHistory(w http.ResponseWriter, r *http.Request) {
+	reader, ok := h.logs.(RequestLogArchiveReader)
+	if !ok {
+		http.Error(w, "log archive unavailable", http.StatusNotImplemented)
+		return
+	}
+	ctx := r.Context()
+	var snapshot domaincatalog.Snapshot
+	if h.loadSnapshot != nil {
+		loaded, err := h.loadSnapshot(ctx)
+		if err != nil {
+			http.Error(w, "admin state unavailable", http.StatusInternalServerError)
+			return
+		}
+		snapshot = loaded
+	}
+	var mitmStatus *domainmitm.Status
+	if h.mitmStatus != nil {
+		mitmStatus = h.mitmStatus(ctx)
+	}
+	filter := parseAdminLogFilter(r)
+	filter.Offset = parseAdminLogOffset(r)
+	archived, err := reader.SnapshotArchived(ctx, filter)
+	if err != nil {
+		http.Error(w, "request log archive unavailable", http.StatusInternalServerError)
+		return
+	}
+	data := buildAdminLogsData(filter, archived, snapshot)
+	data.History = true
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	chrome := buildChrome("logs", AdminCSRFToken(ctx), snapshot, mitmStatus)
+	_ = web.AdminLogs(chrome, data).Render(ctx, w)
+}
+
+func parseAdminLogOffset(r *http.Request) int {
+	raw := strings.TrimSpace(r.URL.Query().Get("offset"))
+	if raw == "" {
+		return 0
+	}
+	parsed, err := strconv.Atoi(raw)
+	if err != nil || parsed < 0 {
+		return 0
+	}
+	if parsed > 100000 {
+		return 100000
+	}
+	return parsed
+}
+
 func (h *requestLogsAdminHandler) renderLogDetail(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("id"))
 	if id == "" {
@@ -139,6 +197,16 @@ func (h *requestLogsAdminHandler) renderLogDetail(w http.ResponseWriter, r *http
 		return
 	}
 	entry, found := reader.Get(id)
+	if !found {
+		if archive, ok := h.logs.(RequestLogArchiveReader); ok {
+			archived, archiveFound, archiveErr := archive.GetArchived(r.Context(), id)
+			if archiveErr != nil {
+				http.Error(w, "request log archive unavailable", http.StatusInternalServerError)
+				return
+			}
+			entry, found = archived, archiveFound
+		}
+	}
 	if !found {
 		http.Error(w, "request log entry not found", http.StatusNotFound)
 		return
@@ -277,6 +345,7 @@ func buildAdminLogsData(filter requestlog.Filter, snapshot requestlog.Snapshot, 
 		Protocol:    filter.Protocol,
 		Status:      filter.Status,
 		Limit:       filter.Limit,
+		Offset:      filter.Offset,
 		Providers:   mergeLogProviders(snapshot.Providers, catalog),
 		Total:       snapshot.Stats.Total,
 		Success:     snapshot.Stats.Success,
