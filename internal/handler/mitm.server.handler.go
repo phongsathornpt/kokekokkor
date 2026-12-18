@@ -5,7 +5,10 @@ package handler
 // traffic through via loop-safe DNS.
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -53,6 +56,15 @@ func (h *MITMHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := ReplayBody(r)
 	if err != nil {
 		writeMITMError(w, http.StatusRequestEntityTooLarge, "mitm_error", err.Error())
+		return
+	}
+	body, err = decodeMITMRequestBody(r, body)
+	if err != nil {
+		status := http.StatusBadRequest
+		if err == ErrReplayBodyTooLarge {
+			status = http.StatusRequestEntityTooLarge
+		}
+		writeMITMError(w, status, "mitm_error", err.Error())
 		return
 	}
 
@@ -110,6 +122,41 @@ func (h *MITMHandler) passthrough(w http.ResponseWriter, r *http.Request, body [
 		return
 	}
 	h.opts.Passthrough.ServeHTTP(w, r, body)
+}
+
+// decodeMITMRequestBody transparently inflates gzip-encoded requests. Antigravity
+// Desktop compresses model API request bodies above a configurable threshold;
+// decoders such as the Antigravity CloudCode wrapper require plain JSON. The
+// Content-Encoding header is cleared so downstream handlers forward the decoded
+// body without a stale compression marker.
+func decodeMITMRequestBody(r *http.Request, body []byte) ([]byte, error) {
+	encoding := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Encoding")))
+	if encoding == "" || encoding == "identity" {
+		return body, nil
+	}
+	if !strings.Contains(encoding, "gzip") {
+		return body, nil
+	}
+	if len(body) == 0 {
+		r.Header.Del("Content-Encoding")
+		return body, nil
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	inflated, err := io.ReadAll(io.LimitReader(reader, MaxReplayBodyBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(inflated)) > MaxReplayBodyBytes {
+		return nil, ErrReplayBodyTooLarge
+	}
+	r.Header.Del("Content-Encoding")
+	r.Header.Del("Content-Length")
+	r.ContentLength = int64(len(inflated))
+	return inflated, nil
 }
 
 func (h *MITMHandler) dumpRequest(r *http.Request, body []byte) {
