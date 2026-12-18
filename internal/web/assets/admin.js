@@ -1026,7 +1026,7 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("change", (event) => {
   const target = event.target;
-  if (!target || !target.matches || !target.matches('[data-logs-filter="provider"], [data-logs-filter="status"]')) {
+  if (!target || !target.matches || !target.matches('[data-logs-filter="provider"], [data-logs-filter="protocol"], [data-logs-filter="status"]')) {
     return;
   }
   const root = logsLiveRoot();

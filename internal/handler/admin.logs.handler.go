@@ -134,6 +134,7 @@ func buildAdminLogsData(filter requestlog.Filter, snapshot requestlog.Snapshot, 
 	data := model.LogsData{
 		Query:       filter.Query,
 		Provider:    filter.Provider,
+		Protocol:    filter.Protocol,
 		Status:      filter.Status,
 		Providers:   mergeLogProviders(snapshot.Providers, catalog),
 		Total:       snapshot.Stats.Total,

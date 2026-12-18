@@ -1,5 +1,7 @@
 package model
 
+import "strings"
+
 // LogAttemptView is one resolved route target shown in the live log.
 type LogAttemptView struct {
 	ProviderID string
@@ -37,6 +39,7 @@ type LogEntryView struct {
 type LogsData struct {
 	Query       string
 	Provider    string
+	Protocol    string
 	Status      string
 	Providers   []string
 	Total       int
@@ -58,7 +61,53 @@ func (d LogsData) Filtered() bool {
 	if d.Provider != "" && d.Provider != "all" {
 		return true
 	}
+	if d.Protocol != "" && d.Protocol != "all" {
+		return true
+	}
 	return d.Status != "" && d.Status != "all"
+}
+
+// VisibleRoute returns the compact inline route prefix shown in a table row.
+func (e LogEntryView) VisibleRoute() []LogAttemptView {
+	const maxInlineAttempts = 2
+	if len(e.Route) > maxInlineAttempts {
+		return e.Route[:maxInlineAttempts]
+	}
+	return e.Route
+}
+
+// HiddenRouteCount returns how many route attempts are hidden behind the
+// compact "+N more" affordance.
+func (e LogEntryView) HiddenRouteCount() int {
+	const maxInlineAttempts = 2
+	if len(e.Route) > maxInlineAttempts {
+		return len(e.Route) - maxInlineAttempts
+	}
+	return 0
+}
+
+// RouteChain renders the complete route plan for tooltips and screen readers.
+func (e LogEntryView) RouteChain() string {
+	if len(e.Route) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for index, attempt := range e.Route {
+		if index > 0 {
+			b.WriteString(" → ")
+		}
+		b.WriteString(attempt.ProviderID)
+		if attempt.Protocol != "" {
+			b.WriteString(" (")
+			b.WriteString(attempt.Protocol)
+			b.WriteString(")")
+		}
+		if attempt.Model != "" {
+			b.WriteString(" · ")
+			b.WriteString(attempt.Model)
+		}
+	}
+	return b.String()
 }
 
 // StatusLabel returns the human-readable request status.

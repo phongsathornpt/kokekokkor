@@ -66,7 +66,7 @@ func TestAdminLogsPageRendersSnapshotAndAppliesFilters(t *testing.T) {
 		reader,
 	)
 
-	request := httptest.NewRequest(http.MethodGet, "/admin/logs?q=portable&provider=backup&status=error&limit=5", nil)
+	request := httptest.NewRequest(http.MethodGet, "/admin/logs?q=portable&provider=backup&protocol=openai&status=error&limit=5", nil)
 	request = request.WithContext(context.WithValue(request.Context(), sessionContextKey{}, "csrf-token"))
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
@@ -77,7 +77,7 @@ func TestAdminLogsPageRendersSnapshotAndAppliesFilters(t *testing.T) {
 	if got := captured.Query; got != "portable" {
 		t.Errorf("captured query = %q", got)
 	}
-	if captured.Provider != "backup" || captured.Status != "error" || captured.Limit != 5 {
+	if captured.Provider != "backup" || captured.Protocol != "openai" || captured.Status != "error" || captured.Limit != 5 {
 		t.Errorf("captured filter = %+v", captured)
 	}
 	if got := recorder.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
@@ -97,6 +97,9 @@ func TestAdminLogsPageRendersSnapshotAndAppliesFilters(t *testing.T) {
 		`portable`,
 		`gpt-4o-mini`,
 		`claude-sonnet`,
+		`data-logs-filter="protocol"`,
+		`<option value="openai" selected`,
+		`data-logs-filter="provider"`,
 		`backup`,
 		`primary`,
 		`catalog-provider`,

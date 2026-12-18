@@ -34,31 +34,49 @@ templ Page(data model.LogsData) {
 			</div>
 		</div>
 
-		<form action="/admin/logs" method="get" data-logs-filters class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-mantle)]/35 p-2">
-			<div class="relative w-full min-w-[220px] sm:w-auto sm:flex-1">
-				<label class="sr-only" for="logs-search">Search live logs</label>
-				@shared.IconSearch("pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ctp-muted)]")
-				<input id="logs-search" type="search" name="q" value={ data.Query } placeholder="Search model, provider, route, request ID…" data-logs-filter="query" class={ shared.FieldInputClass("min-h-[44px] [padding-left:2.25rem] bg-[var(--ctp-crust)]/55") }/>
+		<form action="/admin/logs" method="get" data-logs-filters class="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-mantle)]/35 p-2">
+			<div class="grid w-full min-w-[220px] gap-1 sm:w-auto sm:flex-1">
+				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-search">Search</label>
+				<div class="relative w-full">
+					@shared.IconSearch("pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ctp-muted)]")
+					<input id="logs-search" type="search" name="q" value={ data.Query } placeholder="Model, provider, route, request ID…" data-logs-filter="query" class={ shared.FieldInputClass("min-h-[44px] [padding-left:2.25rem] bg-[var(--ctp-crust)]/55") }/>
+				</div>
 			</div>
-			<div class="relative flex min-w-[160px] flex-1 items-center sm:flex-none">
-				<label class="sr-only" for="logs-provider">Filter by provider</label>
-				<select id="logs-provider" name="provider" data-logs-filter="provider" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[180px]">
-					<option value="all">All providers</option>
-					for _, provider := range data.Providers {
-						<option value={ provider } selected?={ provider == data.Provider }>{ provider }</option>
-					}
-				</select>
-				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			<div class="grid min-w-[160px] flex-1 gap-1 sm:w-auto sm:flex-none">
+				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-provider">Provider</label>
+				<div class="relative flex items-center">
+					<select id="logs-provider" name="provider" data-logs-filter="provider" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[180px]">
+						<option value="all">All providers</option>
+						for _, provider := range data.Providers {
+							<option value={ provider } selected?={ provider == data.Provider }>{ provider }</option>
+						}
+					</select>
+					@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+				</div>
 			</div>
-			<div class="relative flex min-w-[140px] flex-1 items-center sm:flex-none">
-				<label class="sr-only" for="logs-status">Filter by status</label>
-				<select id="logs-status" name="status" data-logs-filter="status" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[150px]">
-					<option value="all" selected?={ data.Status == "" || data.Status == "all" }>All statuses</option>
-					<option value="pending" selected?={ data.Status == "pending" }>Pending</option>
-					<option value="success" selected?={ data.Status == "success" }>Success</option>
-					<option value="error" selected?={ data.Status == "error" }>Error</option>
-				</select>
-				@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+			<div class="grid min-w-[140px] flex-1 gap-1 sm:w-auto sm:flex-none">
+				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-protocol">Protocol</label>
+				<div class="relative flex items-center">
+					<select id="logs-protocol" name="protocol" data-logs-filter="protocol" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[140px]">
+						<option value="all" selected?={ data.Protocol == "" || data.Protocol == "all" }>All protocols</option>
+						<option value="openai" selected?={ data.Protocol == "openai" }>OpenAI</option>
+						<option value="anthropic" selected?={ data.Protocol == "anthropic" }>Anthropic</option>
+						<option value="gemini" selected?={ data.Protocol == "gemini" }>Gemini</option>
+					</select>
+					@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+				</div>
+			</div>
+			<div class="grid min-w-[140px] flex-1 gap-1 sm:w-auto sm:flex-none">
+				<label class="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ctp-muted)]" for="logs-status">Status</label>
+				<div class="relative flex items-center">
+					<select id="logs-status" name="status" data-logs-filter="status" class="min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-[135px]">
+						<option value="all" selected?={ data.Status == "" || data.Status == "all" }>All statuses</option>
+						<option value="pending" selected?={ data.Status == "pending" }>Pending</option>
+						<option value="success" selected?={ data.Status == "success" }>Success</option>
+						<option value="error" selected?={ data.Status == "error" }>Error</option>
+					</select>
+					@shared.IconChevron("pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--ctp-muted)]")
+				</div>
 			</div>
 			<button type="submit" class={ shared.ButtonClass("primary", "min-h-[44px]") }>
 				@shared.IconFilter("h-3.5 w-3.5")
@@ -194,7 +212,7 @@ templ LivePanel(data model.LogsData) {
 					}
 				</div>
 			} else {
-				<div class="max-h-[70vh] overflow-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/50" data-logs-scroll tabindex="0" aria-label="Request log rows, scrollable">
+				<div class="overflow-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/50 md:max-h-[70vh]" data-logs-scroll tabindex="0" aria-label="Request log rows, scrollable">
 					<table class="w-full min-w-[1040px] border-collapse text-left text-xs" data-logs-table>
 						<caption class="sr-only">Live gateway request log showing endpoint, requested model, route plan, selected provider, status, and latency.</caption>
 						<thead class="sticky top-0 z-10 bg-[var(--ctp-mantle)]/95 text-[10px] uppercase tracking-[0.12em] text-[var(--ctp-muted)] backdrop-blur">
@@ -222,11 +240,11 @@ templ LivePanel(data model.LogsData) {
 
 templ logRow(entry model.LogEntryView) {
 	<tr data-log-row data-log-id={ entry.ID } data-log-status={ entry.Status } class={ "border-b border-[var(--ctp-surface0)]/35 align-top transition-colors last:border-b-0 " + shared.Tone(entry.Status == "pending", "bg-[var(--ctp-blue)]/[0.035]", "hover:bg-[var(--ctp-surface0)]/10") }>
-		<td class="whitespace-nowrap px-4 py-3.5 align-top">
+		<td class="whitespace-nowrap px-4 py-2.5 align-top">
 			<div class="font-mono text-[11px] font-medium text-[var(--ctp-subtext1)]" title={ entry.Timestamp }>{ entry.Clock }</div>
 			<div class="mt-0.5 font-mono text-[10px] text-[var(--ctp-muted)]">{ entry.Date }</div>
 		</td>
-		<td class="px-4 py-3.5 align-top">
+		<td class="px-4 py-2.5 align-top">
 			<div class="flex min-w-0 flex-col gap-1">
 				<code class="max-w-[220px] truncate font-mono text-[11px] font-semibold text-[var(--ctp-text)]" title={ entry.Endpoint }>{ entry.Endpoint }</code>
 				<div class="flex flex-wrap items-center gap-1">
@@ -241,7 +259,7 @@ templ logRow(entry model.LogEntryView) {
 				<span class="max-w-[200px] truncate font-mono text-[10px] text-[var(--ctp-muted)]" title={ entry.RequestID }>#{ entry.RequestID }</span>
 			</div>
 		</td>
-		<td class="px-4 py-3.5 align-top">
+		<td class="px-4 py-2.5 align-top">
 			<div class="max-w-[220px] break-words font-mono text-xs font-medium text-[var(--ctp-text)]">{ entry.Model }</div>
 			if entry.UpstreamModel != "" && entry.UpstreamModel != entry.Model {
 				<div class="mt-1 flex items-center gap-1 text-[10px] text-[var(--ctp-muted)]">
@@ -253,12 +271,12 @@ templ logRow(entry model.LogEntryView) {
 				<div class="mt-1 max-w-[220px] truncate text-[10px] text-[var(--ctp-red-ink)]" title={ entry.Error }>{ entry.Error }</div>
 			}
 		</td>
-		<td class="px-4 py-3.5 align-top">
+		<td class="px-4 py-2.5 align-top">
 			if len(entry.Route) == 0 {
 				<span class="font-mono text-[11px] text-[var(--ctp-muted)]">—</span>
 			} else {
-				<div class="flex max-w-[300px] flex-wrap items-center gap-1.5">
-					for idx, attempt := range entry.Route {
+				<div class="flex max-w-[280px] flex-wrap items-center gap-1.5" title={ entry.RouteChain() } aria-label={ "Route plan: " + entry.RouteChain() }>
+					for idx, attempt := range entry.VisibleRoute() {
 						if idx > 0 {
 							<span class="text-[var(--ctp-muted)]" aria-hidden="true">→</span>
 						}
@@ -267,13 +285,16 @@ templ logRow(entry model.LogEntryView) {
 							<span class="text-[var(--ctp-muted)]">{ attempt.Model }</span>
 						</span>
 					}
+					if entry.HiddenRouteCount() > 0 {
+						<span class="inline-flex items-center rounded-lg border border-[var(--ctp-surface0)]/80 bg-[var(--ctp-mantle)] px-2 py-1 font-mono text-[10px] font-semibold text-[var(--ctp-subtext0)]" title={ entry.RouteChain() }>+{ entry.HiddenRouteCount() } more</span>
+					}
 				</div>
 				if entry.Fallback {
 					<span class="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--ctp-yellow-ink)]">{ len(entry.Route) }-step fallback chain</span>
 				}
 			}
 		</td>
-		<td class="px-4 py-3.5 align-top">
+		<td class="px-4 py-2.5 align-top">
 			if entry.ProviderID == "" {
 				<span class="font-mono text-[11px] text-[var(--ctp-muted)]">—</span>
 			} else {
@@ -285,7 +306,7 @@ templ logRow(entry model.LogEntryView) {
 				</div>
 			}
 		</td>
-		<td class="px-4 py-3.5 align-top">
+		<td class="px-4 py-2.5 align-top">
 			<div class="flex min-w-[104px] flex-col items-start gap-1">
 				<span class={ "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold " + shared.Tone(entry.Status == "success", "border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]", shared.Tone(entry.Status == "error", "border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/10 text-[var(--ctp-red-ink)]", "border-[var(--ctp-blue)]/30 bg-[var(--ctp-blue)]/10 text-[var(--ctp-blue-ink)]")) }>
 					@shared.Dot(shared.Tone(entry.Status == "success", "ok", shared.Tone(entry.Status == "error", "error", "info")), shared.Tone(entry.Status == "pending", "animate-pulse motion-reduce:animate-none", ""))
@@ -296,7 +317,7 @@ templ logRow(entry model.LogEntryView) {
 				}
 			</div>
 		</td>
-		<td class="px-4 py-3.5 text-right align-top">
+		<td class="px-4 py-2.5 text-right align-top">
 			<div class="font-mono text-[11px] font-medium text-[var(--ctp-subtext1)]">{ entry.Duration }</div>
 			<div class="mt-1 font-mono text-[10px] text-[var(--ctp-muted)]">{ entry.Bytes }</div>
 		</td>

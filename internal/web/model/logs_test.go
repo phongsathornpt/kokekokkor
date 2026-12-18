@@ -1,0 +1,42 @@
+package model
+
+import "testing"
+
+func TestLogEntryRouteSummaryHelpers(t *testing.T) {
+	entry := LogEntryView{Route: []LogAttemptView{
+		{ProviderID: "primary", Protocol: "openai", Model: "gpt-4o-mini"},
+		{ProviderID: "backup", Protocol: "anthropic", Model: "claude-sonnet"},
+		{ProviderID: "tertiary", Protocol: "gemini", Model: "gemini-2.5-pro"},
+	}}
+	visible := entry.VisibleRoute()
+	if len(visible) != 2 || visible[0].ProviderID != "primary" || visible[1].ProviderID != "backup" {
+		t.Fatalf("visible route = %+v", visible)
+	}
+	if got := entry.HiddenRouteCount(); got != 1 {
+		t.Fatalf("hidden route count = %d, want 1", got)
+	}
+	wantChain := "primary (openai) · gpt-4o-mini → backup (anthropic) · claude-sonnet → tertiary (gemini) · gemini-2.5-pro"
+	if got := entry.RouteChain(); got != wantChain {
+		t.Fatalf("route chain = %q, want %q", got, wantChain)
+	}
+
+	short := LogEntryView{Route: []LogAttemptView{{ProviderID: "only"}}}
+	if got := len(short.VisibleRoute()); got != 1 {
+		t.Fatalf("short visible route length = %d", got)
+	}
+	if got := short.HiddenRouteCount(); got != 0 {
+		t.Fatalf("short hidden route count = %d, want 0", got)
+	}
+	if got := (LogEntryView{}).RouteChain(); got != "" {
+		t.Fatalf("empty route chain = %q", got)
+	}
+}
+
+func TestLogsDataFilteredIncludesProtocol(t *testing.T) {
+	if (LogsData{Protocol: "openai"}).Filtered() != true {
+		t.Fatal("protocol filter should mark logs as filtered")
+	}
+	if (LogsData{Protocol: "all", Status: "all", Provider: "all"}).Filtered() != false {
+		t.Fatal("all sentinel values should not mark logs as filtered")
+	}
+}

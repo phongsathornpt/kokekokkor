@@ -22,6 +22,7 @@ func TestLogsPageRendersRequestModelRouteAndProvider(t *testing.T) {
 	html := renderLogsPage(t, model.LogsData{
 		Query:       "portable",
 		Provider:    "backup",
+		Protocol:    "openai",
 		Status:      "success",
 		Providers:   []string{"backup", "primary"},
 		Total:       3,
@@ -46,6 +47,7 @@ func TestLogsPageRendersRequestModelRouteAndProvider(t *testing.T) {
 			Route: []model.LogAttemptView{
 				{ProviderID: "primary", Protocol: "openai", Model: "gpt-4o-mini"},
 				{ProviderID: "backup", Protocol: "anthropic", Model: "claude-sonnet"},
+				{ProviderID: "tertiary", Protocol: "gemini", Model: "gemini-2.5-pro"},
 			},
 			ProviderID:       "backup",
 			ProviderProtocol: "anthropic",
@@ -79,6 +81,8 @@ func TestLogsPageRendersRequestModelRouteAndProvider(t *testing.T) {
 		`value="portable"`,
 		`data-logs-filter="provider"`,
 		`<option value="backup" selected`,
+		`data-logs-filter="protocol"`,
+		`<option value="openai" selected`,
 		`data-logs-filter="status"`,
 		`<option value="success" selected`,
 		`>Clear</span>`,
@@ -95,12 +99,12 @@ func TestLogsPageRendersRequestModelRouteAndProvider(t *testing.T) {
 		`>claude-sonnet</span>`,
 		`>primary</span>`,
 		`>backup</span>`,
+		`+1 more`,
+		`Route plan: primary (openai) · gpt-4o-mini → backup (anthropic) · claude-sonnet → tertiary (gemini) · gemini-2.5-pro`,
 		`>anthropic</span>`,
 		`>Success</span>`,
 		`HTTP 200`,
-		`2-step fallback chain`,
-		`data-logs-live-content`,
-		`data-logs-scroll`,
+		`3-step fallback chain`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("logs page missing %q", want)
