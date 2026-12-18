@@ -35,6 +35,7 @@ func TestAdminOverviewComposesShellAndFeature(t *testing.T) {
 		`href="/admin/routes"`,
 		`href="/admin/mitm"`,
 		`href="/admin/diagnostics"`,
+		`href="/admin/logs"`,
 		`aria-current="page"`,
 		`/admin/assets/tailwind.browser.min.js`,
 		`/admin/assets/htmx.min.js`,

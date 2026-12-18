@@ -658,3 +658,198 @@ document.addEventListener("htmx:after:swap", (event) => {
     updateBodyScrollLock();
   }
 });
+
+const logsLive = {
+  root: null,
+  timer: 0,
+  filterTimer: 0,
+  enabled: true,
+  requestSeq: 0,
+  lastHTML: "",
+};
+
+function logsLiveRoot() {
+  return document.querySelector("[data-logs-page]");
+}
+
+function stopLogsTimer() {
+  if (logsLive.timer) {
+    clearInterval(logsLive.timer);
+    logsLive.timer = 0;
+  }
+}
+
+function setLogsLiveIndicator(root, state) {
+  const label = root && root.querySelector("[data-logs-live-label]");
+  const autoLabel = root && root.querySelector("[data-logs-autorefresh-label]");
+  if (label) {
+    if (state === "paused") {
+      label.textContent = "Paused";
+    } else if (state === "offline") {
+      label.textContent = "Reconnecting…";
+    } else {
+      label.textContent = "Live";
+    }
+  }
+  if (autoLabel) {
+    autoLabel.textContent = logsLive.enabled ? "Auto-refresh · 2s" : "Auto-refresh paused";
+  }
+}
+
+function logsFilterURL(root) {
+  const form = root.querySelector("[data-logs-filters]");
+  const params = new URLSearchParams();
+  if (form) {
+    new FormData(form).forEach((value, key) => {
+      const text = String(value).trim();
+      if (text && text !== "all") {
+        params.set(key, text);
+      }
+    });
+  }
+  const query = params.toString();
+  const base = root.dataset.logsLiveUrl || "/admin/logs/live";
+  return query ? `${base}?${query}` : base;
+}
+
+async function refreshLogsLive(manual = false) {
+  const root = logsLiveRoot();
+  if (!root || (!logsLive.enabled && !manual) || (!manual && document.hidden)) {
+    return;
+  }
+  const target = root.querySelector("[data-logs-live]");
+  if (!target) {
+    return;
+  }
+  const seq = ++logsLive.requestSeq;
+  try {
+    const response = await fetch(logsFilterURL(root), {
+      headers: { Accept: "text/html" },
+      credentials: "same-origin",
+    });
+    if (!response.ok || (response.redirected && response.url.includes("/admin/login"))) {
+      throw new Error(`logs refresh HTTP ${response.status}`);
+    }
+    const html = await response.text();
+    if (seq !== logsLive.requestSeq) {
+      return;
+    }
+    if (!html.includes("data-logs-live-content")) {
+      throw new Error("logs refresh returned an unexpected fragment");
+    }
+    if (logsLive.lastHTML !== html) {
+      const scroll = target.querySelector("[data-logs-scroll]");
+      const scrollTop = scroll ? scroll.scrollTop : 0;
+      logsLive.lastHTML = html;
+      target.innerHTML = html;
+      const nextScroll = target.querySelector("[data-logs-scroll]");
+      if (nextScroll) {
+        nextScroll.scrollTop = scrollTop;
+      }
+    }
+    setLogsLiveIndicator(root, logsLive.enabled ? "live" : "paused");
+  } catch {
+    if (root.isConnected && logsLive.enabled) {
+      setLogsLiveIndicator(root, "offline");
+    }
+  }
+}
+
+function startLogsTimer(root) {
+  stopLogsTimer();
+  const interval = Math.max(1000, Number(root.dataset.logsRefreshMs) || 2000);
+  logsLive.timer = setInterval(() => refreshLogsLive(), interval);
+}
+
+function syncLogsAutoRefresh(root) {
+  const button = root.querySelector("[data-logs-autorefresh]");
+  if (button) {
+    button.setAttribute("aria-pressed", logsLive.enabled ? "true" : "false");
+  }
+  if (logsLive.enabled) {
+    startLogsTimer(root);
+    setLogsLiveIndicator(root, "live");
+  } else {
+    stopLogsTimer();
+    setLogsLiveIndicator(root, "paused");
+  }
+}
+
+function initLogsLive() {
+  const root = logsLiveRoot();
+  if (!root) {
+    stopLogsTimer();
+    logsLive.root = null;
+    return;
+  }
+  if (logsLive.root === root) {
+    return;
+  }
+  stopLogsTimer();
+  logsLive.root = root;
+  logsLive.enabled = true;
+  logsLive.lastHTML = "";
+  syncLogsAutoRefresh(root);
+}
+
+document.addEventListener("click", (event) => {
+  const toggle = event.target.closest && event.target.closest("[data-logs-autorefresh]");
+  if (!toggle) {
+    return;
+  }
+  const root = logsLiveRoot();
+  if (!root) {
+    return;
+  }
+  event.preventDefault();
+  logsLive.enabled = !logsLive.enabled;
+  syncLogsAutoRefresh(root);
+  if (logsLive.enabled) {
+    refreshLogsLive();
+  }
+});
+
+document.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!target || !target.matches || !target.matches('[data-logs-filter="query"]')) {
+    return;
+  }
+  if (logsLive.filterTimer) {
+    clearTimeout(logsLive.filterTimer);
+  }
+  logsLive.filterTimer = setTimeout(() => {
+    logsLive.filterTimer = 0;
+    refreshLogsLive(true);
+  }, 250);
+});
+
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!target || !target.matches || !target.matches('[data-logs-filter="provider"], [data-logs-filter="status"]')) {
+    return;
+  }
+  refreshLogsLive(true);
+});
+
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!form || !form.matches || !form.matches("[data-logs-filters]")) {
+    return;
+  }
+  event.preventDefault();
+  refreshLogsLive(true);
+});
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initLogsLive);
+} else {
+  initLogsLive();
+}
+document.addEventListener("htmx:after:swap", initLogsLive);
+document.addEventListener("htmx:after:settle", initLogsLive);
+document.addEventListener("htmx:after:history:restore", initLogsLive);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && logsLive.enabled) {
+    refreshLogsLive();
+  }
+});

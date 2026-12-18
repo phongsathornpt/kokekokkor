@@ -31,8 +31,33 @@ func TestNavGroupsRegistryOrderVisibilityAndBadges(t *testing.T) {
 	if got := groups[1].Items[0]; got.Label != "Diagnostics" || got.DotTone != "ok" {
 		t.Errorf("diagnostics item = %+v", got)
 	}
+	if got := len(groups[1].Items); got != 2 {
+		t.Fatalf("system items = %d, want 2", got)
+	}
+	logs := groups[1].Items[1]
+	if logs.Label != "Live Logs" || logs.Href != "/admin/logs" || logs.DotTone != "info" {
+		t.Errorf("logs item = %+v", logs)
+	}
 	if label := SectionLabel("routes"); label != "Routes & Defaults" {
 		t.Errorf("SectionLabel(routes) = %q", label)
+	}
+	if label := SectionLabel("logs"); label != "Live Logs" {
+		t.Errorf("SectionLabel(logs) = %q", label)
+	}
+}
+
+func TestNavHighlightsLiveLogs(t *testing.T) {
+	groups := NavGroups(model.Chrome{ActiveSection: "logs"})
+	if len(groups) != 2 {
+		t.Fatalf("groups = %+v", groups)
+	}
+	for _, item := range groups[1].Items {
+		if item.ID == "logs" && !item.Current {
+			t.Errorf("logs item should be current: %+v", item)
+		}
+		if item.ID == "diagnostics" && item.Current {
+			t.Errorf("diagnostics item should not be current: %+v", item)
+		}
 	}
 }
 

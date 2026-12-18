@@ -1,0 +1,156 @@
+package logs
+
+import (
+	"bytes"
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/phongsathornpt/kokekokkor/internal/web/model"
+)
+
+func renderLogsPage(t *testing.T, data model.LogsData) string {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := Page(data).Render(context.Background(), &buf); err != nil {
+		t.Fatalf("render logs page: %v", err)
+	}
+	return buf.String()
+}
+
+func TestLogsPageRendersRequestModelRouteAndProvider(t *testing.T) {
+	html := renderLogsPage(t, model.LogsData{
+		Query:       "portable",
+		Provider:    "backup",
+		Status:      "success",
+		Providers:   []string{"backup", "primary"},
+		Total:       3,
+		Success:     2,
+		Errors:      1,
+		Fallbacks:   1,
+		SuccessRate: "67%",
+		AvgLatency:  "125 ms",
+		TotalBytes:  "2.0 KB",
+		Entries: []model.LogEntryView{{
+			ID:        "log-1",
+			Timestamp: "2026-12-18 10:20:30",
+			Date:      "2026-12-18",
+			Clock:     "10:20:30",
+			RequestID: "req-abc123",
+			Method:    "POST",
+			Endpoint:  "/v1/chat/completions",
+			Protocol:  "openai",
+			Source:    "Antigravity",
+			Model:     "portable",
+			Stream:    true,
+			Route: []model.LogAttemptView{
+				{ProviderID: "primary", Protocol: "openai", Model: "gpt-4o-mini"},
+				{ProviderID: "backup", Protocol: "anthropic", Model: "claude-sonnet"},
+			},
+			ProviderID:       "backup",
+			ProviderProtocol: "anthropic",
+			UpstreamModel:    "claude-sonnet",
+			Status:           "success",
+			StatusCode:       200,
+			Duration:         "125 ms",
+			DurationMS:       125,
+			Bytes:            "1.8 KB",
+			Fallback:         true,
+		}},
+	})
+	for _, want := range []string{
+		`data-logs-page`,
+		`data-logs-live-url="/admin/logs/live"`,
+		`data-logs-refresh-ms="2000"`,
+		`>Live Logs</h1>`,
+		`data-logs-autorefresh`,
+		`data-logs-filter="query"`,
+		`value="portable"`,
+		`data-logs-filter="provider"`,
+		`<option value="backup" selected`,
+		`data-logs-filter="status"`,
+		`<option value="success" selected`,
+		`>Clear</span>`,
+		`>67%</div>`,
+		`>125 ms</div>`,
+		`>2.0 KB transferred</div>`,
+		`>2026-12-18</div>`,
+		`>10:20:30</div>`,
+		`/v1/chat/completions`,
+		`req-abc123`,
+		`>Antigravity</span>`,
+		`SSE`,
+		`>portable</div>`,
+		`>claude-sonnet</span>`,
+		`>primary</span>`,
+		`>backup</span>`,
+		`>anthropic</span>`,
+		`>Success</span>`,
+		`HTTP 200`,
+		`2-step fallback chain`,
+		`data-logs-live-content`,
+		`data-logs-scroll`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("logs page missing %q", want)
+		}
+	}
+}
+
+func TestLogsPageEmptyAndFilteredStates(t *testing.T) {
+	empty := renderLogsPage(t, model.LogsData{})
+	for _, want := range []string{
+		"Live Logs",
+		"No requests logged yet.",
+		"data-logs-autorefresh",
+	} {
+		if !strings.Contains(empty, want) {
+			t.Errorf("empty logs page missing %q", want)
+		}
+	}
+	if strings.Contains(empty, ">Clear</span>") {
+		t.Error("unfiltered empty state must not show Clear")
+	}
+
+	filtered := renderLogsPage(t, model.LogsData{Query: "missing", Provider: "all", Status: "all"})
+	for _, want := range []string{
+		"No requests match these filters.",
+		"Clear or adjust the filters to see recent traffic.",
+		">Clear</span>",
+	} {
+		if !strings.Contains(filtered, want) {
+			t.Errorf("filtered empty logs page missing %q", want)
+		}
+	}
+	if strings.Contains(filtered, "No requests logged yet.") {
+		t.Error("filtered empty state showed the unfiltered copy")
+	}
+}
+
+func TestLogsPageLivePanelOmitsPageChrome(t *testing.T) {
+	var buf bytes.Buffer
+	if err := LivePanel(model.LogsData{}).Render(context.Background(), &buf); err != nil {
+		t.Fatalf("render live panel: %v", err)
+	}
+	html := buf.String()
+	if !strings.Contains(html, "data-logs-live-content") || !strings.Contains(html, "No requests logged yet.") {
+		t.Fatalf("live panel = %s", html)
+	}
+	if strings.Contains(html, "data-logs-page") || strings.Contains(html, "<form") {
+		t.Error("live panel re-rendered the outer page or filter form")
+	}
+}
+
+func TestLogEntryStatusLabel(t *testing.T) {
+	cases := map[string]string{
+		"success": "Success",
+		"error":   "Error",
+		"pending": "Pending",
+		"custom":  "custom",
+	}
+	for status, want := range cases {
+		if got := (model.LogEntryView{Status: status}).StatusLabel(); got != want {
+			t.Errorf("StatusLabel(%q) = %q, want %q", status, got, want)
+		}
+	}
+}

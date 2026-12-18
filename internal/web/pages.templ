@@ -3,6 +3,7 @@ package web
 import (
 	"github.com/phongsathornpt/kokekokkor/internal/web/features/diagnostics"
 	"github.com/phongsathornpt/kokekokkor/internal/web/features/login"
+	"github.com/phongsathornpt/kokekokkor/internal/web/features/logs"
 	"github.com/phongsathornpt/kokekokkor/internal/web/features/mitm"
 	"github.com/phongsathornpt/kokekokkor/internal/web/features/overview"
 	"github.com/phongsathornpt/kokekokkor/internal/web/features/providers"
@@ -40,6 +41,16 @@ templ AdminDiagnostics(chrome model.Chrome, data model.DiagnosticsData) {
 	@layout.Shell(chrome) {
 		@diagnostics.Page(data)
 	}
+}
+
+templ AdminLogs(chrome model.Chrome, data model.LogsData) {
+	@layout.Shell(chrome) {
+		@logs.Page(data)
+	}
+}
+
+templ AdminLogsLive(data model.LogsData) {
+	@logs.LivePanel(data)
 }
 
 templ AdminLogin(data model.LoginData) {

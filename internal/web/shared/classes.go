@@ -86,6 +86,8 @@ func DotClass(tone, extra string) string {
 		base += " bg-[var(--ctp-green-ink)] shadow-[0_0_6px_rgba(166,227,161,0.35)]"
 	case "warn":
 		base += " bg-[var(--ctp-yellow-ink)] shadow-[0_0_6px_rgba(249,226,175,0.3)]"
+	case "error":
+		base += " bg-[var(--ctp-red-ink)] shadow-[0_0_6px_rgba(243,139,168,0.3)]"
 	case "info":
 		base += " bg-[var(--ctp-blue-ink)] shadow-[0_0_6px_rgba(137,180,250,0.3)]"
 	default:

@@ -83,6 +83,13 @@ var navRegistry = []navEntry{
 		group:   "System",
 		dotTone: "ok",
 	},
+	{
+		id:      "logs",
+		label:   "Live Logs",
+		href:    "/admin/logs",
+		group:   "System",
+		dotTone: "info",
+	},
 }
 
 // NavGroups returns visible navigation entries grouped for sidebar/mobile menu.

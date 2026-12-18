@@ -1,0 +1,262 @@
+package handler
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
+	"github.com/phongsathornpt/kokekokkor/internal/domain/requestlog"
+)
+
+// RequestLogSink receives live request-log entries; usecase.RequestLogService
+// implements it and owns the bounded in-memory ring.
+type RequestLogSink interface {
+	Record(requestlog.Entry)
+}
+
+// RequestLogReader exposes filtered live request-log snapshots to the admin UI.
+type RequestLogReader interface {
+	Snapshot(requestlog.Filter) requestlog.Snapshot
+}
+
+type requestLogTraceKey struct{}
+
+type requestLogTrace struct {
+	mu    sync.Mutex
+	entry requestlog.Entry
+}
+
+func (t *requestLogTrace) noteProvider(target provider.Target) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.entry.ProviderID = target.ID
+	t.entry.ProviderProtocol = string(target.EffectiveProtocol())
+}
+
+func (t *requestLogTrace) snapshot() requestlog.Entry {
+	if t == nil {
+		return requestlog.Entry{}
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	entry := t.entry
+	entry.Route = append([]requestlog.Attempt(nil), t.entry.Route...)
+	return entry
+}
+
+// noteRequestLogTarget records the upstream target that actually executed the
+// current attempt. The last attempt to reach an upstream wins, so fallback
+// plans identify the provider that served (or finally failed) the request.
+func noteRequestLogTarget(ctx context.Context, target provider.Target) {
+	trace, _ := ctx.Value(requestLogTraceKey{}).(*requestLogTrace)
+	if trace == nil {
+		return
+	}
+	trace.noteProvider(target)
+}
+
+// WrapRequestLogging wraps a protocol handler with live request logging. It
+// resolves the route plan for display, records a pending entry before the
+// handler runs, updates the selected provider as upstream attempts execute,
+// and stores the final status/latency when the response is committed.
+func WrapRequestLogging(next http.Handler, protocol provider.Protocol, router provider.Router, sink RequestLogSink) http.Handler {
+	if next == nil || sink == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now().UTC()
+		model := requestLogModel(protocol, r)
+		var route []requestlog.Attempt
+		if router != nil {
+			if plan, err := router.Resolve(r.Context(), provider.Request{Protocol: protocol, Model: model}); err == nil {
+				route = make([]requestlog.Attempt, 0, len(plan.Attempts))
+				for _, attempt := range plan.Attempts {
+					route = append(route, requestlog.Attempt{
+						ProviderID: attempt.Target.ID,
+						Protocol:   string(attempt.Target.EffectiveProtocol()),
+						Model:      attempt.Model,
+					})
+				}
+			}
+		}
+		id := fmt.Sprintf("%x-%x", started.UnixNano(), requestLogSequence.Add(1))
+		requestID := strings.TrimSpace(r.Header.Get("X-Request-ID"))
+		if requestID == "" {
+			requestID = id
+		}
+		entry := requestlog.Entry{
+			ID:         id,
+			Timestamp:  started,
+			RequestID:  requestID,
+			Method:     r.Method,
+			Endpoint:   r.URL.Path,
+			Protocol:   string(protocol),
+			Source:     requestLogSource(r),
+			Model:      model,
+			Stream:     isRequestLogStream(r),
+			Route:      route,
+			Status:     requestlog.StatusPending,
+			StatusCode: 0,
+		}
+		trace := &requestLogTrace{entry: entry}
+		sink.Record(entry)
+
+		rw := &requestLogResponseWriter{ResponseWriter: w}
+		ctx := context.WithValue(r.Context(), requestLogTraceKey{}, trace)
+		defer func() {
+			recovered := recover()
+			final := trace.snapshot()
+			final.StatusCode = rw.statusCode()
+			final.Duration = time.Since(started)
+			final.Bytes = rw.bytes
+			if recovered != nil {
+				if rw.status == 0 {
+					final.StatusCode = http.StatusInternalServerError
+				}
+				final.Status = requestlog.StatusError
+				final.Error = "handler panic"
+			} else {
+				finalizeRequestLogEntry(&final)
+			}
+			sink.Record(final)
+			if recovered != nil {
+				panic(recovered)
+			}
+		}()
+		next.ServeHTTP(rw, r.WithContext(ctx))
+	})
+}
+
+var requestLogSequence atomic.Uint64
+
+func finalizeRequestLogEntry(entry *requestlog.Entry) {
+	if entry.ProviderID == "" && len(entry.Route) > 0 {
+		entry.ProviderID = entry.Route[0].ProviderID
+		entry.ProviderProtocol = entry.Route[0].Protocol
+	}
+	if entry.UpstreamModel == "" && len(entry.Route) > 0 {
+		selected := entry.Route[0]
+		for _, attempt := range entry.Route {
+			if attempt.ProviderID == entry.ProviderID {
+				selected = attempt
+			}
+		}
+		entry.UpstreamModel = selected.Model
+	}
+	if entry.StatusCode >= 400 {
+		entry.Status = requestlog.StatusError
+		if strings.TrimSpace(entry.Error) == "" {
+			entry.Error = fmt.Sprintf("HTTP %d %s", entry.StatusCode, http.StatusText(entry.StatusCode))
+		}
+		return
+	}
+	entry.Status = requestlog.StatusSuccess
+}
+
+func requestLogModel(protocol provider.Protocol, r *http.Request) string {
+	switch protocol {
+	case provider.ProtocolAnthropic:
+		return anthropicRequestModel(r)
+	case provider.ProtocolGemini:
+		return geminiRequestModel(r.URL.Path)
+	default:
+		return openaiRequestModel(r)
+	}
+}
+
+func requestLogSource(r *http.Request) string {
+	ua := strings.ToLower(r.Header.Get("User-Agent"))
+	switch {
+	case strings.Contains(ua, "antigravity"):
+		return "Antigravity"
+	case strings.Contains(ua, "githubcopilot"):
+		return "GitHub Copilot"
+	case strings.Contains(ua, "kiro"):
+		return "Kiro"
+	default:
+		return ""
+	}
+}
+
+func isRequestLogStream(r *http.Request) bool {
+	if strings.HasSuffix(r.URL.Path, ":streamGenerateContent") {
+		return true
+	}
+	if strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream") {
+		return true
+	}
+	return strings.EqualFold(r.URL.Query().Get("alt"), "sse")
+}
+
+// requestLogResponseWriter captures status, byte count, and the first-byte
+// time without breaking streaming Flush, WebSocket Hijack, or HTTP/2 Push.
+type requestLogResponseWriter struct {
+	http.ResponseWriter
+	status int
+	bytes  int64
+}
+
+func (w *requestLogResponseWriter) WriteHeader(status int) {
+	if w.status != 0 {
+		return
+	}
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *requestLogResponseWriter) Write(data []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	n, err := w.ResponseWriter.Write(data)
+	w.bytes += int64(n)
+	return n, err
+}
+
+func (w *requestLogResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *requestLogResponseWriter) Flush() {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+func (w *requestLogResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hijacker, ok := w.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, fmt.Errorf("response writer does not support hijacking")
+	}
+	conn, readWriter, err := hijacker.Hijack()
+	if err == nil && w.status == 0 {
+		w.status = http.StatusSwitchingProtocols
+	}
+	return conn, readWriter, err
+}
+
+func (w *requestLogResponseWriter) Push(target string, opts *http.PushOptions) error {
+	pusher, ok := w.ResponseWriter.(http.Pusher)
+	if !ok {
+		return http.ErrNotSupported
+	}
+	return pusher.Push(target, opts)
+}
+
+func (w *requestLogResponseWriter) statusCode() int {
+	if w.status != 0 {
+		return w.status
+	}
+	return http.StatusOK
+}

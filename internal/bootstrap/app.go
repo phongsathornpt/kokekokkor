@@ -82,6 +82,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	anthropicTarget := protocolDefaultTarget(targets, defaults, "anthropic")
 	geminiTarget := protocolDefaultTarget(targets, defaults, "gemini")
 
+	requestLogs := usecase.NewRequestLogService()
 	bufferedUpstream := handler.NewClientWithBearerTokenResolver(config.DefaultAnthropicVersion, oauth.bearerTokens)
 	crossProtocol := handler.New(logger, bufferedUpstream, responseStateService(catalogStore))
 
@@ -91,16 +92,31 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		handler.NewRuntimeTranslator(crossProtocol),
 		handler.NewClientUpstream(bufferedUpstream),
 	)
-	openAI := handler.NewOpenAIHandler(router, openAIUpstream, realtimeBridge, crossProtocol).
-		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+	openAI := handler.WrapRequestLogging(
+		handler.NewOpenAIHandler(router, openAIUpstream, realtimeBridge, crossProtocol).
+			WithGateway(handler.NewGatewayServiceExecutor(gatewayService)),
+		provider.ProtocolOpenAI,
+		router,
+		requestLogs,
+	)
 
 	anthropicUpstream := handler.NewAnthropicProxyWithBearerTokenResolver(logger, config.DefaultAnthropicVersion, oauth.bearerTokens)
-	anthropicAPI := handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol).
-		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+	anthropicAPI := handler.WrapRequestLogging(
+		handler.NewAnthropicRoutedHandler(router, anthropicTarget, anthropicUpstream, crossProtocol).
+			WithGateway(handler.NewGatewayServiceExecutor(gatewayService)),
+		provider.ProtocolAnthropic,
+		router,
+		requestLogs,
+	)
 
 	geminiUpstream := handler.NewGeminiProxyWithBearerTokenResolver(logger, oauth.bearerTokens)
-	geminiAPI := handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol).
-		WithGateway(handler.NewGatewayServiceExecutor(gatewayService))
+	geminiAPI := handler.WrapRequestLogging(
+		handler.NewGeminiRoutedHandler(router, geminiTarget, geminiUpstream, crossProtocol).
+			WithGateway(handler.NewGatewayServiceExecutor(gatewayService)),
+		provider.ProtocolGemini,
+		router,
+		requestLogs,
+	)
 
 	mitmService, err := resolveMITMService(context.Background(), cfg, catalogStore, logger, openAI, anthropicAPI, geminiAPI)
 	if err != nil {
@@ -118,7 +134,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}
 	}
 
-	admin, err := resolveAdminHandler(cfg, snapshot, credentials, oauth, catalogStore, router, mitmService)
+	admin, err := resolveAdminHandlerWithLogs(cfg, snapshot, credentials, oauth, catalogStore, router, requestLogs, mitmService)
 	if err != nil {
 		_ = mitmService.Stop(context.Background())
 		if catalogStore != nil {
