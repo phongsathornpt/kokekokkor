@@ -27,9 +27,38 @@ It speaks OpenAI, Anthropic, and Gemini on the client side, routes across multip
 - **MITM interception** — optional local HTTPS interception for Antigravity, GitHub Copilot, and Kiro: root CA management, hosts/DNS toggles, and IDE model → gateway route aliases.
 - **Realtime, persistence, and operations** — OpenAI Realtime passthrough and translated Gemini Live sessions; pure-Go SQLite (`modernc.org/sqlite`, zero CGO) including stored Responses; structured JSON logs, health endpoints, and graceful shutdown.
 
+## Install
+
+Install the latest release into `~/.local/bin` and link both `kokekokkor` and
+`kkkk` to the same binary:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/phongsathornpt/kokekokkor/main/scripts/install.sh | sh
+```
+
+Pin a version or install to another directory:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/phongsathornpt/kokekokkor/main/scripts/install.sh | sh -s -- --version v0.0.1 --dir /usr/local/bin
+```
+
+The script detects Linux/macOS and `amd64`/`arm64`, verifies `checksums.txt`,
+installs `kokekokkor`, and creates `kkkk` as a symlink to it. Both names accept
+the same commands:
+
+```bash
+kkkk --headless --host 127.0.0.1 --port 8080
+kokekokkor status --url http://127.0.0.1:8080
+kkkk version
+```
+
+If `~/.local/bin` is not on your `PATH`, the script prints the `export PATH`
+line to add to your shell profile. Windows users can download the `.zip` from
+the [latest release](https://github.com/phongsathornpt/kokekokkor/releases/latest).
+
 ## Quick start
 
-Requirements: Go 1.27+.
+Requirements: Go 1.27+ (or use the install script above).
 
 ```bash
 go run ./cmd/kokekokkor
