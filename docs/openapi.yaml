@@ -126,8 +126,8 @@ paths:
       tags: [Health]
       summary: Report build version, Go toolchain, and VCS commit metadata.
       description: |
-        Returns build identity extracted from `runtime/debug.ReadBuildInfo`,
-        never cached.
+        Returns build identity from link-time version metadata and
+        `runtime/debug.ReadBuildInfo`, never cached.
       security: []
       responses:
         '200':

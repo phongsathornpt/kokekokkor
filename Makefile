@@ -2,7 +2,7 @@ APP := kokekokkor
 FUZZ_TIME ?= 10s
 TEMPL ?= $(shell which templ 2>/dev/null || echo $(HOME)/go/bin/templ)
 
-.PHONY: run dev test race fuzz modcheck vet lint build templ api-lint api-docs perf-admin
+.PHONY: run dev test race fuzz modcheck vet lint build templ api-lint api-docs perf-admin release-snapshot
 
 templ:
 	$(TEMPL) generate -path ./internal/web
@@ -60,3 +60,9 @@ build: templ
 
 perf-admin: templ
 	./scripts/perf-admin.sh
+
+# Dry-run the release pipeline locally: builds every OS/arch archive into dist/
+# without publishing. Mirrors .goreleaser.yaml used by .github/workflows/release.yml.
+release-snapshot: templ
+	@command -v goreleaser >/dev/null 2>&1 || { echo "goreleaser not installed: go install github.com/goreleaser/goreleaser/v2@latest"; exit 1; }
+	goreleaser release --snapshot --clean

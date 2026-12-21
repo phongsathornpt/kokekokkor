@@ -36,6 +36,7 @@ func Load() (Config, error) {
 		GatewayAPIKey: os.Getenv("KOKEKOKKOR_API_KEY"),
 		DatabaseDSN:   databaseDSN,
 		DataDir:       dataDir,
+		Headless:      envBool("KOKEKOKKOR_HEADLESS"),
 		MITM: MITM{
 			Enabled:     strings.EqualFold(os.Getenv("KOKEKOKKOR_MITM_ENABLED"), "true") || os.Getenv("KOKEKOKKOR_MITM_ENABLED") == "1",
 			ListenAddr:  envOr("KOKEKOKKOR_MITM_ADDR", "127.0.0.1:443"),
@@ -64,4 +65,15 @@ func envOr(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// envBool reports whether an environment variable is set to a truthy value
+// ("true", "1", "on", "yes"). Unset or unrecognized values are false.
+func envBool(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "true", "1", "on", "yes":
+		return true
+	default:
+		return false
+	}
 }

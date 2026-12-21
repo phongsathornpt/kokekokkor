@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.vscode
+.DS_Store
+bin
+dist
+tmp
+build-errors.log
+coverage.out
+*.test
+*.db
+docs/api.html
+*_templ.go

@@ -5,12 +5,12 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
-	"runtime"
-	"runtime/debug"
+
+	"github.com/phongsathornpt/kokekokkor/internal/version"
 )
 
 // HealthVersion reports the binary's build version, Go toolchain version, and
-// VCS commit metadata from runtime/debug.ReadBuildInfo.
+// VCS commit metadata resolved from link-time values and build info.
 func HealthVersion() http.HandlerFunc {
 	type versionPayload struct {
 		Version   string `json:"version"`
@@ -18,25 +18,12 @@ func HealthVersion() http.HandlerFunc {
 		Commit    string `json:"commit,omitempty"`
 		Modified  bool   `json:"modified,omitempty"`
 	}
+	info := version.Get()
 	payload := versionPayload{
-		Version:   "devel",
-		GoVersion: runtime.Version(),
-	}
-	if info, ok := debug.ReadBuildInfo(); ok {
-		if info.Main.Version != "" {
-			payload.Version = info.Main.Version
-		}
-		if info.GoVersion != "" {
-			payload.GoVersion = info.GoVersion
-		}
-		for _, setting := range info.Settings {
-			switch setting.Key {
-			case "vcs.revision":
-				payload.Commit = setting.Value
-			case "vcs.modified":
-				payload.Modified = setting.Value == "true"
-			}
-		}
+		Version:   info.Version,
+		GoVersion: info.GoVersion,
+		Commit:    info.Commit,
+		Modified:  info.Modified,
 	}
 	body, _ := json.Marshal(payload)
 	return func(w http.ResponseWriter, _ *http.Request) {

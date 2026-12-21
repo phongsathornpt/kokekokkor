@@ -15,6 +15,10 @@ type Config struct {
 	DatabaseDSN   string
 	DataDir       string
 	MITM          MITM
+	// Headless runs the gateway as an API-only service: the admin dashboard
+	// and session surface are not mounted. Set by KOKEKOKKOR_HEADLESS or the
+	// `kokekokkor --headless` flag.
+	Headless bool
 }
 
 type MITM struct {

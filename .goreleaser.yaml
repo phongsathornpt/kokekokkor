@@ -1,0 +1,60 @@
+version: 2
+
+project_name: kokekokkor
+
+before:
+  hooks:
+    # *_templ.go is generated and gitignored, so every release build renders
+    # the admin UI from the checked-in *.templ sources first.
+    - make templ
+
+builds:
+  - id: kokekokkor
+    main: ./cmd/kokekokkor
+    binary: kokekokkor
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/phongsathornpt/kokekokkor/internal/version.Version={{ .Version }}
+      - -X github.com/phongsathornpt/kokekokkor/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/phongsathornpt/kokekokkor/internal/version.Date={{ .Date }}
+
+archives:
+  - id: default
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+      - COMPATIBILITY.md
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+      - '^chore:'
+      - '^ci:'
+      - 'Merge pull request'
+      - 'Merge branch'

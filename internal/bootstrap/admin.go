@@ -19,7 +19,7 @@ func resolveAdminHandler(cfg config.Config, snapshot domaincatalog.Snapshot, cre
 }
 
 func resolveAdminHandlerWithLogs(cfg config.Config, snapshot domaincatalog.Snapshot, credentials *usecase.CredentialService, oauth oauthRuntime, store *repository.Store, router *provider.Table, requestLogs handler.RequestLogReader, mitmAdmins ...handler.MITMAdmin) (http.Handler, error) {
-	adminConfig := config.LoadAdmin(cfg.GatewayAPIKey)
+	adminConfig := config.LoadAdmin(cfg)
 	if !adminConfig.Enabled {
 		return nil, nil
 	}

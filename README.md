@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/phongsathornpt/kokekokkor/actions/workflows/ci.yml"><img src="https://github.com/phongsathornpt/kokekokkor/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/phongsathornpt/kokekokkor/releases/latest"><img src="https://img.shields.io/github/v/release/phongsathornpt/kokekokkor?sort=semver" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="Go 1.27" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Admin%20UI-templ%20%2B%20HTMX%20%2B%20Tailwind-89b4fa" alt="Admin UI: templ + HTMX + Tailwind" />
@@ -60,14 +61,104 @@ curl http://localhost:8080/v1/chat/completions \
 
 If `KOKEKOKKOR_API_KEY` is set, include `Authorization: Bearer <key>` on requests. See [Configuration](#configuration) for the runtime environment variables.
 
-### Docker
+### Run modes
+
+**CLI mode** — one binary exposes server lifecycle commands, probing, build
+info, and the MITM helpers:
 
 ```bash
-docker build -t kokekokkor .
+kokekokkor                                                  # start the gateway (same as `kokekokkor serve`)
+kokekokkor serve --host 127.0.0.1 --port 8080               # explicit listen flags
+kokekokkor status                                           # probe /health/version + /health/ready
+kokekokkor status --url http://127.0.0.1:8080 --json
+kokekokkor version
+kokekokkor --version                                        # same output, root flag
+```
+
+`kokekokkor status` exits `0` only when `/health/ready` reports `ready`:
+
+```text
+$ kokekokkor status --url http://127.0.0.1:8080
+url:        http://127.0.0.1:8080
+version:    v1.0.0
+go:         go1.27.0
+commit:     3f9a2b1c4d5e
+ready:      true
+```
+
+**Headless mode** — an API-only service with no admin dashboard, for CI jobs,
+containers, and remote servers. The flag works at the root (9router-style) or
+after `serve`, and `KOKEKOKKOR_HEADLESS=true` does the same thing:
+
+```bash
+kokekokkor --headless --host 127.0.0.1 --port 8080
+kokekokkor serve --headless
+KOKEKOKKOR_HEADLESS=true kokekokkor serve
+```
+
+In headless mode `/admin` is not mounted and answers `404`; only `/v1/*`,
+`/v1beta/*`, `/health/*`, and OAuth callback routes are served. Providers,
+routes, and credentials are read from the SQLite catalog in
+`KOKEKOKKOR_DATA_DIR`, so provision them once with the dashboard and mount the
+same data directory in headless deployments. Headless takes precedence over
+`KOKEKOKKOR_ADMIN_ENABLED`.
+
+### Docker
+
+Published on every `v*` release as multi-arch images (`linux/amd64`,
+`linux/arm64`):
+
+```bash
+docker pull ghcr.io/phongsathornpt/kokekokkor:latest
+```
+
+Run the normal dashboard-enabled gateway:
+
+```bash
+docker run -d --name kokekokkor \
+  -p 8080:8080 \
+  -v kokekokkor-data:/data \
+  ghcr.io/phongsathornpt/kokekokkor:latest
+```
+
+Run headless (API-only, no admin dashboard):
+
+```bash
+docker run -d --name kokekokkor \
+  -p 8080:8080 \
+  -v kokekokkor-data:/data \
+  ghcr.io/phongsathornpt/kokekokkor:latest --headless
+```
+
+Headless with a client-facing gateway key and env-driven headless flag:
+
+```bash
+docker run -d --name kokekokkor \
+  -p 8080:8080 \
+  -e KOKEKOKKOR_API_KEY="$GATEWAY_KEY" \
+  -e KOKEKOKKOR_HEADLESS=true \
+  -v kokekokkor-data:/data \
+  ghcr.io/phongsathornpt/kokekokkor:latest
+```
+
+Verify a running container:
+
+```bash
+docker run --rm ghcr.io/phongsathornpt/kokekokkor:latest version
+docker exec kokekokkor /usr/local/bin/kokekokkor status --url http://127.0.0.1:8080
+```
+
+Build locally without waiting for a release:
+
+```bash
+docker build --build-arg VERSION=v0.0.0-local -t kokekokkor .
 docker run --rm -p 8080:8080 -v kokekokkor-data:/data kokekokkor
 ```
 
-The named volume keeps `~/.kokekokkor` state (SQLite database, credential key, admin password hash) at `/data` across restarts.
+The named volume keeps state (SQLite database, credential key, admin password
+hash) at `/data` across restarts, so a container provisioned through the
+dashboard can be restarted or swapped for a headless container with the same
+catalog. Images run as `nonroot` (UID 65532) on distroless.
 
 ## API reference
 
@@ -83,7 +174,8 @@ Runtime settings are read from process environment variables. Providers, API key
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `KOKEKOKKOR_ADDR` | `:8080` | HTTP listen address |
+| `KOKEKOKKOR_ADDR` | `:8080` | HTTP listen address (`--addr` on `serve` overrides it) |
+| `KOKEKOKKOR_HEADLESS` | `false` | API-only mode; disables the admin dashboard (same as `--headless`) |
 | `KOKEKOKKOR_SHUTDOWN_TIMEOUT` | `15s` | Graceful shutdown drain timeout |
 | `KOKEKOKKOR_API_KEY` | empty | Optional client-facing gateway bearer key |
 | `KOKEKOKKOR_DATA_DIR` | `~/.kokekokkor` | Directory for SQLite state, credential key, and admin password hash |
@@ -160,9 +252,23 @@ make modcheck  # go mod tidy -diff + go mod verify
 make templ     # regenerate internal/web/**/*_templ.go
 make api-lint  # validate docs/openapi.yaml
 make api-docs  # render docs/api.html
+make release-snapshot  # local GoReleaser dry run into dist/
 ```
 
 Generated `*_templ.go` files are gitignored; run `make templ` (or any `make` build/test target, which generates them first) after editing any `.templ` file. Playwright tests live in `test/e2e`.
+
+## Releases
+
+Releases are cut from SemVer tags. Pushing a tag runs the reusable CI suite first, then publishes GitHub Release archives and multi-arch container images from the same commit:
+
+```bash
+git tag -a v1.0.0 -m "v1.0.0"
+git push origin v1.0.0
+```
+
+- **Binaries:** `linux`, `macOS`, and `windows` archives for `amd64` and `arm64`, plus `checksums.txt`, built by GoReleaser (`.goreleaser.yaml`).
+- **Container images:** `ghcr.io/phongsathornpt/kokekokkor` with `X.Y.Z`, `X.Y`, `X`, `sha-<short>`, and `latest` tags (pre-releases do not move `latest`).
+- **Pipeline and runbook:** [docs/RELEASE.md](docs/RELEASE.md) covers the planned stages, version injection, local dry runs, verification, and rollback.
 
 ## Contributing
 

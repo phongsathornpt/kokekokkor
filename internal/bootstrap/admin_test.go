@@ -45,4 +45,15 @@ func TestResolveAdminHandlerDisabledAndWithRequestLogs(t *testing.T) {
 	if recorder.Code != http.StatusSeeOther || recorder.Header().Get("Location") != "/admin/login" {
 		t.Fatalf("unauthenticated live logs = (%d, %q)", recorder.Code, recorder.Header().Get("Location"))
 	}
+
+	// Headless wins over the environment: an API-only deployment never mounts
+	// the dashboard or its session surface.
+	t.Setenv("KOKEKOKKOR_ADMIN_ENABLED", "true")
+	headless, err := resolveAdminHandler(config.Config{Headless: true}, domaincatalog.Snapshot{}, nil, oauthRuntime{}, nil, nil)
+	if err != nil {
+		t.Fatalf("resolveAdminHandler headless: %v", err)
+	}
+	if headless != nil {
+		t.Fatalf("headless admin handler = %v, want nil", headless)
+	}
 }
