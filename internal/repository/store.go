@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"sync/atomic"
 
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
@@ -12,7 +13,8 @@ import (
 )
 
 type Store struct {
-	db *sql.DB
+	db        *sql.DB
+	logWrites atomic.Uint64
 }
 
 func Open(ctx context.Context, dsn string) (*Store, error) {
@@ -107,6 +109,7 @@ func (s *Store) migrate(ctx context.Context) error {
 			messages BLOB NOT NULL,
 			continuable INTEGER NOT NULL DEFAULT 1 CHECK (continuable IN (0, 1))
 		)`,
+		`CREATE INDEX IF NOT EXISTS conversations_created_idx ON conversations(created_at)`,
 		`INSERT OR IGNORE INTO schema_migrations(version) VALUES (1)`,
 		`CREATE TABLE IF NOT EXISTS mitm_aliases (
 			tool TEXT NOT NULL,
@@ -139,8 +142,9 @@ func (s *Store) migrate(ctx context.Context) error {
 			bytes INTEGER NOT NULL,
 			error TEXT NOT NULL
 		)`,
-		`CREATE INDEX IF NOT EXISTS request_logs_timestamp_idx ON request_logs(timestamp_ns DESC)`,
-		`INSERT OR IGNORE INTO schema_migrations(version) VALUES (3)`,
+		`DROP INDEX IF EXISTS request_logs_timestamp_idx`,
+		`CREATE INDEX IF NOT EXISTS request_logs_timestamp_asc_idx ON request_logs(timestamp_ns)`,
+		`INSERT OR IGNORE INTO schema_migrations(version) VALUES (4)`,
 	}
 	for _, statement := range statements {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {

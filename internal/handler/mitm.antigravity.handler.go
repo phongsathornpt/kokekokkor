@@ -6,14 +6,47 @@ package handler
 // JSON or SSE responses into {"response": ...}.
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 )
+
+const (
+	maxMITMSSELineBytes     = 8 << 20
+	maxMITMBufferedRespSize = 64 << 20
+)
+
+type boundedResponseRecorder struct {
+	header     http.Header
+	body       bytes.Buffer
+	statusCode int
+	overflow   bool
+}
+
+func newBoundedResponseRecorder() *boundedResponseRecorder {
+	return &boundedResponseRecorder{header: make(http.Header)}
+}
+
+func (r *boundedResponseRecorder) Header() http.Header { return r.header }
+
+func (r *boundedResponseRecorder) WriteHeader(code int) {
+	if r.statusCode == 0 {
+		r.statusCode = code
+	}
+}
+
+func (r *boundedResponseRecorder) Write(p []byte) (int, error) {
+	if r.statusCode == 0 {
+		r.statusCode = http.StatusOK
+	}
+	if r.body.Len()+len(p) > maxMITMBufferedRespSize {
+		r.overflow = true
+		return 0, fmt.Errorf("MITM buffered response exceeds %d byte limit", maxMITMBufferedRespSize)
+	}
+	return r.body.Write(p)
+}
 
 func serveAntigravityIntercept(w http.ResponseWriter, r *http.Request, body []byte, mappedModel string, gemini http.Handler) {
 	isStream := strings.Contains(r.URL.Path, ":streamGenerateContent")
@@ -49,22 +82,27 @@ func serveAntigravityIntercept(w http.ResponseWriter, r *http.Request, body []by
 	outReq.Header.Del("Content-Length")
 
 	if !isStream {
-		rec := httptest.NewRecorder()
+		rec := newBoundedResponseRecorder()
 		gemini.ServeHTTP(rec, outReq)
-		res := rec.Result()
-		defer res.Body.Close()
-
-		copyPassthroughHeaders(w.Header(), res.Header)
+		if rec.overflow {
+			writeAntigravityMITMError(w, false, http.StatusBadGateway, "upstream response exceeds MITM buffer limit")
+			return
+		}
+		statusCode := rec.statusCode
+		if statusCode == 0 {
+			statusCode = http.StatusOK
+		}
+		copyPassthroughHeaders(w.Header(), rec.header)
 		w.Header().Del("Content-Length")
-		w.WriteHeader(res.StatusCode)
-		if res.StatusCode >= 200 && res.StatusCode < 300 {
-			wrapped, err := wrapCloudCodeResponse(rec.Body.Bytes())
+		w.WriteHeader(statusCode)
+		if statusCode >= 200 && statusCode < 300 {
+			wrapped, err := wrapCloudCodeResponse(rec.body.Bytes())
 			if err == nil {
 				_, _ = w.Write(wrapped)
 				return
 			}
 		}
-		_, _ = w.Write(rec.Body.Bytes())
+		_, _ = w.Write(rec.body.Bytes())
 		return
 	}
 
@@ -620,6 +658,7 @@ type antigravitySSEWriter struct {
 	statusCode  int
 	wroteHeader bool
 	buf         bytes.Buffer
+	writeErr    error
 }
 
 func (w *antigravitySSEWriter) Header() http.Header { return w.dst.Header() }
@@ -638,6 +677,9 @@ func (w *antigravitySSEWriter) Write(p []byte) (int, error) {
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
 	}
+	if w.writeErr != nil {
+		return 0, w.writeErr
+	}
 	if w.statusCode >= 300 || !strings.Contains(w.dst.Header().Get("Content-Type"), "text/event-stream") {
 		n, err := w.dst.Write(p)
 		if w.flusher != nil {
@@ -645,53 +687,73 @@ func (w *antigravitySSEWriter) Write(p []byte) (int, error) {
 		}
 		return n, err
 	}
+	if w.buf.Len()+len(p) > maxMITMSSELineBytes {
+		w.writeErr = fmt.Errorf("MITM SSE line buffer exceeds %d byte limit", maxMITMSSELineBytes)
+		return 0, w.writeErr
+	}
 	w.buf.Write(p)
 	for {
-		line, err := w.buf.ReadBytes('\n')
-		if err != nil {
-			// Incomplete line; put back and wait for more bytes.
-			if len(line) > 0 {
-				rest := w.buf.Bytes()
-				var next bytes.Buffer
-				next.Write(line)
-				next.Write(rest)
-				w.buf = next
-			}
+		data := w.buf.Bytes()
+		idx := bytes.IndexByte(data, '\n')
+		if idx < 0 {
 			break
 		}
-		w.emitLine(line)
+		line := data[:idx+1]
+		if err := w.emitLine(line); err != nil {
+			w.writeErr = err
+			return 0, err
+		}
+		w.buf.Next(idx + 1)
 	}
 	return len(p), nil
 }
 
-func (w *antigravitySSEWriter) emitLine(line []byte) {
-	trimmed := strings.TrimSpace(string(line))
-	if strings.HasPrefix(trimmed, "data:") {
-		data := strings.TrimSpace(strings.TrimPrefix(trimmed, "data:"))
-		if data != "" && data != "[DONE]" && json.Valid([]byte(data)) {
-			if wrapped, err := wrapCloudCodeResponse([]byte(data)); err == nil {
-				_, _ = fmt.Fprintf(w.dst, "data: %s\n", wrapped)
+func (w *antigravitySSEWriter) emitLine(line []byte) error {
+	trimmed := bytes.TrimSpace(line)
+	if bytes.HasPrefix(trimmed, []byte("data:")) {
+		data := bytes.TrimSpace(bytes.TrimPrefix(trimmed, []byte("data:")))
+		if len(data) > 0 && !bytes.Equal(data, []byte("[DONE]")) && json.Valid(data) {
+			if wrapped, err := wrapCloudCodeResponse(data); err == nil {
+				if _, err := fmt.Fprintf(w.dst, "data: %s\n", wrapped); err != nil {
+					return err
+				}
 				if w.flusher != nil {
 					w.flusher.Flush()
 				}
-				return
+				return nil
 			}
 		}
 	}
-	_, _ = w.dst.Write(line)
+	if _, err := w.dst.Write(line); err != nil {
+		return err
+	}
 	if w.flusher != nil {
 		w.flusher.Flush()
 	}
+	return nil
 }
 
 func (w *antigravitySSEWriter) flushRemaining() {
-	if w.buf.Len() == 0 {
+	if w.buf.Len() == 0 || w.writeErr != nil {
 		return
 	}
-	scanner := bufio.NewScanner(&w.buf)
-	for scanner.Scan() {
-		w.emitLine(append(scanner.Bytes(), '\n'))
+	rem := w.buf.Bytes()
+	for len(rem) > 0 {
+		idx := bytes.IndexByte(rem, '\n')
+		var line []byte
+		if idx < 0 {
+			line = rem
+			rem = nil
+		} else {
+			line = rem[:idx]
+			rem = rem[idx+1:]
+		}
+		if err := w.emitLine(append(line, '\n')); err != nil {
+			w.writeErr = err
+			break
+		}
 	}
+	w.buf.Reset()
 }
 
 func writeAntigravityMITMError(w http.ResponseWriter, isStream bool, status int, msg string) {

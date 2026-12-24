@@ -31,6 +31,20 @@ func (r *Runtime) startBackgroundResponses(model string, plan responseStatePlan,
 		return provider.UpstreamCallResponse{}, fmt.Errorf("background response requires store=true")
 	}
 
+	if r.backgroundSem != nil {
+		select {
+		case r.backgroundSem <- struct{}{}:
+		default:
+			return provider.UpstreamCallResponse{}, fmt.Errorf("background response capacity reached (%d active jobs)", cap(r.backgroundSem))
+		}
+	}
+	releaseSem := true
+	defer func() {
+		if releaseSem && r.backgroundSem != nil {
+			<-r.backgroundSem
+		}
+	}()
+
 	id, err := newGatewayResponseID()
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
@@ -48,17 +62,24 @@ func (r *Runtime) startBackgroundResponses(model string, plan responseStatePlan,
 	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
-	if err := r.responseState.SaveResponse(context.Background(), id, responsestate.Record{
+	saveCtx, saveCancel := context.WithTimeout(context.Background(), backgroundStatusWriteTimeout)
+	err = r.responseState.SaveResponse(saveCtx, id, responsestate.Record{
 		Messages:    responsestate.CloneMessages(plan.history),
 		Continuable: false,
 		Payload:     payload,
 		Status:      state.Status,
 		ExpiresAt:   time.Now().Add(responsestate.BackgroundRetention),
-	}); err != nil {
+	})
+	saveCancel()
+	if err != nil {
 		return provider.UpstreamCallResponse{}, err
 	}
 
-	bgctx, cancel := context.WithTimeout(context.Background(), responsestate.BackgroundRetention)
+	parent := r.shutdownCtx
+	if parent == nil {
+		parent = context.Background()
+	}
+	bgctx, cancel := context.WithTimeout(parent, responsestate.BackgroundRetention)
 	r.backgroundMu.Lock()
 	if r.background == nil {
 		r.background = make(map[string]backgroundJob)
@@ -66,6 +87,8 @@ func (r *Runtime) startBackgroundResponses(model string, plan responseStatePlan,
 	r.background[id] = backgroundJob{cancel: cancel, state: state}
 	r.backgroundMu.Unlock()
 
+	releaseSem = false
+	r.backgroundWg.Add(1)
 	go r.runBackgroundResponses(bgctx, id, plan, work)
 
 	return provider.UpstreamCallResponse{
@@ -75,6 +98,12 @@ func (r *Runtime) startBackgroundResponses(model string, plan responseStatePlan,
 	}, nil
 }
 func (r *Runtime) runBackgroundResponses(ctx context.Context, id string, plan responseStatePlan, work backgroundResponsesWork) {
+	defer r.backgroundWg.Done()
+	defer func() {
+		if r.backgroundSem != nil {
+			<-r.backgroundSem
+		}
+	}()
 	defer func() {
 		r.backgroundMu.Lock()
 		if job, ok := r.background[id]; ok {
@@ -110,7 +139,9 @@ func (r *Runtime) runBackgroundResponses(ctx context.Context, id string, plan re
 	response.ConversationID = plan.state.ConversationID
 	response.Background = true
 	response.Store = true
-	if err := r.persistResponsesState(context.Background(), plan, response); err != nil {
+	persistCtx, persistCancel := context.WithTimeout(context.Background(), backgroundStatusWriteTimeout)
+	defer persistCancel()
+	if err := r.persistResponsesState(persistCtx, plan, response); err != nil {
 		payload, encodeErr := EncodeBackgroundResponseState(dto.BackgroundResponseState{
 			ID:                 id,
 			Model:              job.state.Model,
@@ -122,12 +153,12 @@ func (r *Runtime) runBackgroundResponses(ctx context.Context, id string, plan re
 			ErrorMessage:       err.Error(),
 		})
 		if encodeErr == nil {
-			record, loadErr := r.responseState.LoadResponse(context.Background(), id)
-			if loadErr == nil {
+			record, loadErr := r.responseState.LoadResponse(persistCtx, id)
+			if loadErr == nil && record.Status != "cancelled" {
 				record.Payload = payload
 				record.Status = "failed"
 				record.Continuable = false
-				if err := r.responseState.SaveResponse(context.Background(), id, record); err != nil {
+				if err := r.responseState.SaveResponse(persistCtx, id, record); err != nil {
 					r.logger.Warn("persist failed background response", "response", id, "error", err)
 				}
 			}
@@ -182,9 +213,10 @@ func (r *Runtime) setBackgroundStatus(id, status, message string) {
 	if err != nil {
 		return
 	}
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), backgroundStatusWriteTimeout)
+	defer cancel()
 	record, err := r.responseState.LoadResponse(ctx, id)
-	if err != nil {
+	if err != nil || record.Status == "cancelled" {
 		return
 	}
 	record.Payload = payload

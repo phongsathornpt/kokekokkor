@@ -66,11 +66,18 @@ func (h *OpenAIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	model := openaiRequestModel(r)
-	plan, err := h.router.Resolve(r.Context(), provider.Request{
-		Protocol: provider.ProtocolOpenAI,
-		Model:    model,
-	})
+	model, ok := cachedRequestModel(r.Context())
+	if !ok {
+		model = openaiRequestModel(r)
+	}
+	plan, hasPlan := cachedRoutePlan(r.Context(), provider.ProtocolOpenAI, model)
+	var err error
+	if !hasPlan {
+		plan, err = h.router.Resolve(r.Context(), provider.Request{
+			Protocol: provider.ProtocolOpenAI,
+			Model:    model,
+		})
+	}
 	if err != nil {
 		status := http.StatusBadGateway
 		code := "routing_error"

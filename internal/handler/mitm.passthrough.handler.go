@@ -18,7 +18,10 @@ import (
 	domainmitm "github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
 )
 
-const dnsCacheTTL = 5 * time.Minute
+const (
+	dnsCacheTTL      = 5 * time.Minute
+	maxDNSCacheItems = 1024
+)
 
 type cachedDNSAddr struct {
 	ip        string
@@ -57,8 +60,13 @@ func NewMITMPassthrough(logger *slog.Logger, upstreamDNS string) *MITMPassthroug
 		KeepAlive: 30 * time.Second,
 	}
 	p.transport = &http.Transport{
-		ForceAttemptHTTP2: true,
-		TLSClientConfig:   &tls.Config{MinVersion: tls.VersionTLS12},
+		ForceAttemptHTTP2:      true,
+		MaxIdleConns:           256,
+		MaxIdleConnsPerHost:    64,
+		IdleConnTimeout:        90 * time.Second,
+		TLSHandshakeTimeout:    10 * time.Second,
+		MaxResponseHeaderBytes: 64 << 10,
+		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			host, port, err := net.SplitHostPort(addr)
 			if err != nil {
@@ -98,6 +106,19 @@ func (p *MITMPassthrough) resolveHost(ctx context.Context, resolver *net.Resolve
 		}
 	}
 	p.mu.Lock()
+	if len(p.cache) >= maxDNSCacheItems {
+		for k, v := range p.cache {
+			if !now.Before(v.expiresAt) {
+				delete(p.cache, k)
+			}
+		}
+		if len(p.cache) >= maxDNSCacheItems {
+			for k := range p.cache {
+				delete(p.cache, k)
+				break
+			}
+		}
+	}
 	p.cache[host] = cachedDNSAddr{ip: ip, expiresAt: now.Add(dnsCacheTTL)}
 	p.mu.Unlock()
 	return ip, nil
@@ -179,9 +200,9 @@ func copyPassthroughHeaders(dst, src http.Header) {
 }
 
 func isHopByHopHeader(name string) bool {
-	switch strings.ToLower(name) {
-	case "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-		"te", "trailer", "transfer-encoding", "upgrade", "proxy-connection":
+	switch name {
+	case "Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization",
+		"Te", "Trailer", "Transfer-Encoding", "Upgrade", "Proxy-Connection":
 		return true
 	default:
 		return false
@@ -190,14 +211,18 @@ func isHopByHopHeader(name string) bool {
 
 func streamCopy(w http.ResponseWriter, r io.Reader) {
 	flusher, canFlush := w.(http.Flusher)
-	buf := make([]byte, 32*1024)
+	isStream := strings.Contains(w.Header().Get("Content-Type"), "text/event-stream") ||
+		strings.Contains(w.Header().Get("Content-Type"), "eventstream")
+	bufPtr := flushCopyBufferPool.Get().(*[]byte)
+	defer flushCopyBufferPool.Put(bufPtr)
+	buf := *bufPtr
 	for {
 		n, err := r.Read(buf)
 		if n > 0 {
 			if _, werr := w.Write(buf[:n]); werr != nil {
 				return
 			}
-			if canFlush {
+			if canFlush && isStream {
 				flusher.Flush()
 			}
 		}

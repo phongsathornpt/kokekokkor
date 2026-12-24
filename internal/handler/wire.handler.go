@@ -171,7 +171,11 @@ func PeekModel(r *http.Request, queryParam string) string {
 	var scanner modelPeekScanner
 	var captured []byte
 	readSize := 512
-	for !scanner.done {
+	for !scanner.done && int64(len(captured)) < MaxReplayBodyBytes {
+		remaining := MaxReplayBodyBytes - int64(len(captured))
+		if int64(readSize) > remaining {
+			readSize = int(remaining)
+		}
 		if readSize > len(scratch) {
 			readSize = len(scratch)
 		}
@@ -623,6 +627,10 @@ func (s *modelPeekScanner) feed(data []byte) {
 			s.state = peekStateModelString
 			i++
 		case peekStateModelString:
+			if len(s.modelBuf) >= 4096 {
+				s.finish("")
+				return
+			}
 			if s.escaped {
 				s.modelBuf = append(s.modelBuf, c)
 				s.escaped = false
@@ -1134,6 +1142,7 @@ type Conn struct {
 	client    bool
 	maxBytes  int64
 	writeMu   sync.Mutex
+	closed    bool
 	closeOnce sync.Once
 }
 
@@ -1167,14 +1176,14 @@ func (c *Conn) ReadText(ctx context.Context) ([]byte, error) {
 		}
 		switch opcode {
 		case opPing:
-			if err := c.writeFrame(true, opPong, payload); err != nil {
+			if err := c.writeControlFrame(ctx, opPong, payload); err != nil {
 				return nil, err
 			}
 			continue
 		case opPong:
 			continue
 		case opClose:
-			_ = c.writeFrame(true, opClose, payload)
+			_ = c.writeControlFrame(ctx, opClose, payload)
 			return nil, ErrClosed
 		case opBinary:
 			return nil, errors.New("binary websocket messages are not supported")
@@ -1209,20 +1218,48 @@ func (c *Conn) WriteText(ctx context.Context, payload []byte) error {
 	if int64(len(payload)) > c.maxBytes {
 		return fmt.Errorf("websocket message exceeds %d byte limit", c.maxBytes)
 	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	if c.closed {
+		return ErrClosed
+	}
 	if err := c.applyWriteDeadline(ctx); err != nil {
 		return err
 	}
-	return c.writeFrame(true, opText, payload)
+	return c.writeFrameLocked(true, opText, payload)
 }
 
 func (c *Conn) Close() error {
 	var closeErr error
 	c.closeOnce.Do(func() {
+		// Interrupt any in-flight write before waiting on writeMu.
 		_ = c.conn.SetWriteDeadline(time.Now().Add(time.Second))
-		_ = c.writeFrame(true, opClose, nil)
+		c.writeMu.Lock()
+		c.closed = true
+		_ = c.conn.SetWriteDeadline(time.Now().Add(time.Second))
+		_ = c.writeFrameLocked(true, opClose, nil)
+		c.writeMu.Unlock()
 		closeErr = c.conn.Close()
 	})
 	return closeErr
+}
+
+const controlFrameWriteTimeout = 5 * time.Second
+
+func (c *Conn) writeControlFrame(ctx context.Context, opcode byte, payload []byte) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	if c.closed {
+		return ErrClosed
+	}
+	deadline := time.Now().Add(controlFrameWriteTimeout)
+	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
+		deadline = ctxDeadline
+	}
+	if err := c.conn.SetWriteDeadline(deadline); err != nil {
+		return err
+	}
+	return c.writeFrameLocked(true, opcode, payload)
 }
 
 func (c *Conn) appendPayload(dst *bytes.Buffer, payload []byte) error {
@@ -1296,10 +1333,7 @@ func (c *Conn) readFrame() (bool, byte, []byte, error) {
 	return fin, opcode, payload, nil
 }
 
-func (c *Conn) writeFrame(fin bool, opcode byte, payload []byte) error {
-	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
-
+func (c *Conn) writeFrameLocked(fin bool, opcode byte, payload []byte) error {
 	first := opcode
 	if fin {
 		first |= 0x80
@@ -1449,16 +1483,22 @@ func Dial(ctx context.Context, rawURL string, header http.Header) (*Conn, *http.
 	if err != nil {
 		return nil, nil, fmt.Errorf("dial websocket upstream: %w", err)
 	}
+	handshakeDeadline := time.Now().Add(15 * time.Second)
+	if deadline, ok := ctx.Deadline(); ok && deadline.Before(handshakeDeadline) {
+		handshakeDeadline = deadline
+	}
+	_ = conn.SetDeadline(handshakeDeadline)
+	stopCancel := context.AfterFunc(ctx, func() {
+		_ = conn.SetDeadline(time.Now())
+	})
+	defer stopCancel()
+
 	if u.Scheme == "wss" {
 		tlsConn := tls.Client(conn, &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12})
-		if deadline, ok := ctx.Deadline(); ok {
-			_ = tlsConn.SetDeadline(deadline)
-		}
 		if err := tlsConn.HandshakeContext(ctx); err != nil {
 			_ = conn.Close()
 			return nil, nil, fmt.Errorf("websocket TLS handshake: %w", err)
 		}
-		_ = tlsConn.SetDeadline(time.Time{})
 		conn = tlsConn
 	}
 
@@ -1503,6 +1543,8 @@ func Dial(ctx context.Context, rawURL string, header http.Header) (*Conn, *http.
 		_ = conn.Close()
 		return nil, response, errors.New("invalid Sec-WebSocket-Accept")
 	}
+	stopCancel()
+	_ = conn.SetDeadline(time.Time{})
 	return NewConn(conn, reader, writer, true), response, nil
 }
 

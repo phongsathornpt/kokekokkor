@@ -39,13 +39,17 @@ type Manager struct {
 	caKey  *rsa.PrivateKey
 	caPEM  []byte
 	leaves map[string]*tls.Certificate
+
+	mintMu   sync.Mutex
+	mintLock map[string]*sync.Mutex
 }
 
 // NewManager creates a certificate manager storing CA files under dir.
 func NewManager(dir string) *Manager {
 	return &Manager{
-		dir:    dir,
-		leaves: make(map[string]*tls.Certificate),
+		dir:      dir,
+		leaves:   make(map[string]*tls.Certificate),
+		mintLock: make(map[string]*sync.Mutex),
 	}
 }
 
@@ -210,32 +214,81 @@ func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, 
 		serverName = strings.ToLower(strings.TrimSpace(hello.ServerName))
 	}
 
+	now := time.Now()
 	m.mu.RLock()
-	if cached, ok := m.leaves[serverName]; ok {
+	if cached, ok := m.leaves[serverName]; ok && (cached.Leaf == nil || now.Add(renewalWindow).Before(cached.Leaf.NotAfter)) {
 		m.mu.RUnlock()
 		return cached, nil
 	}
 	m.mu.RUnlock()
 
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if cached, ok := m.leaves[serverName]; ok {
+	hostLock := m.lockForHost(serverName)
+	hostLock.Lock()
+	defer hostLock.Unlock()
+
+	now = time.Now()
+	m.mu.RLock()
+	if cached, ok := m.leaves[serverName]; ok && (cached.Leaf == nil || now.Add(renewalWindow).Before(cached.Leaf.NotAfter)) {
+		m.mu.RUnlock()
 		return cached, nil
 	}
-	if m.caCert == nil || m.caKey == nil {
-		if err := m.loadLocked(); err != nil {
-			return nil, fmt.Errorf("root CA not loaded: %w", err)
+	caCert, caKey := m.caCert, m.caKey
+	m.mu.RUnlock()
+
+	if caCert == nil || caKey == nil {
+		m.mu.Lock()
+		if m.caCert == nil || m.caKey == nil {
+			if err := m.loadLocked(); err != nil {
+				m.mu.Unlock()
+				return nil, fmt.Errorf("root CA not loaded: %w", err)
+			}
 		}
+		caCert, caKey = m.caCert, m.caKey
+		m.mu.Unlock()
 	}
-	leaf, err := m.mintLeafLocked(serverName)
+
+	// Mint outside m.mu so concurrent handshakes for cached hosts never block
+	// on RSA key generation.
+	leaf, err := mintLeaf(serverName, caCert, caKey)
 	if err != nil {
 		return nil, err
 	}
+
+	m.mu.Lock()
 	if len(m.leaves) >= maxLeafCacheSize {
-		m.leaves = make(map[string]*tls.Certificate)
+		for k, v := range m.leaves {
+			if v.Leaf != nil && !now.Add(renewalWindow).Before(v.Leaf.NotAfter) {
+				delete(m.leaves, k)
+			}
+		}
+		if len(m.leaves) >= maxLeafCacheSize {
+			for k := range m.leaves {
+				delete(m.leaves, k)
+				break
+			}
+		}
 	}
 	m.leaves[serverName] = leaf
+	m.mu.Unlock()
 	return leaf, nil
+}
+
+func (m *Manager) lockForHost(host string) *sync.Mutex {
+	m.mintMu.Lock()
+	defer m.mintMu.Unlock()
+	if m.mintLock == nil {
+		m.mintLock = make(map[string]*sync.Mutex)
+	}
+	lock, ok := m.mintLock[host]
+	if !ok {
+		if len(m.mintLock) >= maxLeafCacheSize*2 {
+			// Cap the per-host lock map; only unused/evicted hosts are recreated.
+			clear(m.mintLock)
+		}
+		lock = &sync.Mutex{}
+		m.mintLock[host] = lock
+	}
+	return lock
 }
 
 // TLSConfig returns a server TLS configuration backed by GetCertificate.
@@ -247,7 +300,7 @@ func (m *Manager) TLSConfig() *tls.Config {
 	}
 }
 
-func (m *Manager) mintLeafLocked(domain string) (*tls.Certificate, error) {
+func mintLeaf(domain string, caCert *x509.Certificate, caKey *rsa.PrivateKey) (*tls.Certificate, error) {
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return nil, fmt.Errorf("generate leaf key: %w", err)
@@ -268,7 +321,7 @@ func (m *Manager) mintLeafLocked(domain string) (*tls.Certificate, error) {
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
 		DNSNames:    []string{domain, "*." + domain},
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, m.caCert, &priv.PublicKey, m.caKey)
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, &priv.PublicKey, caKey)
 	if err != nil {
 		return nil, fmt.Errorf("sign leaf cert for %q: %w", domain, err)
 	}
@@ -277,7 +330,7 @@ func (m *Manager) mintLeafLocked(domain string) (*tls.Certificate, error) {
 		return nil, err
 	}
 	return &tls.Certificate{
-		Certificate: [][]byte{der, m.caCert.Raw},
+		Certificate: [][]byte{der, caCert.Raw},
 		PrivateKey:  priv,
 		Leaf:        leafCert,
 	}, nil

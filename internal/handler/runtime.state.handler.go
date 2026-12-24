@@ -407,6 +407,12 @@ type responseStateStreamTool struct {
 	initial   json.RawMessage
 	arguments strings.Builder
 }
+
+const (
+	maxStateStreamBytes  = 8 << 20
+	maxStateStreamBlocks = 256
+)
+
 type responseStateStreamAccumulator struct {
 	responseID  string
 	model       string
@@ -414,6 +420,7 @@ type responseStateStreamAccumulator struct {
 	stopReason  llm.StopReason
 	text        map[int]*strings.Builder
 	tools       map[int]*responseStateStreamTool
+	bytes       int
 	nonportable bool
 }
 
@@ -431,9 +438,16 @@ func (a *responseStateStreamAccumulator) Observe(event llm.StreamEvent) error {
 	case llm.StreamEventContentStart:
 		switch block := event.Block.(type) {
 		case llm.TextBlock:
+			if _, exists := a.text[event.Index]; !exists && len(a.text)+len(a.tools) >= maxStateStreamBlocks {
+				return fmt.Errorf("response state stream exceeds %d blocks", maxStateStreamBlocks)
+			}
+			if len(block.Text) > maxStateStreamBytes-a.bytes {
+				return fmt.Errorf("response state stream exceeds %d bytes", maxStateStreamBytes)
+			}
 			var builder strings.Builder
 			builder.WriteString(block.Text)
 			a.text[event.Index] = &builder
+			a.bytes += len(block.Text)
 		case llm.ReasoningBlock:
 			a.nonportable = true
 		default:
@@ -444,23 +458,38 @@ func (a *responseStateStreamAccumulator) Observe(event llm.StreamEvent) error {
 		if builder == nil {
 			return fmt.Errorf("response state text delta for unopened block %d", event.Index)
 		}
+		if len(event.TextDelta) > maxStateStreamBytes-a.bytes {
+			return fmt.Errorf("response state stream exceeds %d bytes", maxStateStreamBytes)
+		}
 		builder.WriteString(event.TextDelta)
+		a.bytes += len(event.TextDelta)
 	case llm.StreamEventToolCallStart:
 		block, ok := event.Block.(llm.ToolCallBlock)
 		if !ok {
 			return fmt.Errorf("response state tool start contains %T", event.Block)
+		}
+		if _, exists := a.tools[event.Index]; !exists && len(a.text)+len(a.tools) >= maxStateStreamBlocks {
+			return fmt.Errorf("response state stream exceeds %d blocks", maxStateStreamBlocks)
+		}
+		if len(block.Arguments) > maxStateStreamBytes-a.bytes {
+			return fmt.Errorf("response state stream exceeds %d bytes", maxStateStreamBytes)
 		}
 		a.tools[event.Index] = &responseStateStreamTool{
 			id:      block.ID,
 			name:    block.Name,
 			initial: append(json.RawMessage(nil), block.Arguments...),
 		}
+		a.bytes += len(block.Arguments)
 	case llm.StreamEventToolCallDelta:
 		tool := a.tools[event.Index]
 		if tool == nil || event.ToolCallDelta == nil {
 			return fmt.Errorf("response state tool delta for unopened block %d", event.Index)
 		}
+		if len(event.ToolCallDelta.ArgumentsDelta) > maxStateStreamBytes-a.bytes {
+			return fmt.Errorf("response state stream exceeds %d bytes", maxStateStreamBytes)
+		}
 		tool.arguments.WriteString(event.ToolCallDelta.ArgumentsDelta)
+		a.bytes += len(event.ToolCallDelta.ArgumentsDelta)
 	case llm.StreamEventUsage:
 		if event.Usage != nil {
 			a.usage = *event.Usage

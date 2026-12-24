@@ -4,7 +4,6 @@ package handler
 // EventStream binary frame interceptor.
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
@@ -338,7 +337,7 @@ type kiroStreamState struct {
 	finishSent   bool
 	initialSent  bool
 	inThink      bool
-	thinkBuf     string
+	thinkBuf     strings.Builder
 	promptTokens int
 	outputTokens int
 	hasUsage     bool
@@ -351,6 +350,7 @@ type kiroEventStreamWriter struct {
 	wroteHeader bool
 	buf         bytes.Buffer
 	state       *kiroStreamState
+	writeErr    error
 }
 
 func (w *kiroEventStreamWriter) Header() http.Header { return w.dst.Header() }
@@ -374,60 +374,85 @@ func (w *kiroEventStreamWriter) Write(p []byte) (int, error) {
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
 	}
+	if w.writeErr != nil {
+		return 0, w.writeErr
+	}
 	if w.statusCode >= 300 {
 		return w.dst.Write(p)
 	}
+	if w.buf.Len()+len(p) > maxMITMSSELineBytes {
+		w.writeErr = fmt.Errorf("MITM Kiro SSE line buffer exceeds %d byte limit", maxMITMSSELineBytes)
+		return 0, w.writeErr
+	}
 	w.buf.Write(p)
 	for {
-		line, err := w.buf.ReadBytes('\n')
-		if err != nil {
-			if len(line) > 0 {
-				rest := w.buf.Bytes()
-				var next bytes.Buffer
-				next.Write(line)
-				next.Write(rest)
-				w.buf = next
-			}
+		data := w.buf.Bytes()
+		idx := bytes.IndexByte(data, '\n')
+		if idx < 0 {
 			break
 		}
-		w.handleSSELine(line)
+		if err := w.handleSSELine(data[:idx+1]); err != nil {
+			w.writeErr = err
+			return 0, err
+		}
+		w.buf.Next(idx + 1)
 	}
 	return len(p), nil
 }
 
-func (w *kiroEventStreamWriter) handleSSELine(line []byte) {
-	trimmed := strings.TrimSpace(string(line))
-	if !strings.HasPrefix(trimmed, "data:") {
-		return
+func (w *kiroEventStreamWriter) handleSSELine(line []byte) error {
+	trimmed := bytes.TrimSpace(line)
+	if !bytes.HasPrefix(trimmed, []byte("data:")) {
+		return nil
 	}
-	data := strings.TrimSpace(strings.TrimPrefix(trimmed, "data:"))
-	if data == "" || data == "[DONE]" {
-		return
+	data := bytes.TrimSpace(bytes.TrimPrefix(trimmed, []byte("data:")))
+	if len(data) == 0 || bytes.Equal(data, []byte("[DONE]")) {
+		return nil
 	}
 	var chunk openAISSEChunk
-	if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-		return
+	if err := json.Unmarshal(data, &chunk); err != nil {
+		return nil
 	}
 	for _, frame := range w.state.convertChunk(&chunk) {
-		_, _ = w.dst.Write(frame)
+		if _, err := w.dst.Write(frame); err != nil {
+			return err
+		}
 	}
 	if w.flusher != nil {
 		w.flusher.Flush()
 	}
+	return nil
 }
 
 func (w *kiroEventStreamWriter) flush() {
-	if w.statusCode >= 300 {
+	if w.statusCode >= 300 || w.writeErr != nil {
 		return
 	}
 	if w.buf.Len() > 0 {
-		scanner := bufio.NewScanner(&w.buf)
-		for scanner.Scan() {
-			w.handleSSELine(scanner.Bytes())
+		rem := w.buf.Bytes()
+		for len(rem) > 0 {
+			idx := bytes.IndexByte(rem, '\n')
+			var line []byte
+			if idx < 0 {
+				line = rem
+				rem = nil
+			} else {
+				line = rem[:idx]
+				rem = rem[idx+1:]
+			}
+			if err := w.handleSSELine(line); err != nil {
+				w.writeErr = err
+				w.buf.Reset()
+				return
+			}
 		}
+		w.buf.Reset()
 	}
 	for _, frame := range w.state.convertChunk(nil) {
-		_, _ = w.dst.Write(frame)
+		if _, err := w.dst.Write(frame); err != nil {
+			w.writeErr = err
+			return
+		}
 	}
 	if w.flusher != nil {
 		w.flusher.Flush()
@@ -475,10 +500,10 @@ func (s *kiroStreamState) convertChunk(chunk *openAISSEChunk) [][]byte {
 			return nil
 		}
 		var frames [][]byte
-		if s.inThink && s.thinkBuf != "" {
+		if s.inThink && s.thinkBuf.Len() > 0 {
 			s.inThink = false
-			t := s.thinkBuf
-			s.thinkBuf = ""
+			t := s.thinkBuf.String()
+			s.thinkBuf.Reset()
 			if f, err := buildEventStreamFrame("reasoningContentEvent", map[string]string{"content": t, "modelId": s.modelID}, ""); err == nil {
 				frames = append(frames, f)
 			}
@@ -590,11 +615,14 @@ func (s *kiroStreamState) emitFinish() [][]byte {
 	return frames
 }
 
+const maxKiroThinkBufBytes = 256 << 10
+
 func (s *kiroStreamState) extractThinking(text string) (thinking, plain string) {
 	working := text
-	if s.inThink && s.thinkBuf != "" {
-		working = s.thinkBuf + working
-		s.thinkBuf = ""
+	if s.inThink && s.thinkBuf.Len() > 0 {
+		s.thinkBuf.WriteString(working)
+		working = s.thinkBuf.String()
+		s.thinkBuf.Reset()
 		s.inThink = false
 	}
 	lower := strings.ToLower(working)
@@ -616,8 +644,14 @@ func (s *kiroStreamState) extractThinking(text string) (thinking, plain string) 
 	}
 	endRel := strings.Index(lower[startIdx+len(tag):], closeTag)
 	if endRel < 0 {
+		tail := working[startIdx:]
+		if len(tail) > maxKiroThinkBufBytes {
+			// Cap unclosed thinking buffering and flush raw text to avoid OOM.
+			return "", working
+		}
 		s.inThink = true
-		s.thinkBuf = working[startIdx:]
+		s.thinkBuf.Reset()
+		s.thinkBuf.WriteString(tail)
 		return "", strings.TrimSpace(working[:startIdx])
 	}
 	endIdx := startIdx + len(tag) + endRel

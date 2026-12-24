@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	domainmitm "github.com/phongsathornpt/kokekokkor/internal/domain/mitm"
@@ -40,14 +39,30 @@ func CheckCertTrusted(certPath string) bool {
 	if err != nil {
 		return false
 	}
-	re := regexp.MustCompile(`(?i)SHA-1 hash:\s*` + regexp.QuoteMeta(fp))
-	if !re.Match(out) {
+	if !containsSHA1Hash(string(out), fp) {
 		return false
 	}
 	return exec.Command("security", "verify-cert", "-c", certPath, "-p", "ssl", "-k", "/Library/Keychains/System.keychain").Run() == nil
 }
 
 // InstallCert installs certPath into the macOS System Keychain as a trusted root.
+func containsSHA1Hash(output, fp string) bool {
+	upper := strings.ToUpper(output)
+	target := strings.ToUpper(fp)
+	const prefix = "SHA-1 HASH:"
+	for {
+		idx := strings.Index(upper, prefix)
+		if idx < 0 {
+			return false
+		}
+		rest := strings.TrimLeft(upper[idx+len(prefix):], " \t")
+		if strings.HasPrefix(rest, target) {
+			return true
+		}
+		upper = rest
+	}
+}
+
 func InstallCert(certPath string) error {
 	if CheckCertTrusted(certPath) {
 		return nil

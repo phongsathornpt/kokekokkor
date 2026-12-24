@@ -53,6 +53,8 @@ func (c *mitmController) Start(_ context.Context) error {
 		Handler:           c.handler,
 		TLSConfig:         c.certs.TLSConfig(),
 		ReadHeaderTimeout: 15 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    64 << 10,
 	}
 	c.listener = ln
 	c.server = srv

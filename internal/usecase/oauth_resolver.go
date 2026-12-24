@@ -26,7 +26,7 @@ type RuntimeTokenResolver struct {
 	skew      time.Duration
 
 	locksMu sync.Mutex
-	locks   map[string]*sync.Mutex
+	locks   map[string]chan struct{}
 }
 
 func NewRuntimeTokenResolver(tokens TokenRepository, refresher Refresher, providers map[string]domainoauth.Provider) *RuntimeTokenResolver {
@@ -45,6 +45,12 @@ func (r *RuntimeTokenResolver) BearerToken(ctx context.Context, providerID strin
 		return "", false, nil
 	}
 
+	// Skip SQLite + AES-GCM lookups for providers that have no configured
+	// OAuth profile.
+	if _, isOAuth := r.providers[providerID]; !isOAuth {
+		return "", false, nil
+	}
+
 	tokens, found, err := r.loadTokens(ctx, providerID)
 	if err != nil || !found {
 		return "", false, err
@@ -55,11 +61,15 @@ func (r *RuntimeTokenResolver) BearerToken(ctx context.Context, providerID strin
 
 	// Refresh under a per-provider lock so concurrent requests for the same
 	// provider share one refresh instead of stampeding the token endpoint.
-	// Providers never block each other, and the valid-token path above needs
-	// no lock at all.
+	// Providers never block each other, and waiting callers respect ctx
+	// cancellation.
 	lock := r.lockFor(providerID)
-	lock.Lock()
-	defer lock.Unlock()
+	select {
+	case lock <- struct{}{}:
+		defer func() { <-lock }()
+	case <-ctx.Done():
+		return "", false, ctx.Err()
+	}
 
 	tokens, found, err = r.loadTokens(ctx, providerID)
 	if err != nil || !found {
@@ -101,15 +111,15 @@ func (r *RuntimeTokenResolver) BearerToken(ctx context.Context, providerID strin
 	return refreshed.AccessToken, true, nil
 }
 
-func (r *RuntimeTokenResolver) lockFor(providerID string) *sync.Mutex {
+func (r *RuntimeTokenResolver) lockFor(providerID string) chan struct{} {
 	r.locksMu.Lock()
 	defer r.locksMu.Unlock()
 	if r.locks == nil {
-		r.locks = make(map[string]*sync.Mutex)
+		r.locks = make(map[string]chan struct{})
 	}
 	lock, ok := r.locks[providerID]
 	if !ok {
-		lock = &sync.Mutex{}
+		lock = make(chan struct{}, 1)
 		r.locks[providerID] = lock
 	}
 	return lock

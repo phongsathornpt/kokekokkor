@@ -13,7 +13,10 @@ import (
 
 // requestLogArchiveRetention bounds the SQLite history table so persistent logs
 // cannot grow without limit. The live ring remains the newest 500 entries.
-const requestLogArchiveRetention = 5000
+const (
+	requestLogArchiveRetention = 5000
+	requestLogTrimInterval     = 64
+)
 
 // SaveRequestLog upserts one live/archived entry and trims rows beyond the
 // bounded archive retention window.
@@ -83,15 +86,17 @@ func (s *Store) SaveRequestLog(ctx context.Context, entry requestlog.Entry) erro
 	); err != nil {
 		return fmt.Errorf("upsert request log %q: %w", entry.ID, err)
 	}
-	if _, err := s.db.ExecContext(ctx, `
-		DELETE FROM request_logs
-		WHERE id IN (
-			SELECT id FROM request_logs
-			ORDER BY timestamp_ns DESC, rowid DESC
-			LIMIT -1 OFFSET ?
-		)
-	`, requestLogArchiveRetention); err != nil {
-		return fmt.Errorf("trim request log archive: %w", err)
+	if s.logWrites.Add(1)%requestLogTrimInterval == 0 {
+		if _, err := s.db.ExecContext(ctx, `
+			DELETE FROM request_logs
+			WHERE rowid IN (
+				SELECT rowid FROM request_logs
+				ORDER BY timestamp_ns DESC, rowid DESC
+				LIMIT -1 OFFSET ?
+			)
+		`, requestLogArchiveRetention); err != nil {
+			return fmt.Errorf("trim request log archive: %w", err)
+		}
 	}
 	return nil
 }

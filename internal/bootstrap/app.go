@@ -28,6 +28,7 @@ type App struct {
 	catalogStore closer
 	mitmService  *usecase.MITMService
 	requestLogs  *usecase.RequestLogService
+	runtime      closer
 }
 
 const defaultShutdownTimeout = 15 * time.Second
@@ -163,11 +164,12 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		Logger:        slogLogger{logger: logger},
 	})
 	server := handler.NewServer(cfg.HTTP.Addr, mux)
+	server.HTTP.RegisterOnShutdown(requestLogs.CloseSubscribers)
 	shutdownTimeout := cfg.HTTP.ShutdownTimeout
 	if shutdownTimeout <= 0 {
 		shutdownTimeout = defaultShutdownTimeout
 	}
-	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, mitmService: mitmService, requestLogs: requestLogs, shutdownTimeout: shutdownTimeout}, nil
+	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, mitmService: mitmService, requestLogs: requestLogs, runtime: crossProtocol, shutdownTimeout: shutdownTimeout}, nil
 }
 
 func (a *App) Run(ctx context.Context) (err error) {
@@ -217,12 +219,17 @@ func (a *App) Close() error {
 	store := a.catalogStore
 	mitmSvc := a.mitmService
 	logs := a.requestLogs
+	rt := a.runtime
 	a.catalogStore = nil
 	a.mitmService = nil
 	a.requestLogs = nil
+	a.runtime = nil
 	a.closeMu.Unlock()
 	if mitmSvc != nil {
 		_ = mitmSvc.Stop(context.Background())
+	}
+	if rt != nil {
+		_ = rt.Close()
 	}
 	if logs != nil {
 		_ = logs.Close()

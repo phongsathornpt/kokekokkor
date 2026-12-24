@@ -20,6 +20,8 @@ const (
 const (
 	requestLogArchiveQueueSize  = 1024
 	requestLogArchiveWriteLimit = 3 * time.Second
+	requestLogArchiveCloseLimit = 10 * time.Second
+	maxRequestLogSubscribers    = 32
 )
 
 // RequestLogArchive persists request log entries beyond the live ring and
@@ -36,7 +38,10 @@ type RequestLogArchive interface {
 type RequestLogService struct {
 	mu          sync.RWMutex
 	capacity    int
-	entries     []requestlog.Entry
+	ring        []requestlog.Entry
+	head        int // index of the oldest entry when count == capacity, or next write slot
+	count       int
+	byID        map[string]int
 	seq         uint64
 	version     uint64
 	nextSub     uint64
@@ -56,7 +61,8 @@ func NewRequestLogService(capacity ...int) *RequestLogService {
 	}
 	return &RequestLogService{
 		capacity: limit,
-		entries:  make([]requestlog.Entry, 0, min(limit, 64)),
+		ring:     make([]requestlog.Entry, limit),
+		byID:     make(map[string]int),
 	}
 }
 
@@ -83,20 +89,46 @@ func (s *RequestLogService) archiveLoop(ch <-chan requestlog.Entry) {
 	}
 }
 
-// Close flushes queued archive writes and stops the background writer. It is
-// safe to call multiple times and on a nil service.
+// CloseSubscribers closes all active live-stream subscriber channels so SSE
+// handlers exit promptly during HTTP server shutdown.
+func (s *RequestLogService) CloseSubscribers() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	for id, ch := range s.subscribers {
+		delete(s.subscribers, id)
+		close(ch)
+	}
+	s.mu.Unlock()
+}
+
+// Close flushes queued archive writes (up to requestLogArchiveCloseLimit) and
+// stops the background writer. It is safe to call multiple times and on a nil
+// service.
 func (s *RequestLogService) Close() error {
 	if s == nil {
 		return nil
 	}
 	s.closeOnce.Do(func() {
+		s.CloseSubscribers()
 		s.mu.Lock()
 		ch := s.archiveCh
 		s.archiveCh = nil
 		s.mu.Unlock()
 		if ch != nil {
 			close(ch)
-			s.archiveWg.Wait()
+			done := make(chan struct{})
+			go func() {
+				s.archiveWg.Wait()
+				close(done)
+			}()
+			timer := time.NewTimer(requestLogArchiveCloseLimit)
+			defer timer.Stop()
+			select {
+			case <-done:
+			case <-timer.C:
+			}
 		}
 	})
 	return nil
@@ -126,18 +158,20 @@ func (s *RequestLogService) Record(entry requestlog.Entry) {
 		s.seq++
 		entry.ID = fmt.Sprintf("log-%d", s.seq)
 	}
-	updated := false
-	for i := range s.entries {
-		if s.entries[i].ID == entry.ID {
-			s.entries[i] = entry
-			updated = true
-			break
-		}
-	}
-	if !updated {
-		s.entries = append([]requestlog.Entry{entry}, s.entries...)
-		if len(s.entries) > s.capacity {
-			s.entries = s.entries[:s.capacity]
+	if slot, exists := s.byID[entry.ID]; exists {
+		s.ring[slot] = entry
+	} else {
+		if s.count == s.capacity {
+			evicted := s.ring[s.head].ID
+			delete(s.byID, evicted)
+			s.ring[s.head] = entry
+			s.byID[entry.ID] = s.head
+			s.head = (s.head + 1) % s.capacity
+		} else {
+			slot = (s.head + s.count) % s.capacity
+			s.ring[slot] = entry
+			s.byID[entry.ID] = slot
+			s.count++
 		}
 	}
 	if s.archiveCh != nil {
@@ -162,6 +196,11 @@ func (s *RequestLogService) Subscribe() (<-chan struct{}, func()) {
 	s.mu.Lock()
 	if s.subscribers == nil {
 		s.subscribers = make(map[uint64]chan struct{})
+	}
+	if len(s.subscribers) >= maxRequestLogSubscribers {
+		s.mu.Unlock()
+		close(ch)
+		return ch, func() {}
 	}
 	s.nextSub++
 	id := s.nextSub
@@ -199,9 +238,10 @@ func (s *RequestLogService) Snapshot(filter requestlog.Filter) requestlog.Snapsh
 	}
 	s.mu.RLock()
 	version := s.version
-	entries := make([]requestlog.Entry, len(s.entries))
-	for i, entry := range s.entries {
-		entries[i] = cloneEntry(entry)
+	entries := make([]requestlog.Entry, s.count)
+	for i := 0; i < s.count; i++ {
+		idx := (s.head + s.count - 1 - i) % s.capacity
+		entries[i] = cloneEntry(s.ring[idx])
 	}
 	s.mu.RUnlock()
 	return snapshotFromEntries(entries, filter, version)
@@ -314,10 +354,8 @@ func (s *RequestLogService) Get(id string) (requestlog.Entry, bool) {
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	for i := range s.entries {
-		if s.entries[i].ID == id {
-			return cloneEntry(s.entries[i]), true
-		}
+	if slot, ok := s.byID[id]; ok {
+		return cloneEntry(s.ring[slot]), true
 	}
 	return requestlog.Entry{}, false
 }
@@ -327,17 +365,40 @@ func cloneEntry(entry requestlog.Entry) requestlog.Entry {
 	return entry
 }
 
-func matchesFilter(entry requestlog.Entry, filter requestlog.Filter) bool {
-	if status := strings.ToLower(strings.TrimSpace(filter.Status)); status != "" && status != "all" {
-		if strings.ToLower(entry.Status) != status {
-			return false
-		}
+func normalizeFilter(filter requestlog.Filter) requestlog.Filter {
+	filter.Status = strings.ToLower(strings.TrimSpace(filter.Status))
+	if filter.Status == "all" {
+		filter.Status = ""
 	}
-	if protocol := strings.ToLower(strings.TrimSpace(filter.Protocol)); protocol != "" && protocol != "all" {
-		matched := strings.EqualFold(entry.Protocol, protocol)
+	filter.Protocol = strings.ToLower(strings.TrimSpace(filter.Protocol))
+	if filter.Protocol == "all" {
+		filter.Protocol = ""
+	}
+	filter.Provider = strings.TrimSpace(filter.Provider)
+	if filter.Provider == "all" {
+		filter.Provider = ""
+	}
+	filter.Query = strings.ToLower(strings.TrimSpace(filter.Query))
+	return filter
+}
+
+func containsFold(s, lowerSubstr string) bool {
+	if lowerSubstr == "" || len(s) < len(lowerSubstr) {
+		return false
+	}
+	return strings.Contains(strings.ToLower(s), lowerSubstr)
+}
+
+func matchesFilter(entry requestlog.Entry, filter requestlog.Filter) bool {
+	filter = normalizeFilter(filter)
+	if filter.Status != "" && !strings.EqualFold(entry.Status, filter.Status) {
+		return false
+	}
+	if filter.Protocol != "" {
+		matched := strings.EqualFold(entry.Protocol, filter.Protocol)
 		if !matched {
 			for _, attempt := range entry.Route {
-				if strings.EqualFold(attempt.Protocol, protocol) {
+				if strings.EqualFold(attempt.Protocol, filter.Protocol) {
 					matched = true
 					break
 				}
@@ -347,11 +408,11 @@ func matchesFilter(entry requestlog.Entry, filter requestlog.Filter) bool {
 			return false
 		}
 	}
-	if provider := strings.TrimSpace(filter.Provider); provider != "" && provider != "all" {
-		if entry.ProviderID != provider {
+	if filter.Provider != "" {
+		if entry.ProviderID != filter.Provider {
 			matched := false
 			for _, attempt := range entry.Route {
-				if attempt.ProviderID == provider {
+				if attempt.ProviderID == filter.Provider {
 					matched = true
 					break
 				}
@@ -361,21 +422,26 @@ func matchesFilter(entry requestlog.Entry, filter requestlog.Filter) bool {
 			}
 		}
 	}
-	query := strings.ToLower(strings.TrimSpace(filter.Query))
-	if query == "" {
+	if filter.Query == "" {
 		return true
 	}
-	haystack := strings.ToLower(strings.Join([]string{
-		entry.RequestID, entry.Method, entry.Endpoint, entry.Protocol, entry.Source,
-		entry.Model, entry.ProviderID, entry.ProviderProtocol, entry.UpstreamModel,
-		entry.Status, entry.Error,
-	}, " "))
-	if strings.Contains(haystack, query) {
+	if containsFold(entry.RequestID, filter.Query) ||
+		containsFold(entry.Method, filter.Query) ||
+		containsFold(entry.Endpoint, filter.Query) ||
+		containsFold(entry.Protocol, filter.Query) ||
+		containsFold(entry.Source, filter.Query) ||
+		containsFold(entry.Model, filter.Query) ||
+		containsFold(entry.ProviderID, filter.Query) ||
+		containsFold(entry.ProviderProtocol, filter.Query) ||
+		containsFold(entry.UpstreamModel, filter.Query) ||
+		containsFold(entry.Status, filter.Query) ||
+		containsFold(entry.Error, filter.Query) {
 		return true
 	}
 	for _, attempt := range entry.Route {
-		candidate := strings.ToLower(attempt.ProviderID + " " + attempt.Protocol + " " + attempt.Model)
-		if strings.Contains(candidate, query) {
+		if containsFold(attempt.ProviderID, filter.Query) ||
+			containsFold(attempt.Protocol, filter.Query) ||
+			containsFold(attempt.Model, filter.Query) {
 			return true
 		}
 	}

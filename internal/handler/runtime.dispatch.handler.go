@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
@@ -20,14 +21,23 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/usecase"
 )
 
+const (
+	maxBackgroundJobs            = 64
+	backgroundStatusWriteTimeout = 5 * time.Second
+)
+
 type Runtime struct {
 	client provider.UpstreamClient
 	// responseState is the application service, not the store behind it: the
 	// handler decides what to keep, the service owns reading and writing it.
-	responseState *usecase.ResponseStateService
-	logger        *slog.Logger
-	backgroundMu  sync.Mutex
-	background    map[string]backgroundJob
+	responseState  *usecase.ResponseStateService
+	logger         *slog.Logger
+	backgroundMu   sync.Mutex
+	background     map[string]backgroundJob
+	backgroundSem  chan struct{}
+	backgroundWg   sync.WaitGroup
+	shutdownCtx    context.Context
+	shutdownCancel context.CancelFunc
 }
 
 // New builds the translation runtime. A nil state service selects the in-memory
@@ -44,12 +54,34 @@ func New(logger *slog.Logger, client provider.UpstreamClient, responseState ...*
 	if logger == nil {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
+	shutdownCtx, shutdownCancel := context.WithCancel(context.Background())
 	return &Runtime{
-		client:        client,
-		responseState: state,
-		logger:        logger,
-		background:    make(map[string]backgroundJob),
+		client:         client,
+		responseState:  state,
+		logger:         logger,
+		background:     make(map[string]backgroundJob),
+		backgroundSem:  make(chan struct{}, maxBackgroundJobs),
+		shutdownCtx:    shutdownCtx,
+		shutdownCancel: shutdownCancel,
 	}
+}
+
+// Close cancels active background response jobs and waits for them to exit.
+func (r *Runtime) Close() error {
+	if r == nil {
+		return nil
+	}
+	if r.shutdownCancel != nil {
+		r.shutdownCancel()
+	}
+	r.backgroundMu.Lock()
+	for id, job := range r.background {
+		job.cancel()
+		delete(r.background, id)
+	}
+	r.backgroundMu.Unlock()
+	r.backgroundWg.Wait()
+	return nil
 }
 func (r *Runtime) OpenAIChatToAnthropic(ctx context.Context, target provider.Target, model string, header http.Header, body []byte) (provider.UpstreamCallResponse, error) {
 	if target.EffectiveProtocol() != provider.ProtocolAnthropic {
@@ -604,18 +636,23 @@ func (r *Runtime) OpenAIResponsesToGeminiStream(ctx context.Context, target prov
 		if statePlan.state != nil {
 			encoder.SetState(statePlan.state.PreviousResponseID, statePlan.state.ConversationID, statePlan.state.Store)
 		}
-		stateAccumulator := newResponseStateStreamAccumulator()
+		var stateAccumulator *responseStateStreamAccumulator
+		if statePlan.state != nil && (statePlan.state.Store || statePlan.conversation != nil) {
+			stateAccumulator = newResponseStateStreamAccumulator()
+		}
 		if !options.BufferRefusals {
 			return DecodeGenerateContentStream(source, func(event llm.StreamEvent) error {
 				if err := translate.GeminiToResponsesStreamEvent(event); err != nil {
 					return err
 				}
-				if err := stateAccumulator.Observe(event); err != nil {
-					return err
-				}
-				if event.Type == llm.StreamEventResponseStop {
-					if err := stateAccumulator.Persist(ctx, r, statePlan); err != nil {
+				if stateAccumulator != nil {
+					if err := stateAccumulator.Observe(event); err != nil {
 						return err
+					}
+					if event.Type == llm.StreamEventResponseStop {
+						if err := stateAccumulator.Persist(ctx, r, statePlan); err != nil {
+							return err
+						}
 					}
 				}
 				return encoder.Encode(event)
@@ -626,16 +663,23 @@ func (r *Runtime) OpenAIResponsesToGeminiStream(ctx context.Context, target prov
 			if err := translate.GeminiToResponsesBufferedStreamEvent(event); err != nil {
 				return err
 			}
-			if err := stateAccumulator.Observe(event); err != nil {
+			if err := buffer.Append(event); err != nil {
 				return err
 			}
-			return buffer.Append(event)
+			if stateAccumulator != nil {
+				if err := stateAccumulator.Observe(event); err != nil {
+					return err
+				}
+			}
+			return nil
 		}); err != nil {
 			return err
 		}
 		events := buffer.Events()
-		if err := stateAccumulator.Persist(ctx, r, statePlan); err != nil {
-			return err
+		if stateAccumulator != nil {
+			if err := stateAccumulator.Persist(ctx, r, statePlan); err != nil {
+				return err
+			}
 		}
 		if bufferedResponsesRefusal(events) {
 			encoder.SetRefusalMode(true)
@@ -812,18 +856,23 @@ func (r *Runtime) OpenAIResponsesToAnthropicStream(ctx context.Context, target p
 		if statePlan.state != nil {
 			encoder.SetState(statePlan.state.PreviousResponseID, statePlan.state.ConversationID, statePlan.state.Store)
 		}
-		stateAccumulator := newResponseStateStreamAccumulator()
+		var stateAccumulator *responseStateStreamAccumulator
+		if statePlan.state != nil && (statePlan.state.Store || statePlan.conversation != nil) {
+			stateAccumulator = newResponseStateStreamAccumulator()
+		}
 		if !options.BufferRefusals {
 			return DecodeMessagesStream(source, func(event llm.StreamEvent) error {
 				if err := translate.AnthropicToResponsesStreamEvent(event); err != nil {
 					return err
 				}
-				if err := stateAccumulator.Observe(event); err != nil {
-					return err
-				}
-				if event.Type == llm.StreamEventResponseStop {
-					if err := stateAccumulator.Persist(ctx, r, statePlan); err != nil {
+				if stateAccumulator != nil {
+					if err := stateAccumulator.Observe(event); err != nil {
 						return err
+					}
+					if event.Type == llm.StreamEventResponseStop {
+						if err := stateAccumulator.Persist(ctx, r, statePlan); err != nil {
+							return err
+						}
 					}
 				}
 				return encoder.Encode(event)
@@ -834,16 +883,23 @@ func (r *Runtime) OpenAIResponsesToAnthropicStream(ctx context.Context, target p
 			if err := translate.AnthropicToResponsesBufferedStreamEvent(event); err != nil {
 				return err
 			}
-			if err := stateAccumulator.Observe(event); err != nil {
+			if err := buffer.Append(event); err != nil {
 				return err
 			}
-			return buffer.Append(event)
+			if stateAccumulator != nil {
+				if err := stateAccumulator.Observe(event); err != nil {
+					return err
+				}
+			}
+			return nil
 		}); err != nil {
 			return err
 		}
 		events := buffer.Events()
-		if err := stateAccumulator.Persist(ctx, r, statePlan); err != nil {
-			return err
+		if stateAccumulator != nil {
+			if err := stateAccumulator.Persist(ctx, r, statePlan); err != nil {
+				return err
+			}
 		}
 		if bufferedResponsesRefusal(events) {
 			encoder.SetRefusalMode(true)
@@ -965,7 +1021,9 @@ func translateStream(source io.ReadCloser, transform func(io.Reader, io.Writer) 
 	return reader
 }
 func primeStream(body io.ReadCloser) (io.ReadCloser, error) {
-	buffer := make([]byte, 32<<10)
+	bufferPtr := flushCopyBufferPool.Get().(*[]byte)
+	defer flushCopyBufferPool.Put(bufferPtr)
+	buffer := *bufferPtr
 	for {
 		n, err := body.Read(buffer)
 		if n > 0 {

@@ -49,8 +49,27 @@ type RequestLogArchiveReader interface {
 type requestLogTraceKey struct{}
 
 type requestLogTrace struct {
-	mu    sync.Mutex
-	entry requestlog.Entry
+	mu      sync.Mutex
+	entry   requestlog.Entry
+	model   string
+	hasPlan bool
+	plan    provider.Plan
+}
+
+func cachedRequestModel(ctx context.Context) (string, bool) {
+	trace, _ := ctx.Value(requestLogTraceKey{}).(*requestLogTrace)
+	if trace == nil {
+		return "", false
+	}
+	return trace.model, true
+}
+
+func cachedRoutePlan(ctx context.Context, protocol provider.Protocol, model string) (provider.Plan, bool) {
+	trace, _ := ctx.Value(requestLogTraceKey{}).(*requestLogTrace)
+	if trace == nil || !trace.hasPlan || trace.entry.Protocol != string(protocol) || trace.model != model {
+		return provider.Plan{}, false
+	}
+	return trace.plan, true
 }
 
 func (t *requestLogTrace) noteProvider(target provider.Target) {
@@ -97,8 +116,12 @@ func WrapRequestLogging(next http.Handler, protocol provider.Protocol, router pr
 		started := time.Now().UTC()
 		model := requestLogModel(protocol, r)
 		var route []requestlog.Attempt
+		var resolvedPlan provider.Plan
+		var hasPlan bool
 		if router != nil {
 			if plan, err := router.Resolve(r.Context(), provider.Request{Protocol: protocol, Model: model}); err == nil {
+				resolvedPlan = plan
+				hasPlan = true
 				route = make([]requestlog.Attempt, 0, len(plan.Attempts))
 				for _, attempt := range plan.Attempts {
 					route = append(route, requestlog.Attempt{
@@ -128,7 +151,12 @@ func WrapRequestLogging(next http.Handler, protocol provider.Protocol, router pr
 			Status:     requestlog.StatusPending,
 			StatusCode: 0,
 		}
-		trace := &requestLogTrace{entry: entry}
+		trace := &requestLogTrace{
+			entry:   entry,
+			model:   model,
+			hasPlan: hasPlan,
+			plan:    resolvedPlan,
+		}
 		sink.Record(entry)
 
 		rw := &requestLogResponseWriter{ResponseWriter: w}

@@ -50,8 +50,15 @@ func (h *AnthropicHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.serveLegacy(w, r)
 		return
 	}
-	model := anthropicRequestModel(r)
-	plan, err := h.router.Resolve(r.Context(), provider.Request{Protocol: provider.ProtocolAnthropic, Model: model})
+	model, ok := cachedRequestModel(r.Context())
+	if !ok {
+		model = anthropicRequestModel(r)
+	}
+	plan, hasPlan := cachedRoutePlan(r.Context(), provider.ProtocolAnthropic, model)
+	var err error
+	if !hasPlan {
+		plan, err = h.router.Resolve(r.Context(), provider.Request{Protocol: provider.ProtocolAnthropic, Model: model})
+	}
 	if err != nil {
 		status := http.StatusBadGateway
 		message := err.Error()
