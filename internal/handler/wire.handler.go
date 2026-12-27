@@ -26,52 +26,88 @@ import (
 	"github.com/phongsathornpt/kokekokkor/internal/domain/llm"
 )
 
-const maxLineBytes = 4 << 20
-const maxEventDataBytes = 8 << 20
+const (
+	maxLineBytes          = 4 << 20
+	maxEventDataBytes     = 8 << 20
+	sseScannerInitialSize = 64 << 10
+)
 
+var (
+	sseScanBufPool = sync.Pool{
+		New: func() any {
+			buf := make([]byte, sseScannerInitialSize)
+			return &buf
+		},
+	}
+	sseEventBufPool = sync.Pool{
+		New: func() any {
+			return &bytes.Buffer{}
+		},
+	}
+	sseEventPrefix = []byte("event: ")
+	sseDataPrefix  = []byte("data: ")
+	sseFieldEvent  = []byte("event")
+	sseFieldData   = []byte("data")
+)
+
+// Decode parses an SSE stream and invokes emit for each completed event.
+// event.Data is backed by a pooled buffer and is only valid during the emit call.
 func Decode(r io.Reader, emit func(llm.Event) error) error {
 	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 64<<10), maxLineBytes)
+	scanBufPtr := sseScanBufPool.Get().(*[]byte)
+	scanner.Buffer(*scanBufPtr, maxLineBytes)
+	defer func() {
+		if cap(*scanBufPtr) <= maxLineBytes {
+			sseScanBufPool.Put(scanBufPtr)
+		}
+	}()
 
-	var event llm.Event
-	var data bytes.Buffer
+	data := sseEventBufPool.Get().(*bytes.Buffer)
+	data.Reset()
+	defer func() {
+		if data.Cap() <= maxEventDataBytes {
+			data.Reset()
+			sseEventBufPool.Put(data)
+		}
+	}()
+
+	var eventName string
 	flush := func() error {
-		if event.Name == "" && data.Len() == 0 {
+		if eventName == "" && data.Len() == 0 {
 			return nil
 		}
-		payload := append([]byte(nil), data.Bytes()...)
-		if err := emit(llm.Event{Name: event.Name, Data: payload}); err != nil {
+		if err := emit(llm.Event{Name: eventName, Data: data.Bytes()}); err != nil {
 			return err
 		}
-		event = llm.Event{}
+		eventName = ""
 		data.Reset()
 		return nil
 	}
 
 	for scanner.Scan() {
-		line := strings.TrimSuffix(scanner.Text(), "\r")
-		if line == "" {
+		line := bytes.TrimSuffix(scanner.Bytes(), []byte{'\r'})
+		if len(line) == 0 {
 			if err := flush(); err != nil {
 				return err
 			}
 			continue
 		}
-		if strings.HasPrefix(line, ":") {
+		if line[0] == ':' {
 			continue
 		}
 
-		field, value, found := strings.Cut(line, ":")
+		field, value, found := bytes.Cut(line, []byte{':'})
 		if !found {
 			field = line
-			value = ""
-		} else if strings.HasPrefix(value, " ") {
+			value = nil
+		} else if len(value) > 0 && value[0] == ' ' {
 			value = value[1:]
 		}
 
-		switch field {
-		case "event":
-			event.Name = value
-		case "data":
+		switch {
+		case bytes.Equal(field, sseFieldEvent):
+			eventName = string(value)
+		case bytes.Equal(field, sseFieldData):
 			additional := len(value)
 			if data.Len() != 0 {
 				additional++
@@ -82,7 +118,7 @@ func Decode(r io.Reader, emit func(llm.Event) error) error {
 			if data.Len() != 0 {
 				data.WriteByte('\n')
 			}
-			data.WriteString(value)
+			data.Write(value)
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -91,18 +127,38 @@ func Decode(r io.Reader, emit func(llm.Event) error) error {
 	return flush()
 }
 
+// Write serializes an SSE event into a single pooled buffer write so callers
+// writing over an io.Pipe or HTTP flusher avoid multiple small writes per event.
 func Write(w io.Writer, event llm.Event) error {
+	buf := sseEventBufPool.Get().(*bytes.Buffer)
+	buf.Reset()
+	defer func() {
+		if buf.Cap() <= maxEventDataBytes {
+			buf.Reset()
+			sseEventBufPool.Put(buf)
+		}
+	}()
+
 	if event.Name != "" {
-		if _, err := fmt.Fprintf(w, "event: %s\n", event.Name); err != nil {
-			return err
-		}
+		buf.Write(sseEventPrefix)
+		buf.WriteString(event.Name)
+		buf.WriteByte('\n')
 	}
-	for _, line := range bytes.Split(event.Data, []byte{'\n'}) {
-		if _, err := fmt.Fprintf(w, "data: %s\n", line); err != nil {
-			return err
+	rem := event.Data
+	for {
+		idx := bytes.IndexByte(rem, '\n')
+		buf.Write(sseDataPrefix)
+		if idx < 0 {
+			buf.Write(rem)
+			buf.WriteByte('\n')
+			break
 		}
+		buf.Write(rem[:idx])
+		buf.WriteByte('\n')
+		rem = rem[idx+1:]
 	}
-	_, err := io.WriteString(w, "\n")
+	buf.WriteByte('\n')
+	_, err := w.Write(buf.Bytes())
 	return err
 }
 
@@ -1191,11 +1247,14 @@ func (c *Conn) ReadText(ctx context.Context) ([]byte, error) {
 			if fragmented {
 				return nil, errors.New("new text frame received during fragmented message")
 			}
+			if fin {
+				if int64(len(payload)) > c.maxBytes {
+					return nil, fmt.Errorf("websocket message exceeds %d byte limit", c.maxBytes)
+				}
+				return payload, nil
+			}
 			if err := c.appendPayload(&message, payload); err != nil {
 				return nil, err
-			}
-			if fin {
-				return message.Bytes(), nil
 			}
 			fragmented = true
 		case opContinuation:

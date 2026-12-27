@@ -719,11 +719,15 @@ func (b *GeminiBridge) runSession(ctx context.Context, downstream, upstream *Con
 	setupReady := make(chan struct{})
 	var setupReadyOnce sync.Once
 	errCh := make(chan error, 2)
+	var wg sync.WaitGroup
+	wg.Add(2)
 
 	go func() {
+		defer wg.Done()
 		errCh <- b.clientToGemini(ctx, downstream, upstream, bridge, setupReady)
 	}()
 	go func() {
+		defer wg.Done()
 		errCh <- b.geminiToClient(ctx, upstream, downstream, bridge, setupReady, &setupReadyOnce)
 	}()
 
@@ -739,6 +743,7 @@ func (b *GeminiBridge) runSession(ctx context.Context, downstream, upstream *Con
 	cancel()
 	_ = downstream.Close()
 	_ = upstream.Close()
+	wg.Wait()
 }
 func (b *GeminiBridge) clientToGemini(ctx context.Context, downstream, upstream *Conn, bridge *RealtimeSessionBridge, setupReady <-chan struct{}) error {
 	for {

@@ -13,6 +13,7 @@ import (
 type resolverTokenRepo struct {
 	tokens map[string]domainoauth.TokenSet
 	puts   int
+	gets   int
 }
 
 func (r *resolverTokenRepo) Put(_ context.Context, providerID string, tokens domainoauth.TokenSet) error {
@@ -25,6 +26,7 @@ func (r *resolverTokenRepo) Put(_ context.Context, providerID string, tokens dom
 }
 
 func (r *resolverTokenRepo) Get(_ context.Context, providerID string) (domainoauth.TokenSet, error) {
+	r.gets++
 	tokens, ok := r.tokens[providerID]
 	if !ok {
 		return domainoauth.TokenSet{}, ErrTokenNotFound
@@ -109,5 +111,41 @@ func TestRuntimeTokenResolverMissingTokenAndReconnectRequired(t *testing.T) {
 	}
 	if refresher.calls != 1 || repo.puts != 0 {
 		t.Fatalf("reconnect error path calls=%d puts=%d", refresher.calls, repo.puts)
+	}
+}
+
+func TestRuntimeTokenResolverCachesFreshToken(t *testing.T) {
+	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	repo := &resolverTokenRepo{tokens: map[string]domainoauth.TokenSet{
+		"code": {AccessToken: "tok-1", ExpiresAt: now.Add(time.Hour)},
+	}}
+	resolver := NewRuntimeTokenResolver(repo, &resolverRefresher{}, map[string]domainoauth.Provider{
+		"code": {ID: "code"},
+	})
+	resolver.now = func() time.Time { return now }
+
+	for i := 0; i < 3; i++ {
+		tok, found, err := resolver.BearerToken(context.Background(), "code")
+		if err != nil || !found || tok != "tok-1" {
+			t.Fatalf("call %d = (%q, %v, %v)", i, tok, found, err)
+		}
+	}
+	if repo.gets != 1 {
+		t.Fatalf("expected 1 repo Get for cached token, got %d", repo.gets)
+	}
+
+	resolver.Invalidate("code")
+	repo.tokens["code"] = domainoauth.TokenSet{AccessToken: "tok-2", ExpiresAt: now.Add(time.Hour)}
+	tok, found, err := resolver.BearerToken(context.Background(), "code")
+	if err != nil || !found || tok != "tok-2" || repo.gets != 2 {
+		t.Fatalf("after invalidate = (%q, %v, %v) gets=%d", tok, found, err, repo.gets)
+	}
+
+	// Advancing past cacheTTL reloads from the repo.
+	now = now.Add(defaultTokenCacheTTL + time.Second)
+	repo.tokens["code"] = domainoauth.TokenSet{AccessToken: "tok-3", ExpiresAt: now.Add(time.Hour)}
+	tok, found, err = resolver.BearerToken(context.Background(), "code")
+	if err != nil || !found || tok != "tok-3" || repo.gets != 3 {
+		t.Fatalf("after ttl = (%q, %v, %v) gets=%d", tok, found, err, repo.gets)
 	}
 }

@@ -118,13 +118,15 @@ func serveAntigravityIntercept(w http.ResponseWriter, r *http.Request, body []by
 }
 
 func unwrapAntigravityEnvelope(body []byte) ([]byte, error) {
-	var env map[string]json.RawMessage
+	var env struct {
+		Request json.RawMessage `json:"request"`
+	}
 	if err := json.Unmarshal(body, &env); err != nil {
 		return nil, fmt.Errorf("decode antigravity request: %w", err)
 	}
 	innerRaw := body
-	if reqRaw, ok := env["request"]; ok && len(bytes.TrimSpace(reqRaw)) > 0 {
-		innerRaw = reqRaw
+	if len(bytes.TrimSpace(env.Request)) > 0 {
+		innerRaw = env.Request
 	}
 	var reqObj map[string]any
 	if err := json.Unmarshal(innerRaw, &reqObj); err != nil {
@@ -543,28 +545,29 @@ func normalizeAntigravitySchema(schema map[string]any) map[string]any {
 
 func wrapCloudCodeResponse(raw []byte) ([]byte, error) {
 	trimmed := bytes.TrimSpace(raw)
-	if !json.Valid(trimmed) {
+	if len(trimmed) == 0 {
 		return nil, fmt.Errorf("invalid json")
 	}
 	var probe struct {
 		Response json.RawMessage `json:"response"`
 		Error    json.RawMessage `json:"error"`
 	}
-	if err := json.Unmarshal(trimmed, &probe); err == nil && len(bytes.TrimSpace(probe.Response)) > 0 {
-		sanitized, err := sanitizeCloudCodePayload(trimmed)
-		if err != nil {
-			return nil, err
-		}
-		return sanitized, nil
+	if err := json.Unmarshal(trimmed, &probe); err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(trimmed, &probe); err == nil && len(bytes.TrimSpace(probe.Error)) > 0 {
+	if len(bytes.TrimSpace(probe.Response)) > 0 {
+		return sanitizeCloudCodePayload(trimmed)
+	}
+	if len(bytes.TrimSpace(probe.Error)) > 0 {
 		return trimmed, nil
 	}
 	sanitized, err := sanitizeCloudCodePayload(trimmed)
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(map[string]json.RawMessage{"response": sanitized})
+	return json.Marshal(struct {
+		Response json.RawMessage `json:"response"`
+	}{Response: sanitized})
 }
 
 // sanitizeCloudCodePayload aligns Gemini-shaped payloads with the subset
@@ -601,6 +604,7 @@ func sanitizeCloudCodePayload(raw []byte) ([]byte, error) {
 				parts = nil
 			}
 		}
+		partsChanged := false
 		for _, part := range parts {
 			if rawCall, ok := part["functionCall"]; ok {
 				var call map[string]json.RawMessage
@@ -610,7 +614,7 @@ func sanitizeCloudCodePayload(raw []byte) ([]byte, error) {
 						encoded, err := json.Marshal(call)
 						if err == nil {
 							part["functionCall"] = encoded
-							changed = true
+							partsChanged = true
 						}
 					}
 				}
@@ -621,24 +625,20 @@ func sanitizeCloudCodePayload(raw []byte) ([]byte, error) {
 			parts = []map[string]json.RawMessage{{
 				"text": json.RawMessage(`""`),
 			}}
-			changed = true
+			partsChanged = true
 		}
-		if len(parts) > 0 {
+		if partsChanged {
 			encodedParts, err := json.Marshal(parts)
 			if err != nil {
 				return nil, err
 			}
-			if !bytes.Equal(encodedParts, content["parts"]) {
-				changed = true
-			}
 			content["parts"] = encodedParts
-		}
-		if changed {
 			encodedContent, err := json.Marshal(content)
 			if err != nil {
 				return nil, err
 			}
 			candidate["content"] = encodedContent
+			changed = true
 		}
 	}
 	if !changed {
@@ -712,7 +712,7 @@ func (w *antigravitySSEWriter) emitLine(line []byte) error {
 	trimmed := bytes.TrimSpace(line)
 	if bytes.HasPrefix(trimmed, []byte("data:")) {
 		data := bytes.TrimSpace(bytes.TrimPrefix(trimmed, []byte("data:")))
-		if len(data) > 0 && !bytes.Equal(data, []byte("[DONE]")) && json.Valid(data) {
+		if len(data) > 0 && !bytes.Equal(data, []byte("[DONE]")) {
 			if wrapped, err := wrapCloudCodeResponse(data); err == nil {
 				if _, err := fmt.Fprintf(w.dst, "data: %s\n", wrapped); err != nil {
 					return err

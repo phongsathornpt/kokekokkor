@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -132,7 +133,7 @@ func WrapRequestLogging(next http.Handler, protocol provider.Protocol, router pr
 				}
 			}
 		}
-		id := fmt.Sprintf("%x-%x", started.UnixNano(), requestLogSequence.Add(1))
+		id := formatRequestLogID(started.UnixNano(), requestLogSequence.Add(1))
 		requestID := strings.TrimSpace(r.Header.Get("X-Request-ID"))
 		if requestID == "" {
 			requestID = id
@@ -159,16 +160,22 @@ func WrapRequestLogging(next http.Handler, protocol provider.Protocol, router pr
 		}
 		sink.Record(entry)
 
-		rw := &requestLogResponseWriter{ResponseWriter: w}
+		rw := requestLogWriterPool.Get().(*requestLogResponseWriter)
+		rw.ResponseWriter = w
+		rw.status = 0
+		rw.bytes = 0
 		ctx := context.WithValue(r.Context(), requestLogTraceKey{}, trace)
 		defer func() {
 			recovered := recover()
 			final := trace.snapshot()
+			rawStatus := rw.status
 			final.StatusCode = rw.statusCode()
 			final.Duration = time.Since(started)
 			final.Bytes = rw.bytes
+			rw.ResponseWriter = nil
+			requestLogWriterPool.Put(rw)
 			if recovered != nil {
-				if rw.status == 0 {
+				if rawStatus == 0 {
 					final.StatusCode = http.StatusInternalServerError
 				}
 				final.Status = requestlog.StatusError
@@ -185,7 +192,22 @@ func WrapRequestLogging(next http.Handler, protocol provider.Protocol, router pr
 	})
 }
 
-var requestLogSequence atomic.Uint64
+var (
+	requestLogSequence   atomic.Uint64
+	requestLogWriterPool = sync.Pool{
+		New: func() any {
+			return &requestLogResponseWriter{}
+		},
+	}
+)
+
+func formatRequestLogID(ns int64, seq uint64) string {
+	var buf [40]byte
+	out := strconv.AppendInt(buf[:0], ns, 16)
+	out = append(out, '-')
+	out = strconv.AppendUint(out, seq, 16)
+	return string(out)
+}
 
 func finalizeRequestLogEntry(entry *requestlog.Entry) {
 	if entry.ProviderID == "" && len(entry.Route) > 0 {
@@ -222,14 +244,41 @@ func requestLogModel(protocol provider.Protocol, r *http.Request) string {
 	}
 }
 
+func containsASCIIFold(s, lowerSubstr string) bool {
+	if len(lowerSubstr) == 0 || len(s) < len(lowerSubstr) {
+		return false
+	}
+	last := len(s) - len(lowerSubstr)
+	for i := 0; i <= last; i++ {
+		matched := true
+		for j := 0; j < len(lowerSubstr); j++ {
+			c := s[i+j]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			if c != lowerSubstr[j] {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return true
+		}
+	}
+	return false
+}
+
 func requestLogSource(r *http.Request) string {
-	ua := strings.ToLower(r.Header.Get("User-Agent"))
+	ua := r.Header.Get("User-Agent")
+	if ua == "" {
+		return ""
+	}
 	switch {
-	case strings.Contains(ua, "antigravity"):
+	case containsASCIIFold(ua, "antigravity"):
 		return "Antigravity"
-	case strings.Contains(ua, "githubcopilot"):
+	case containsASCIIFold(ua, "githubcopilot"):
 		return "GitHub Copilot"
-	case strings.Contains(ua, "kiro"):
+	case containsASCIIFold(ua, "kiro"):
 		return "Kiro"
 	default:
 		return ""
@@ -240,8 +289,11 @@ func isRequestLogStream(r *http.Request) bool {
 	if strings.HasSuffix(r.URL.Path, ":streamGenerateContent") {
 		return true
 	}
-	if strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream") {
+	if containsASCIIFold(r.Header.Get("Accept"), "text/event-stream") {
 		return true
+	}
+	if r.URL.RawQuery == "" {
+		return false
 	}
 	return strings.EqualFold(r.URL.Query().Get("alt"), "sse")
 }

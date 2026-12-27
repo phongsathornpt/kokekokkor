@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"unicode/utf8"
 )
 
 var (
@@ -107,7 +108,10 @@ func validateRole(role Role) error {
 func validateContent(block ContentBlock) error {
 	switch value := block.(type) {
 	case TextBlock:
-		runeLen := len([]rune(value.Text))
+		if len(value.Citations) == 0 {
+			return nil
+		}
+		runeLen := utf8.RuneCountInString(value.Text)
 		for _, citation := range value.Citations {
 			if citation.StartIndex < 0 || citation.EndIndex < citation.StartIndex || citation.EndIndex > runeLen || citation.URL == "" {
 				return ErrInvalidContent

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -408,6 +409,15 @@ func WriteTranslatedResponse(w http.ResponseWriter, response provider.UpstreamCa
 	return true, nil
 }
 
+const maxRetryableDrainBytes = 64 << 10
+
+func drainRetryableBody(body io.ReadCloser) {
+	if body == nil {
+		return
+	}
+	_, _ = io.CopyN(io.Discard, body, maxRetryableDrainBytes)
+}
+
 func WriteTranslatedStreamResponse(w http.ResponseWriter, response provider.UpstreamStreamResponse, allowFallback bool, codes ErrorCodes, writeError ErrorWriter) (bool, error) {
 	if response.Body == nil {
 		return false, errors.New("translated stream returned no response body")
@@ -415,6 +425,9 @@ func WriteTranslatedStreamResponse(w http.ResponseWriter, response provider.Upst
 	defer response.Body.Close()
 
 	if RetryableStatus(response.StatusCode) && allowFallback {
+		// Drain small retryable error bodies so HTTP/1.1 keep-alive connections
+		// return to the idle pool for the next fallback attempt.
+		drainRetryableBody(response.Body)
 		return false, fmt.Errorf("retryable %s upstream status %d", codes.Label, response.StatusCode)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -480,6 +493,10 @@ type Proxy struct {
 func NewTransport() http.RoundTripper {
 	return &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
 		// The gateway forwards bytes transparently: do not inject an
 		// Accept-Encoding header and decompress upstream responses on the
 		// client's behalf.
@@ -641,6 +658,7 @@ func (p *Proxy) modifyFallbackResponse(response *http.Response) error {
 		return err
 	}
 	if RetryableStatus(response.StatusCode) {
+		drainRetryableBody(response.Body)
 		return retryableStatusError{label: p.label, statusCode: response.StatusCode}
 	}
 	return nil

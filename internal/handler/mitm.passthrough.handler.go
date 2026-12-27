@@ -156,8 +156,16 @@ func (p *MITMPassthrough) ServeHTTP(w http.ResponseWriter, r *http.Request, body
 	targetURL.Host = targetHostPort
 
 	var bodyReader io.Reader
-	if len(forwardBody) > 0 {
-		bodyReader = bytes.NewReader(forwardBody)
+	contentLength := int64(0)
+	if forwardBody != nil {
+		if len(forwardBody) > 0 {
+			bodyReader = bytes.NewReader(forwardBody)
+			contentLength = int64(len(forwardBody))
+		}
+	} else if r.Body != nil {
+		// Stream non-buffered passthrough requests directly upstream.
+		bodyReader = r.Body
+		contentLength = r.ContentLength
 	}
 	outReq, err := http.NewRequestWithContext(r.Context(), r.Method, targetURL.String(), bodyReader)
 	if err != nil {
@@ -169,8 +177,8 @@ func (p *MITMPassthrough) ServeHTTP(w http.ResponseWriter, r *http.Request, body
 	if userAgent != "" {
 		outReq.Header.Set("User-Agent", userAgent)
 	}
-	if len(forwardBody) > 0 {
-		outReq.ContentLength = int64(len(forwardBody))
+	if contentLength != 0 {
+		outReq.ContentLength = contentLength
 	}
 
 	resp, err := p.transport.RoundTrip(outReq)

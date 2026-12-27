@@ -337,6 +337,8 @@ type kiroStreamState struct {
 	finishSent   bool
 	initialSent  bool
 	inThink      bool
+	thinkTag     string
+	thinkClose   string
 	thinkBuf     strings.Builder
 	promptTokens int
 	outputTokens int
@@ -611,21 +613,47 @@ func (s *kiroStreamState) emitFinish() [][]byte {
 			frames = append(frames, f)
 		}
 	}
-	s.toolCalls = make(map[int]*kiroToolState)
+	clear(s.toolCalls)
 	return frames
 }
 
 const maxKiroThinkBufBytes = 256 << 10
 
 func (s *kiroStreamState) extractThinking(text string) (thinking, plain string) {
-	working := text
 	if s.inThink && s.thinkBuf.Len() > 0 {
-		s.thinkBuf.WriteString(working)
-		working = s.thinkBuf.String()
-		s.thinkBuf.Reset()
+		prevLen := s.thinkBuf.Len()
+		s.thinkBuf.WriteString(text)
+		working := s.thinkBuf.String()
+		scanFrom := prevLen - (len(s.thinkClose) - 1)
+		if scanFrom < len(s.thinkTag) {
+			scanFrom = len(s.thinkTag)
+		}
+		endRel := strings.Index(strings.ToLower(working[scanFrom:]), s.thinkClose)
+		if endRel < 0 {
+			if len(working) > maxKiroThinkBufBytes {
+				// Cap unclosed thinking buffering and flush raw text to avoid OOM.
+				s.inThink = false
+				s.thinkTag = ""
+				s.thinkClose = ""
+				s.thinkBuf.Reset()
+				return "", working
+			}
+			return "", ""
+		}
+		endIdx := scanFrom + endRel
+		thinking = working[len(s.thinkTag):endIdx]
+		after := strings.TrimSpace(working[endIdx+len(s.thinkClose):])
 		s.inThink = false
+		s.thinkTag = ""
+		s.thinkClose = ""
+		s.thinkBuf.Reset()
+		return thinking, after
 	}
-	lower := strings.ToLower(working)
+
+	if strings.IndexByte(text, '<') < 0 {
+		return "", text
+	}
+	lower := strings.ToLower(text)
 	var tag, closeTag string
 	idxThink := strings.Index(lower, "<think>")
 	idxThinking := strings.Index(lower, "<thinking>")
@@ -640,23 +668,25 @@ func (s *kiroStreamState) extractThinking(text string) (thinking, plain string) 
 		closeTag = "</thinking>"
 	}
 	if startIdx < 0 {
-		return "", working
+		return "", text
 	}
 	endRel := strings.Index(lower[startIdx+len(tag):], closeTag)
 	if endRel < 0 {
-		tail := working[startIdx:]
+		tail := text[startIdx:]
 		if len(tail) > maxKiroThinkBufBytes {
 			// Cap unclosed thinking buffering and flush raw text to avoid OOM.
-			return "", working
+			return "", text
 		}
 		s.inThink = true
+		s.thinkTag = tag
+		s.thinkClose = closeTag
 		s.thinkBuf.Reset()
 		s.thinkBuf.WriteString(tail)
-		return "", strings.TrimSpace(working[:startIdx])
+		return "", strings.TrimSpace(text[:startIdx])
 	}
 	endIdx := startIdx + len(tag) + endRel
-	thinking = working[startIdx+len(tag) : endIdx]
-	before := strings.TrimSpace(working[:startIdx])
-	after := strings.TrimSpace(working[endIdx+len(closeTag):])
+	thinking = text[startIdx+len(tag) : endIdx]
+	before := strings.TrimSpace(text[:startIdx])
+	after := strings.TrimSpace(text[endIdx+len(closeTag):])
 	return thinking, before + after
 }

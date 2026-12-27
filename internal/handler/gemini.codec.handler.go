@@ -189,22 +189,16 @@ func decodeToolResultResponse(raw json.RawMessage) (string, bool, error) {
 	return encoded, false, err
 }
 func isJSONObject(raw json.RawMessage) bool {
-	if len(raw) == 0 || !json.Valid(raw) {
-		return false
-	}
-	var object map[string]json.RawMessage
-	return json.Unmarshal(raw, &object) == nil && object != nil
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) > 0 && trimmed[0] == '{' && json.Valid(trimmed)
 }
 func compactJSON(raw json.RawMessage) (string, error) {
-	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
+	var buf bytes.Buffer
+	buf.Grow(len(raw))
+	if err := json.Compact(&buf, raw); err != nil {
 		return "", err
 	}
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return "", err
-	}
-	return string(encoded), nil
+	return buf.String(), nil
 }
 
 type generateContentRequest struct {
