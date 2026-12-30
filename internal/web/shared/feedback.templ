@@ -1,19 +1,19 @@
 package shared
 
 templ MutationErrorBanner(code, message string) {
-	<div class="rounded-xl border border-[var(--ctp-red)]/35 bg-[var(--ctp-red)]/12 p-3.5 text-xs text-[var(--ctp-text)] shadow-2xl shadow-[var(--ctp-crust)]/60" data-alert-banner>
+	<div class="rounded-xl border border-[var(--ctp-red)]/40 border-l-[3px] border-l-[var(--ctp-red-ink)] bg-[color-mix(in_srgb,var(--ctp-red)_10%,var(--ctp-base)_95%)] p-3.5 text-xs text-[var(--ctp-text)] shadow-2xl shadow-[var(--ctp-shadow-color)] backdrop-blur-md" data-alert-banner>
 		<div class="flex items-start justify-between gap-[var(--gap-grid-sm)]">
 			<div class="alert flex-1 leading-relaxed text-[var(--ctp-red-ink)]" role="alert" data-error-code={ code }>{ message }</div>
-			<button type="button" data-dismiss-alert aria-label="Dismiss notification" class="shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-red-ink)] transition hover:bg-[var(--ctp-red)]/20 hover:text-[var(--ctp-text)]">×</button>
+			<button type="button" data-dismiss-alert aria-label="Dismiss notification" class="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-red-ink)] transition hover:bg-[var(--ctp-red)]/20 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-red)]/60 lg:min-h-0 lg:min-w-0">×</button>
 		</div>
 	</div>
 }
 
 templ MutationSuccessBanner(message string) {
-	<div class="rounded-xl border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 p-3.5 text-xs text-[var(--ctp-green-ink)] shadow-2xl shadow-[var(--ctp-crust)]/60" data-alert-banner>
+	<div class="rounded-xl border border-[var(--ctp-green)]/35 border-l-[3px] border-l-[var(--ctp-green-ink)] bg-[color-mix(in_srgb,var(--ctp-green)_10%,var(--ctp-base)_95%)] p-3.5 text-xs text-[var(--ctp-green-ink)] shadow-2xl shadow-[var(--ctp-shadow-color)] backdrop-blur-md" data-alert-banner>
 		<div class="flex items-start justify-between gap-[var(--gap-grid-sm)]">
 			<div class="alert flex-1 leading-relaxed" role="status">{ message }</div>
-			<button type="button" data-dismiss-alert aria-label="Dismiss notification" class="shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-green-ink)] transition hover:bg-[var(--ctp-green)]/20 hover:text-[var(--ctp-text)]">×</button>
+			<button type="button" data-dismiss-alert aria-label="Dismiss notification" class="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-green-ink)] transition hover:bg-[var(--ctp-green)]/20 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-green)]/60 lg:min-h-0 lg:min-w-0">×</button>
 		</div>
 	</div>
 }

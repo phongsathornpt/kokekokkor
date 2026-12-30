@@ -131,7 +131,7 @@ Agents must run verification commands after every modification:
 - `go test ./internal/handler -run='^$' -fuzz='^FuzzDecodeResponsesRequest$' -fuzztime=10s`
 
 ### Stack Pins
-- `go 1.27`, `modernc.org/sqlite v1.58.0` (CGO-disabled at runtime; `github.com/mxschmitt/playwright-go v0.6201.1` for `test/e2e`), admin CDN: `@tailwindcss/browser@4.1.18` (no SRI) + `htmx.org@4.0.2` (pinned with SRI hash in `internal/handler/admin.handler.go`).
+- `go 1.27`, `modernc.org/sqlite v1.58.0` (CGO-disabled at runtime; `github.com/mxschmitt/playwright-go v0.6201.1` for `test/e2e`), pure-Go TUI & tray (`github.com/charmbracelet/bubbletea`, `github.com/charmbracelet/lipgloss`, `github.com/ebitengine/purego` for macOS AppKit, `github.com/godbus/dbus/v5` for Linux SNI, `golang.org/x/sys/windows` for Windows `NotifyIcon`), admin CDN: `@tailwindcss/browser@4.1.18` (no SRI) + `htmx.org@4.0.2` (pinned with SRI hash in `internal/handler/admin.handler.go`).
 
 ---
 

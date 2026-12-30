@@ -503,7 +503,7 @@ func TestAdminLogsHistoryPageRendersPaginatedArchive(t *testing.T) {
 	for _, want := range []string{
 		`<html`,
 		`data-logs-history`,
-		`>Live Logs</h1>`,
+		`>Request History</h1>`,
 		`History archive`,
 		`SQLite archive · 5,000 latest`,
 		`action="/admin/logs/history"`,

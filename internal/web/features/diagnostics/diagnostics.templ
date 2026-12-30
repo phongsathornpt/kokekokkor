@@ -125,7 +125,7 @@ templ Page(data model.DiagnosticsData) {
 				} else {
 					for _, dump := range data.Dumps {
 						<details class="group rounded-lg border border-[var(--ctp-surface0)]/70 bg-[var(--ctp-crust)]/50 p-3">
-							<summary class="flex items-center justify-between font-mono text-xs text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden"><span>{ dump.Name }</span><span class="text-[var(--ctp-muted)]">{ dump.Size } B</span></summary>
+							<summary class="flex cursor-pointer items-center justify-between font-mono text-xs text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden"><span>{ dump.Name }</span><span class="text-[var(--ctp-muted)]">{ dump.Size } B</span></summary>
 							<pre class="mt-2 overflow-x-auto text-xs text-[var(--ctp-body)]">{ dump.Preview }</pre>
 						</details>
 					}

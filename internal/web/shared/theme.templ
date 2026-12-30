@@ -7,63 +7,98 @@ templ ThemeStyles() {
 		html[data-theme="mocha"], :root {
 			color-scheme: dark;
 			--ctp-crust: #11111b; --ctp-mantle: #181825; --ctp-base: #1e1e2e;
-			--ctp-surface0: #313244; --ctp-surface1: #45475a; --ctp-surface2: #585b70;
-			--ctp-overlay0: #6c7086; --ctp-overlay1: #7f849c; --ctp-overlay2: #9399b2;
+			--ctp-surface0: #313244; --ctp-surface1: #45475a;
+			--ctp-border-control: #6c7086; --ctp-border-control-hover: #7f849c;
 			--ctp-subtext0: #a6adc8; --ctp-subtext1: #bac2de; --ctp-text: #cdd6f4;
-			--ctp-blue: #89b4fa; --ctp-sapphire: #74c7ec; --ctp-lavender: #b4befe;
-			--ctp-green: #a6e3a1; --ctp-yellow: #f9e2af; --ctp-red: #f38ba8; --ctp-maroon: #eba0ac;
-			--ctp-yellow-shade: #f9e2af; --ctp-green-shade: #a6e3a1;
+			--ctp-blue: #89b4fa; --ctp-lavender: #b4befe;
+			--ctp-green: #a6e3a1; --ctp-yellow: #f9e2af; --ctp-red: #f38ba8;
 			--ctp-accent-from: #89b4fa; --ctp-accent-to: #74c7ec;
 			--ctp-accent-hover-from: #b4befe; --ctp-accent-hover-to: #89b4fa;
-			--ctp-on-accent: #11111b; --ctp-light-fg: #11111b;
+			--ctp-on-accent: #11111b;
 			--ctp-blue-ink: #89b4fa; --ctp-lavender-ink: #b4befe; --ctp-green-ink: #a6e3a1;
 			--ctp-yellow-ink: #f9e2af; --ctp-red-ink: #f38ba8;
-			--ctp-body: #a6adc8; --ctp-muted: #9399b2; --ctp-placeholder: #7f849c;
+			--ctp-body: #a6adc8; --ctp-muted: #969cb5; --ctp-placeholder: #8388a1;
+			--ctp-selection-bg: rgba(137, 180, 250, 0.30);
+			--ctp-glow-blue: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(137, 180, 250, 0.10), transparent 62%);
+			--ctp-glow-green: radial-gradient(ellipse 55% 45% at 95% 100%, rgba(166, 227, 161, 0.07), transparent 60%);
+			--ctp-grid-line: rgba(205, 214, 244, 0.03);
+			--ctp-brand-bg: radial-gradient(circle at 30% 20%, rgba(137, 180, 250, 0.35), rgba(24, 24, 37, 0.90));
+			--ctp-brand-highlight: rgba(205, 214, 244, 0.08);
+			--ctp-backdrop: rgba(17, 17, 27, 0.60);
+			--ctp-shadow-color: rgba(17, 17, 27, 0.45);
+			--ctp-shadow-card: rgba(17, 17, 27, 0.65);
 		}
 		html[data-theme="macchiato"] {
 			color-scheme: dark;
 			--ctp-crust: #181926; --ctp-mantle: #1e2030; --ctp-base: #24273a;
-			--ctp-surface0: #363a4f; --ctp-surface1: #494d64; --ctp-surface2: #5b6078;
-			--ctp-overlay0: #6e738d; --ctp-overlay1: #8087a2; --ctp-overlay2: #939ab7;
+			--ctp-surface0: #363a4f; --ctp-surface1: #494d64;
+			--ctp-border-control: #6e738d; --ctp-border-control-hover: #8087a2;
 			--ctp-subtext0: #a5adcb; --ctp-subtext1: #b8c0e0; --ctp-text: #cad3f5;
-			--ctp-blue: #8aadf4; --ctp-sapphire: #7dc4e4; --ctp-lavender: #b7bdf8;
-			--ctp-green: #a6da95; --ctp-yellow: #eed49f; --ctp-red: #ed8796; --ctp-maroon: #ee99a0;
+			--ctp-blue: #8aadf4; --ctp-lavender: #b7bdf8;
+			--ctp-green: #a6da95; --ctp-yellow: #eed49f; --ctp-red: #ed8796;
 			--ctp-accent-from: #8aadf4; --ctp-accent-to: #7dc4e4;
 			--ctp-accent-hover-from: #b7bdf8; --ctp-accent-hover-to: #8aadf4;
-			--ctp-on-accent: #181926; --ctp-light-fg: #181926;
+			--ctp-on-accent: #181926;
 			--ctp-blue-ink: #8aadf4; --ctp-lavender-ink: #b7bdf8; --ctp-green-ink: #a6da95;
 			--ctp-yellow-ink: #eed49f; --ctp-red-ink: #ed8796;
-			--ctp-body: #a5adcb; --ctp-muted: #939ab7; --ctp-placeholder: #8087a2;
+			--ctp-body: #a5adcb; --ctp-muted: #9da4c0; --ctp-placeholder: #888fa9;
+			--ctp-selection-bg: rgba(138, 173, 244, 0.30);
+			--ctp-glow-blue: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(138, 173, 244, 0.11), transparent 62%);
+			--ctp-glow-green: radial-gradient(ellipse 55% 45% at 95% 100%, rgba(166, 218, 149, 0.08), transparent 60%);
+			--ctp-grid-line: rgba(202, 211, 245, 0.035);
+			--ctp-brand-bg: radial-gradient(circle at 30% 20%, rgba(138, 173, 244, 0.34), rgba(30, 32, 48, 0.90));
+			--ctp-brand-highlight: rgba(202, 211, 245, 0.08);
+			--ctp-backdrop: rgba(24, 25, 38, 0.60);
+			--ctp-shadow-color: rgba(24, 25, 38, 0.48);
+			--ctp-shadow-card: rgba(24, 25, 38, 0.65);
 		}
 		html[data-theme="frappe"] {
 			color-scheme: dark;
 			--ctp-crust: #232634; --ctp-mantle: #292c3c; --ctp-base: #303446;
-			--ctp-surface0: #414559; --ctp-surface1: #51576d; --ctp-surface2: #626880;
-			--ctp-overlay0: #737994; --ctp-overlay1: #838ba7; --ctp-overlay2: #949cbb;
-			--ctp-subtext0: #a5adce; --ctp-subtext1: #b5bfe2; --ctp-text: #c6d0f5;
-			--ctp-blue: #8caaee; --ctp-sapphire: #85c1dc; --ctp-lavender: #babbf1;
-			--ctp-green: #a6d189; --ctp-yellow: #e5c890; --ctp-red: #e78284; --ctp-maroon: #ea999c;
+			--ctp-surface0: #414559; --ctp-surface1: #51576d;
+			--ctp-border-control: #7c829d; --ctp-border-control-hover: #8e94b0;
+			--ctp-subtext0: #aeb6d4; --ctp-subtext1: #b5bfe2; --ctp-text: #c6d0f5;
+			--ctp-blue: #8caaee; --ctp-lavender: #babbf1;
+			--ctp-green: #a6d189; --ctp-yellow: #e5c890; --ctp-red: #e78284;
 			--ctp-accent-from: #8caaee; --ctp-accent-to: #85c1dc;
 			--ctp-accent-hover-from: #babbf1; --ctp-accent-hover-to: #8caaee;
-			--ctp-on-accent: #232634; --ctp-light-fg: #232634;
+			--ctp-on-accent: #232634;
 			--ctp-blue-ink: #96b5f2; --ctp-lavender-ink: #babbf1; --ctp-green-ink: #a6d189;
 			--ctp-yellow-ink: #e5c890; --ctp-red-ink: #f39a9c;
-			--ctp-body: #a5adce; --ctp-muted: #949cbb; --ctp-placeholder: #9098b6;
+			--ctp-body: #aeb6d4; --ctp-muted: #acb3d0; --ctp-placeholder: #959cb9;
+			--ctp-selection-bg: rgba(140, 170, 238, 0.30);
+			--ctp-glow-blue: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(140, 170, 238, 0.12), transparent 62%);
+			--ctp-glow-green: radial-gradient(ellipse 55% 45% at 95% 100%, rgba(166, 209, 137, 0.08), transparent 60%);
+			--ctp-grid-line: rgba(198, 208, 245, 0.04);
+			--ctp-brand-bg: radial-gradient(circle at 30% 20%, rgba(140, 170, 238, 0.32), rgba(41, 44, 60, 0.90));
+			--ctp-brand-highlight: rgba(198, 208, 245, 0.08);
+			--ctp-backdrop: rgba(35, 38, 52, 0.60);
+			--ctp-shadow-color: rgba(35, 38, 52, 0.48);
+			--ctp-shadow-card: rgba(35, 38, 52, 0.65);
 		}
 		html[data-theme="latte"] {
 			color-scheme: light;
 			--ctp-crust: #dce0e8; --ctp-mantle: #e6e9ef; --ctp-base: #eff1f5;
-			--ctp-surface0: #ccd0da; --ctp-surface1: #bcc0cc; --ctp-surface2: #acb0be;
-			--ctp-overlay0: #9ca0b0; --ctp-overlay1: #8c8fa1; --ctp-overlay2: #7c7f93;
-			--ctp-subtext0: #5f6278; --ctp-subtext1: #5c5f77; --ctp-text: #4c4f69;
-			--ctp-blue: #1e66f5; --ctp-sapphire: #209fb5; --ctp-lavender: #7287fd;
-			--ctp-green: #40a02b; --ctp-yellow: #df8e1d; --ctp-red: #d20f39; --ctp-maroon: #e64553;
+			--ctp-surface0: #ccd0da; --ctp-surface1: #bcc0cc;
+			--ctp-border-control: #75788c; --ctp-border-control-hover: #5c5f77;
+			--ctp-subtext0: #4c4f69; --ctp-subtext1: #454860; --ctp-text: #36394e;
+			--ctp-blue: #1e66f5; --ctp-lavender: #7287fd;
+			--ctp-green: #40a02b; --ctp-yellow: #df8e1d; --ctp-red: #d20f39;
 			--ctp-accent-from: #1a5cd8; --ctp-accent-to: #0b6278;
 			--ctp-accent-hover-from: #4c5fd7; --ctp-accent-hover-to: #0b6b84;
-			--ctp-on-accent: #ffffff; --ctp-light-fg: #11111b;
-			--ctp-blue-ink: #184fc0; --ctp-lavender-ink: #394bbf; --ctp-green-ink: #0f6b2b;
+			--ctp-on-accent: #ffffff;
+			--ctp-blue-ink: #184fc0; --ctp-lavender-ink: #394bbf; --ctp-green-ink: #0f6327;
 			--ctp-yellow-ink: #7a4a0a; --ctp-red-ink: #9a1b10;
-			--ctp-body: #5a5d72; --ctp-muted: #55586d; --ctp-placeholder: #5c5f77;
+			--ctp-body: #4c4f69; --ctp-muted: #53566c; --ctp-placeholder: #5e6178;
+			--ctp-selection-bg: rgba(30, 102, 245, 0.20);
+			--ctp-glow-blue: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(30, 102, 245, 0.10), transparent 62%);
+			--ctp-glow-green: radial-gradient(ellipse 55% 45% at 95% 100%, rgba(64, 160, 43, 0.08), transparent 60%);
+			--ctp-grid-line: rgba(76, 79, 105, 0.06);
+			--ctp-brand-bg: radial-gradient(circle at 30% 20%, rgba(30, 102, 245, 0.18), rgba(239, 241, 245, 0.95));
+			--ctp-brand-highlight: rgba(255, 255, 255, 0.70);
+			--ctp-backdrop: rgba(54, 57, 78, 0.35);
+			--ctp-shadow-color: rgba(54, 57, 78, 0.18);
+			--ctp-shadow-card: rgba(54, 57, 78, 0.20);
 		}
 		:root, html[data-density="comfortable"] {
 			--space-card: 1.25rem; --space-card-sm: 1rem;
@@ -86,11 +121,7 @@ templ ThemeStyles() {
 			--control-px: .85rem; --control-py: .65rem;
 			--sidebar-width: 16rem;
 		}
-		html[data-theme="latte"] body {
-			background-image: radial-gradient(ellipse 65% 40% at 18% -8%, rgba(30,102,245,.10), transparent 62%);
-		}
-		select[data-theme-select] option,
-		select[data-density-select] option {
+		select option {
 			background-color: var(--ctp-mantle);
 			color: var(--ctp-text);
 		}

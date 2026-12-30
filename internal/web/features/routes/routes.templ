@@ -65,7 +65,7 @@ templ Page(data model.RoutesData) {
 	<section class="mt-10 border-t border-[var(--ctp-surface0)]/70 pt-9">
 		<div class="mb-4 flex flex-wrap items-end justify-between gap-[var(--gap-grid-sm)]">
 			<div>
-				<h2 class="text-xl font-semibold tracking-tight text-[var(--ctp-text)]" id="routes">Model Routes</h2>
+				<h2 class="scroll-mt-24 text-xl font-semibold tracking-tight text-[var(--ctp-text)]" id="routes">Model Routes</h2>
 				<p class="mt-1 text-sm text-[var(--ctp-body)]">Ordered failover chains and cross-protocol model aliases.</p>
 			</div>
 			<div class="flex w-full items-center gap-2 sm:w-auto">
@@ -122,7 +122,7 @@ templ Page(data model.RoutesData) {
 		</div>
 		if data.Editable {
 			<details class={ shared.PanelClass(false, "group mt-6 p-[var(--space-card)]") }>
-				<summary class="flex items-center justify-between gap-[var(--space-card-sm)]">
+				<summary class="flex cursor-pointer items-center justify-between gap-[var(--space-card-sm)]">
 					<span>
 						<span class="block text-sm font-semibold text-[var(--ctp-text)]">Add route</span>
 						<span class="mt-1 block text-xs font-normal normal-case tracking-normal text-[var(--ctp-muted)]">Define a model alias with an ordered failover chain.</span>

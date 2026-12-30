@@ -16,7 +16,7 @@ templ Page(data model.MITMData) {
 			<div class="mb-6 flex flex-wrap items-end justify-between gap-[var(--space-card-sm)]">
 				<div>
 					<div class={ shared.EyebrowClass }>Workspace</div>
-					<h1 class="mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]" id="mitm">MITM Interception</h1>
+					<h1 class="scroll-mt-24 mt-2 text-2xl font-semibold tracking-tight text-[var(--ctp-text)]" id="mitm">MITM Interception</h1>
 					<p class="mt-1 max-w-[65ch] text-sm text-[var(--ctp-body)]">
 						Intercept IDE HTTPS traffic on
 						<code class={ shared.CodeChipClass }>
@@ -108,7 +108,7 @@ templ Page(data model.MITMData) {
 									@shared.IconTile(shared.Tone(tool.ID == "antigravity", "blue", shared.Tone(tool.ID == "kiro", "yellow", "green"))) {
 										@shared.IconMonitor("h-4 w-4")
 									}
-									<strong class="truncate text-sm font-semibold text-[var(--ctp-text)]">{ tool.Name }</strong>
+									<h2 class="truncate text-sm font-semibold text-[var(--ctp-text)]">{ tool.Name }</h2>
 								</div>
 								@shared.Pill(shared.Tone(tool.DNSActive, "text-[var(--ctp-green-ink)]", "text-[var(--ctp-body)]")) {
 									@shared.Dot(shared.Tone(tool.DNSActive, "ok", ""), "")
@@ -145,20 +145,20 @@ templ Page(data model.MITMData) {
 								}
 							</div>
 
-							<div class="mb-3 grid gap-1.5">
+							<div class="mb-3 grid min-w-0 grid-cols-1 gap-1.5">
 								<div class="text-xs font-medium uppercase tracking-[0.08em] text-[var(--ctp-muted)]">Active mappings</div>
 								if len(tool.Aliases) == 0 {
 									<div class={ shared.EmptyStateSmallClass }>No aliases configured (requests pass through).</div>
 								} else {
 									for _, alias := range tool.Aliases {
-										<div class="flex items-center justify-between gap-2 rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/50 px-2.5 py-1.5 text-xs">
-											<div class="min-w-0 truncate font-mono text-xs text-[var(--ctp-subtext1)]">{ alias.Alias } <span class="text-[var(--ctp-muted)]">-&gt;</span> <span class="text-[var(--ctp-blue-ink)]">{ alias.Target }</span></div>
-											<form class="flex items-center gap-1" hx-post="/admin/mitm/aliases/delete" hx-target="#admin-alerts" hx-swap="innerHTML">
+										<div class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[var(--ctp-surface0)]/50 bg-[var(--ctp-crust)]/50 px-2.5 py-1.5 text-xs">
+											<div class="min-w-0 flex-1 truncate font-mono text-xs text-[var(--ctp-subtext1)]" title={ alias.Alias + " -> " + alias.Target }>{ alias.Alias } <span class="text-[var(--ctp-muted)]">-&gt;</span> <span class="text-[var(--ctp-blue-ink)]">{ alias.Target }</span></div>
+											<form class="flex shrink-0 items-center gap-1" hx-post="/admin/mitm/aliases/delete" hx-confirm={ "Remove alias " + alias.Alias + "?" } hx-target="#admin-alerts" hx-swap="innerHTML">
 												@shared.CSRF(data.CSRF)
 												<input type="hidden" name="tool" value={ tool.ID }/>
 												<input type="hidden" name="alias" value={ alias.Alias }/>
 												@shared.Spinner("removing")
-												<button type="submit" class="rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ctp-red-ink)] transition-colors hover:bg-[var(--ctp-red)]/10 hover:text-[var(--ctp-red-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Remove</button>
+												<button type="submit" class="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ctp-red-ink)] transition-colors hover:bg-[var(--ctp-red)]/10 hover:text-[var(--ctp-red-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 lg:min-h-0">Remove</button>
 											</form>
 										</div>
 									}
@@ -181,7 +181,7 @@ templ Page(data model.MITMData) {
 							</form>
 
 							<details class="group mt-3 border-t border-[var(--ctp-surface0)]/70 pt-3">
-								<summary class="flex items-center justify-between text-xs font-medium text-[var(--ctp-body)] hover:text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden">
+								<summary class="flex cursor-pointer items-center justify-between text-xs font-medium text-[var(--ctp-body)] hover:text-[var(--ctp-subtext1)] [&::-webkit-details-marker]:hidden">
 									<span>Bulk edit aliases</span>
 									@shared.IconChevron("h-3.5 w-3.5 transition-transform group-open:rotate-180")
 								</summary>

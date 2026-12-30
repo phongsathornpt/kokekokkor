@@ -51,7 +51,7 @@ templ SidebarNav(chrome model.Chrome) {
 						}
 						<span>{ item.Label }</span>
 						if item.ShowBadge {
-							<span class={ shared.NavCountClass(item.Current) + shared.Tone(item.BadgeAccent, " text-[var(--ctp-green-ink)]", "") }>{ item.Badge }</span>
+							<span class={ shared.NavCountClass(item.Current, item.BadgeAccent) }>{ item.Badge }</span>
 						} else if item.DotTone != "" {
 							@shared.Dot(item.DotTone, "ml-auto")
 						}

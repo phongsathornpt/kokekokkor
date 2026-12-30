@@ -7,10 +7,11 @@ import (
 
 templ Page(data model.LoginData) {
 	<!DOCTYPE html>
-	<html lang="en" data-theme="mocha" data-density="comfortable" class="dark">
+	<html lang="en" data-theme="mocha" data-density="comfortable" class="scroll-smooth [scrollbar-color:var(--ctp-surface1)_transparent] [scrollbar-width:thin]">
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width,initial-scale=1"/>
+			<meta name="theme-color" content="#11111b"/>
 			<script src="/admin/assets/theme-init.js"></script>
 			@shared.ThemeStyles()
 			if data.Setup {
@@ -24,12 +25,12 @@ templ Page(data model.LoginData) {
 		<body class="m-0 min-h-dvh bg-[var(--ctp-crust)] font-sans text-[var(--ctp-text)] antialiased [text-rendering:optimizeLegibility]">
 			<main class="grid min-h-dvh grid-cols-1 min-[900px]:grid-cols-[1.05fr_.95fr]">
 				<section class="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] p-12 min-[900px]:flex" aria-label="kokekokkor">
-					<div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_15%_0%,rgba(137,180,250,0.14),transparent_62%)]"></div>
-					<div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_45%_at_95%_100%,rgba(166,227,161,0.07),transparent_60%)]"></div>
-					<div class="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(205,214,244,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(205,214,244,0.03)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(ellipse_75%_65%_at_40%_35%,black,transparent_78%)]"></div>
+					<div class="pointer-events-none absolute inset-0 bg-[image:var(--ctp-glow-blue)]"></div>
+					<div class="pointer-events-none absolute inset-0 bg-[image:var(--ctp-glow-green)]"></div>
+					<div class="pointer-events-none absolute inset-0 bg-[linear-gradient(var(--ctp-grid-line)_1px,transparent_1px),linear-gradient(90deg,var(--ctp-grid-line)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(ellipse_75%_65%_at_40%_35%,black,transparent_78%)]"></div>
 
 					<div class="relative flex items-center gap-[var(--gap-grid-sm)]">
-						<span class={ shared.BrandMarkClass + " h-[38px] w-[38px] rounded-xl shadow-[inset_0_1px_0_rgba(205,214,244,0.10),0_12px_30px_-14px_rgba(137,180,250,0.6)]" } aria-hidden="true">
+						<span class={ shared.BrandMarkClass + " h-[38px] w-[38px] rounded-xl shadow-[inset_0_1px_0_var(--ctp-brand-highlight),0_12px_30px_-14px_color-mix(in_srgb,var(--ctp-blue)_60%,transparent)]" } aria-hidden="true">
 							@shared.IconLogo("h-5 w-5")
 						</span>
 						<span>
@@ -64,8 +65,8 @@ templ Page(data model.LoginData) {
 					</div>
 				</section>
 
-				<section class="relative flex items-center justify-center bg-[radial-gradient(ellipse_70%_45%_at_85%_-5%,rgba(137,180,250,0.08),transparent_60%)] px-5 py-10 min-[900px]:p-12">
-					<div class="absolute right-5 top-5 z-10 min-[900px]:right-8 min-[900px]:top-6">
+				<section class="relative flex items-center justify-center bg-[image:var(--ctp-glow-blue)] px-5 py-10 min-[900px]:p-12">
+					<div class="absolute left-5 right-5 top-5 z-10 min-[900px]:left-auto min-[900px]:right-8 min-[900px]:top-6">
 						@shared.ThemeControls()
 					</div>
 					<div class="w-full max-w-[25rem]">
@@ -86,17 +87,17 @@ templ Page(data model.LoginData) {
 								<p class="mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[var(--ctp-body)]">Choose a password for the admin dashboard. It is stored locally and remembered for future sign-ins.</p>
 							</div>
 
-							<form method="post" action="/admin/setup" class="grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] p-6 shadow-[0_18px_45px_-30px_rgba(17,17,27,0.65)]">
+							<form method="post" action="/admin/setup" class="grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] p-6 shadow-[0_18px_45px_-30px_var(--ctp-shadow-card)]">
 								<div class="grid gap-2">
 									<label for="admin-password" class="text-xs font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">New password</label>
 									<span class="relative flex items-center">
-										<input id="admin-password" type="password" name="password" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required autofocus class="h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15"/>
-										<button type="button" data-toggle-password="admin-password" aria-pressed="false" class="absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Show</button>
+										<input id="admin-password" type="password" name="password" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required autofocus class="h-11 w-full rounded-[.65rem] border border-[var(--ctp-border-control)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-base text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-border-control-hover)] focus-visible:border-[var(--ctp-blue)] focus-visible:bg-[var(--ctp-mantle)] focus-visible:ring-[3px] focus-visible:ring-[var(--ctp-blue)]/20 sm:text-[.85rem]"/>
+										<button type="button" data-toggle-password="admin-password" aria-pressed="false" class="absolute right-1 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 lg:right-2 lg:min-h-0 lg:min-w-0">Show</button>
 									</span>
 								</div>
 								<div class="grid gap-2">
 									<label for="admin-password-confirm" class="text-xs font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">Confirm password</label>
-									<input id="admin-password-confirm" type="password" name="confirm_password" placeholder="Repeat password" minlength="8" autocomplete="new-password" required class="h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15"/>
+									<input id="admin-password-confirm" type="password" name="confirm_password" placeholder="Repeat password" minlength="8" autocomplete="new-password" required class="h-11 w-full rounded-[.65rem] border border-[var(--ctp-border-control)] bg-[var(--ctp-crust)] px-3.5 text-base text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-border-control-hover)] focus-visible:border-[var(--ctp-blue)] focus-visible:bg-[var(--ctp-mantle)] focus-visible:ring-[3px] focus-visible:ring-[var(--ctp-blue)]/20 sm:text-[.85rem]"/>
 								</div>
 								if data.Message != "" {
 									<div class="error rounded-[.6rem] border border-[var(--ctp-red)]/40 bg-[var(--ctp-red)]/10 px-[.8rem] py-[.65rem] text-[.8rem] leading-[1.45] text-[var(--ctp-red-ink)]" role="alert">{ data.Message }</div>
@@ -118,12 +119,12 @@ templ Page(data model.LoginData) {
 								<p class="mb-0 mt-[.6rem] text-[.85rem] leading-[1.6] text-[var(--ctp-body)]">Enter your gateway admin password to manage providers, routes, and MITM.</p>
 							</div>
 
-							<form method="post" action="/admin/login" class="grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] p-6 shadow-[0_18px_45px_-30px_rgba(17,17,27,0.65)]">
+							<form method="post" action="/admin/login" class="grid gap-[1.1rem] rounded-2xl border border-[var(--ctp-surface0)] bg-[var(--ctp-base)] p-6 shadow-[0_18px_45px_-30px_var(--ctp-shadow-card)]">
 								<div class="grid gap-2">
 									<label for="admin-password" class="text-xs font-medium tracking-[.02em] text-[var(--ctp-subtext1)]">Password</label>
 									<span class="relative flex items-center">
-										<input id="admin-password" type="password" name="password" placeholder="Enter admin password" autocomplete="current-password" required autofocus class="h-[2.65rem] w-full rounded-[.65rem] border border-[var(--ctp-surface0)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-[.85rem] text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-surface1)] focus:border-[var(--ctp-blue)] focus:bg-[var(--ctp-mantle)] focus:ring-[3px] focus:ring-[var(--ctp-blue)]/15"/>
-										<button type="button" data-toggle-password="admin-password" aria-pressed="false" class="absolute right-2 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">Show</button>
+										<input id="admin-password" type="password" name="password" placeholder="Enter admin password" autocomplete="current-password" required autofocus class="h-11 w-full rounded-[.65rem] border border-[var(--ctp-border-control)] bg-[var(--ctp-crust)] px-3.5 pr-16 text-base text-[var(--ctp-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--ctp-placeholder)] hover:border-[var(--ctp-border-control-hover)] focus-visible:border-[var(--ctp-blue)] focus-visible:bg-[var(--ctp-mantle)] focus-visible:ring-[3px] focus-visible:ring-[var(--ctp-blue)]/20 sm:text-[.85rem]"/>
+										<button type="button" data-toggle-password="admin-password" aria-pressed="false" class="absolute right-1 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md px-2 py-1 text-[11px] font-medium text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/70 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 lg:right-2 lg:min-h-0 lg:min-w-0">Show</button>
 									</span>
 								</div>
 								if data.Message != "" {

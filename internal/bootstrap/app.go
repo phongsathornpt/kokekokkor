@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
+	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
 	"github.com/phongsathornpt/kokekokkor/internal/domain/provider"
 	"github.com/phongsathornpt/kokekokkor/internal/handler"
 	flatrouter "github.com/phongsathornpt/kokekokkor/internal/router"
@@ -22,13 +23,64 @@ type App struct {
 	server          *http.Server
 	logger          *slog.Logger
 	shutdownTimeout time.Duration
+	startedAt       time.Time
+	listenAddr      string
+	adminEnabled    bool
+	dataDir         string
 	// closeMu guards catalogStore and mitmService: RunListener's deferred Close
 	// races a caller that closes the app itself (tests do this).
-	closeMu      sync.Mutex
-	catalogStore closer
-	mitmService  *usecase.MITMService
-	requestLogs  *usecase.RequestLogService
-	runtime      closer
+	closeMu        sync.Mutex
+	catalogStore   closer
+	catalogService *usecase.CatalogService
+	credentials    *usecase.CredentialService
+	snapshot       domaincatalog.Snapshot
+	tokens         *usecase.CredentialTokenRepository
+	oauthIDs       []string
+	router         *provider.Table
+	mitmService    *usecase.MITMService
+	requestLogs    *usecase.RequestLogService
+	runtime        closer
+}
+
+// LocalServices exposes in-process services for the Bubble Tea TUI and system tray.
+type LocalServices struct {
+	ListenAddr   string
+	AdminEnabled bool
+	DataDir      string
+	StartedAt    time.Time
+	Ready        func() bool
+	Snapshot     domaincatalog.Snapshot
+	Catalog      *usecase.CatalogService
+	Credentials  *usecase.CredentialService
+	Tokens       *usecase.CredentialTokenRepository
+	OAuthIDs     []string
+	MITM         *usecase.MITMService
+	Logs         *usecase.RequestLogService
+}
+
+// Services returns the in-process service handles owned by the App.
+func (a *App) Services() LocalServices {
+	if a == nil {
+		return LocalServices{}
+	}
+	var ready func() bool
+	if a.router != nil {
+		ready = a.router.Ready
+	}
+	return LocalServices{
+		ListenAddr:   a.listenAddr,
+		AdminEnabled: a.adminEnabled,
+		DataDir:      a.dataDir,
+		StartedAt:    a.startedAt,
+		Ready:        ready,
+		Snapshot:     a.snapshot,
+		Catalog:      a.catalogService,
+		Credentials:  a.credentials,
+		Tokens:       a.tokens,
+		OAuthIDs:     a.oauthIDs,
+		MITM:         a.mitmService,
+		Logs:         a.requestLogs,
+	}
 }
 
 const defaultShutdownTimeout = 15 * time.Second
@@ -169,7 +221,33 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	if shutdownTimeout <= 0 {
 		shutdownTimeout = defaultShutdownTimeout
 	}
-	return &App{server: server.HTTP, logger: logger, catalogStore: catalogStore, mitmService: mitmService, requestLogs: requestLogs, runtime: crossProtocol, shutdownTimeout: shutdownTimeout}, nil
+	var catalogSvc *usecase.CatalogService
+	if catalogStore != nil {
+		catalogSvc = usecase.NewCatalogService(catalogStore, func(next domaincatalog.Snapshot) error {
+			nextTargets, nextDefaults, nextRoutes := routingInputs(next, credentials.Snapshot())
+			return router.ReplaceProtocols(nextTargets, nextDefaults, nextRoutes)
+		})
+	}
+	adminEnabled := config.LoadAdmin(cfg).Enabled
+	return &App{
+		server:          server.HTTP,
+		logger:          logger,
+		catalogStore:    catalogStore,
+		catalogService:  catalogSvc,
+		credentials:     credentials,
+		snapshot:        snapshot,
+		tokens:          oauth.tokens,
+		oauthIDs:        oauth.providerIDs,
+		router:          router,
+		mitmService:     mitmService,
+		requestLogs:     requestLogs,
+		runtime:         crossProtocol,
+		shutdownTimeout: shutdownTimeout,
+		startedAt:       time.Now().UTC(),
+		listenAddr:      cfg.HTTP.Addr,
+		adminEnabled:    adminEnabled,
+		dataDir:         cfg.DataDir,
+	}, nil
 }
 
 func (a *App) Run(ctx context.Context) (err error) {
