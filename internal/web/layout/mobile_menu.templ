@@ -27,8 +27,8 @@ templ MobileHeader(chrome model.Chrome) {
 
 templ MobileDrawer(chrome model.Chrome) {
 	<div id="mobile-nav" class="fixed inset-0 z-50 hidden lg:hidden" data-drawer>
-		<div class="absolute inset-0 bg-black/55 backdrop-blur-sm" data-drawer-close></div>
-		<aside class="relative flex h-full w-[min(20rem,86vw)] flex-col border-r border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] shadow-2xl shadow-black/40" role="dialog" aria-modal="true" aria-label="Navigation menu">
+		<div class="absolute inset-0 bg-[var(--ctp-backdrop)] backdrop-blur-sm" data-drawer-close></div>
+		<aside class="relative flex h-full w-[min(20rem,86vw)] flex-col overflow-y-auto overscroll-contain border-r border-[var(--ctp-surface0)] bg-[var(--ctp-mantle)] shadow-2xl shadow-[var(--ctp-shadow-color)]" role="dialog" aria-modal="true" aria-label="Navigation menu">
 			<div class="flex h-[72px] items-center justify-between gap-3 border-b border-[var(--ctp-surface0)]/50 px-5">
 				<div class="flex min-w-0 items-center gap-2.5">
 					<span class={ shared.BrandMarkClass + " h-9 w-9 rounded-xl" } aria-hidden="true">
@@ -39,7 +39,7 @@ templ MobileDrawer(chrome model.Chrome) {
 						<span class="mt-0.5 block truncate text-[11px] uppercase tracking-[0.04em] text-[var(--ctp-muted)]">Gateway administration</span>
 					</span>
 				</div>
-				<button type="button" data-drawer-close aria-label="Close menu" class="rounded-lg p-2 text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/60 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">
+				<button type="button" data-drawer-close aria-label="Close menu" class="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg p-2 text-[var(--ctp-body)] transition-colors hover:bg-[var(--ctp-surface0)]/60 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-4 w-4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
 				</button>
 			</div>

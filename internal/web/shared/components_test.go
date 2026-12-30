@@ -62,3 +62,31 @@ func TestIconIsDecorative(t *testing.T) {
 		t.Errorf("icon = %s", got)
 	}
 }
+
+func TestThemeClassHelpersAvoidConflictsAndHardcodedRGB(t *testing.T) {
+	if strings.Contains(BrandMarkClass, "rgba(") || strings.Contains(BodyClass, "rgba(") {
+		t.Errorf("shared theme classes must use CSS variables instead of hardcoded rgba: brand=%q body=%q", BrandMarkClass, BodyClass)
+	}
+
+	pill := PillClass("border-[var(--ctp-green)]/25 bg-[var(--ctp-green)]/10 text-[var(--ctp-green-ink)]")
+	for _, unwanted := range []string{"border-[var(--ctp-surface0)]", "bg-[var(--ctp-mantle)]/85", "text-[var(--ctp-subtext1)]"} {
+		if strings.Contains(pill, unwanted) {
+			t.Errorf("PillClass kept conflicting default %q in %q", unwanted, pill)
+		}
+	}
+
+	input := FieldInputClass("bg-[var(--ctp-crust)]/55")
+	if strings.Count(input, "bg-[var(--ctp-crust)]") != 1 {
+		t.Errorf("FieldInputClass emitted duplicate bg class: %q", input)
+	}
+
+	empty := EmptyStateClasses("border-[var(--ctp-surface1)]/80 bg-[var(--ctp-base)]/40")
+	if strings.Contains(empty, "border-[var(--ctp-border-control)]") {
+		t.Errorf("EmptyStateClasses kept conflicting border class: %q", empty)
+	}
+
+	count := NavCountClass(true, true)
+	if strings.Contains(count, "text-[var(--ctp-lavender-ink)]") || !strings.Contains(count, "text-[var(--ctp-green-ink)]") {
+		t.Errorf("NavCountClass(true, true) = %q", count)
+	}
+}

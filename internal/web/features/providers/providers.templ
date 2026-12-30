@@ -27,14 +27,14 @@ templ Page(data model.ProvidersData) {
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ctp-muted)]" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.2 4.2"></path></svg>
 				<input id="provider-search" type="search" data-filter-search="providers" placeholder="Search providers..." class={ shared.FieldInputClass("[padding-left:2.25rem] h-10 bg-[var(--ctp-crust)]/55") }/>
 			</div>
-			<div class="grid w-full grid-cols-4 gap-1 rounded-lg border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-base)]/45 p-1 sm:flex sm:w-auto sm:items-center" role="group" aria-label="Filter by protocol">
-				<button type="button" data-filter-protocol="all" aria-pressed="true" class="rounded-md bg-[var(--ctp-blue)]/15 px-2.5 py-1.5 text-xs font-semibold text-[var(--ctp-blue-ink)] transition-colors">All</button>
-				<button type="button" data-filter-protocol="openai" aria-pressed="false" class="rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">OpenAI</button>
-				<button type="button" data-filter-protocol="anthropic" aria-pressed="false" class="rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Anthropic</button>
-				<button type="button" data-filter-protocol="gemini" aria-pressed="false" class="rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)]">Gemini</button>
+			<div class="grid w-full grid-cols-4 gap-2 rounded-lg border border-[var(--ctp-surface0)]/65 bg-[var(--ctp-base)]/45 p-1 sm:flex sm:w-auto sm:items-center sm:gap-1" role="group" aria-label="Filter by protocol">
+				<button type="button" data-filter-protocol="all" aria-pressed="true" class="min-h-[44px] cursor-pointer rounded-md bg-[var(--ctp-blue)]/15 px-2.5 py-1.5 text-xs font-semibold text-[var(--ctp-blue-ink)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 lg:min-h-0">All</button>
+				<button type="button" data-filter-protocol="openai" aria-pressed="false" class="min-h-[44px] cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 lg:min-h-0">OpenAI</button>
+				<button type="button" data-filter-protocol="anthropic" aria-pressed="false" class="min-h-[44px] cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 lg:min-h-0">Anthropic</button>
+				<button type="button" data-filter-protocol="gemini" aria-pressed="false" class="min-h-[44px] cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ctp-body)] transition-colors hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue)]/55 lg:min-h-0">Gemini</button>
 			</div>
 			<div class="relative flex flex-1 items-center sm:flex-none">
-				<select data-filter-status aria-label="Filter by status" class="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-surface0)]/75 bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-xs font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-surface1)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-auto">
+				<select data-filter-status aria-label="Filter by status" class="h-10 min-h-[44px] w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--ctp-border-control)] bg-[var(--ctp-crust)]/55 pl-3 pr-8 text-base font-medium text-[var(--ctp-subtext1)] outline-none transition-colors hover:border-[var(--ctp-border-control-hover)] focus-visible:border-[var(--ctp-blue)] focus-visible:ring-2 focus-visible:ring-[var(--ctp-blue-ink)]/20 sm:w-auto sm:text-xs lg:min-h-0">
 					<option value="all">All statuses</option>
 					<option value="enabled">Enabled</option>
 					<option value="disabled">Disabled</option>
@@ -206,8 +206,8 @@ templ providerRow(data model.ProvidersData, p model.ProviderView) {
 
 templ providerDrawer(data model.ProvidersData) {
 	<div id="provider-drawer" class="fixed inset-0 z-[60] hidden" data-provider-drawer>
-		<div class="absolute inset-0 bg-black/55 backdrop-blur-[2px]" data-close-provider-drawer aria-hidden="true"></div>
-		<aside id="provider-drawer-dialog" role="dialog" aria-modal="true" aria-label="Provider details" tabindex="-1" data-provider-drawer-dialog class="absolute inset-y-0 right-0 flex h-full w-full max-w-[36rem] flex-col border-l border-[var(--ctp-surface0)] bg-[var(--ctp-base)] shadow-2xl shadow-black/40 focus:outline-none">
+		<div class="absolute inset-0 bg-[var(--ctp-backdrop)] backdrop-blur-[2px]" data-close-provider-drawer aria-hidden="true"></div>
+		<aside id="provider-drawer-dialog" role="dialog" aria-modal="true" aria-label="Provider details" tabindex="-1" data-provider-drawer-dialog class="absolute inset-y-0 right-0 flex h-full w-full max-w-[36rem] flex-col border-l border-[var(--ctp-surface0)] bg-[var(--ctp-base)] shadow-2xl shadow-[var(--ctp-shadow-color)] focus:outline-none">
 			if data.Editable {
 				<div id="add-provider-panel" data-provider-drawer-panel class="hidden h-full flex-col">
 					@addProviderPanel(data)
@@ -254,7 +254,7 @@ templ providerEditorPanel(data model.ProvidersData, p model.ProviderView) {
 		</button>
 	</div>
 
-	<div class="flex-1 overflow-y-auto px-5 py-6 sm:px-7">
+	<div class="flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-7">
 		<div class="grid gap-6">
 			if data.Editable {
 				<form class="grid gap-4 border-b border-[var(--ctp-surface0)]/55 pb-6" hx-post="/admin/providers/update" hx-target="#admin-alerts" hx-swap="innerHTML">
@@ -442,7 +442,7 @@ templ addProviderPanel(data model.ProvidersData) {
 			Close
 		</button>
 	</div>
-	<div class="flex-1 overflow-y-auto px-5 py-6 sm:px-7">
+	<div class="flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-7">
 		<form class="grid gap-4" hx-post="/admin/providers" hx-target="#admin-alerts" hx-swap="innerHTML">
 			@shared.CSRF(data.CSRF)
 			<div class="grid gap-3 sm:grid-cols-2">
@@ -511,7 +511,7 @@ templ DeviceOAuth(data model.DeviceOAuthView) {
 					</div>
 				</div>
 				<span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--ctp-blue)]/25 bg-[var(--ctp-base)]/45 px-2 py-0.5 text-[11px] font-medium text-[var(--ctp-blue-ink)]">
-					<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--ctp-blue)]" aria-hidden="true"></span>
+					<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--ctp-blue-ink)] motion-reduce:animate-none" aria-hidden="true"></span>
 					Awaiting approval
 				</span>
 			</div>
@@ -528,7 +528,7 @@ templ DeviceOAuth(data model.DeviceOAuthView) {
 			</div>
 			if data.Message != "" {
 				<p class="flex items-center gap-1.5 text-xs text-[var(--ctp-muted)]" data-device-message>
-					<span class="inline-block h-1.5 w-1.5 flex-none animate-pulse rounded-full bg-[var(--ctp-blue)]" aria-hidden="true"></span>
+					<span class="inline-block h-1.5 w-1.5 flex-none animate-pulse rounded-full bg-[var(--ctp-blue-ink)] motion-reduce:animate-none" aria-hidden="true"></span>
 					{ data.Message }
 				</p>
 			}

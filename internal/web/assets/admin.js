@@ -1,18 +1,43 @@
 const FLASH_KEY = "kokekokkor:admin:flash";
 const THEME_KEY = "kokekokkor:theme";
 const DENSITY_KEY = "kokekokkor:density";
+const THEME_COLORS = {
+  mocha: "#11111b",
+  macchiato: "#181926",
+  frappe: "#232634",
+  latte: "#dce0e8",
+};
+
+function normalizeTheme(theme) {
+  return Object.prototype.hasOwnProperty.call(THEME_COLORS, theme) ? theme : "mocha";
+}
 
 function applyAppearance(theme, density) {
   const root = document.documentElement;
   if (theme) {
-    root.dataset.theme = theme;
-    root.style.colorScheme = theme === "latte" ? "light" : "dark";
+    const resolved = normalizeTheme(theme);
+    root.dataset.theme = resolved;
+    root.style.colorScheme = resolved === "latte" ? "light" : "dark";
+    root.classList.toggle("dark", resolved !== "latte");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", THEME_COLORS[resolved]);
+    }
+  } else {
+    const active = normalizeTheme(root.dataset.theme || "mocha");
+    root.dataset.theme = active;
+    root.style.colorScheme = active === "latte" ? "light" : "dark";
+    root.classList.toggle("dark", active !== "latte");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", THEME_COLORS[active]);
+    }
   }
   if (density) {
     root.dataset.density = density;
   }
   document.querySelectorAll("[data-theme-select]").forEach((select) => {
-    select.value = root.dataset.theme || "mocha";
+    select.value = normalizeTheme(root.dataset.theme || "mocha");
   });
   document.querySelectorAll("[data-density-select]").forEach((select) => {
     select.value = root.dataset.density || "comfortable";
@@ -55,7 +80,7 @@ function clearAlerts() {
 function buildSuccessBanner(message) {
   const wrap = document.createElement("div");
   wrap.className =
-    "rounded-xl border border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/10 p-3.5 text-xs text-[var(--ctp-green-ink)] shadow-2xl shadow-[var(--ctp-crust)]/60";
+    "rounded-xl border border-[var(--ctp-green)]/35 border-l-[3px] border-l-[var(--ctp-green-ink)] bg-[color-mix(in_srgb,var(--ctp-green)_10%,var(--ctp-base)_95%)] p-3.5 text-xs text-[var(--ctp-green-ink)] shadow-2xl shadow-[var(--ctp-shadow-color)] backdrop-blur-md";
   wrap.setAttribute("data-alert-banner", "");
   wrap.setAttribute("data-flash-success", "");
 
@@ -72,7 +97,7 @@ function buildSuccessBanner(message) {
   button.setAttribute("data-dismiss-alert", "");
   button.setAttribute("aria-label", "Dismiss notification");
   button.className =
-    "shrink-0 rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-green-ink)] transition hover:bg-[var(--ctp-green)]/20 hover:text-[var(--ctp-text)]";
+    "inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-md px-1.5 py-0.5 text-base leading-none text-[var(--ctp-green-ink)] transition hover:bg-[var(--ctp-green)]/20 hover:text-[var(--ctp-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ctp-green)]/60 lg:min-h-0 lg:min-w-0";
   button.textContent = "×";
 
   row.append(alert, button);
