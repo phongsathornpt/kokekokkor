@@ -392,10 +392,6 @@ func containsFold(s, lowerSubstr string) bool {
 	return strings.Contains(strings.ToLower(s), lowerSubstr)
 }
 
-func matchesFilter(entry requestlog.Entry, filter requestlog.Filter) bool {
-	return matchesNormalizedFilter(entry, normalizeFilter(filter))
-}
-
 func matchesNormalizedFilter(entry requestlog.Entry, filter requestlog.Filter) bool {
 	if filter.Status != "" && !strings.EqualFold(entry.Status, filter.Status) {
 		return false
