@@ -463,3 +463,81 @@ func TestAdminMITMAliasesAndRootCADownload(t *testing.T) {
 		t.Fatalf("provider test = (%d, %q)", rec.Code, rec.Body.String())
 	}
 }
+
+func TestMITMPassthroughStreamsWithoutBuffering(t *testing.T) {
+	firstChunkArrived := make(chan struct{})
+	var seenBody string
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		buf := make([]byte, len("chunk-1"))
+		if _, err := io.ReadFull(r.Body, buf); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if string(buf) == "chunk-1" {
+			close(firstChunkArrived)
+		}
+		rest, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		seenBody = string(buf) + string(rest)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer upstream.Close()
+
+	upstreamURL, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt := NewMITMPassthrough(nil, "")
+	pt.transport = upstream.Client().Transport.(*http.Transport).Clone()
+
+	h := NewMITMHandler(MITMOptions{Passthrough: pt})
+	pr, pw := io.Pipe()
+	req := httptest.NewRequest(http.MethodPost, "https://"+upstreamURL.Host+"/upload", pr)
+	req.Host = upstreamURL.Host
+	req.ContentLength = -1
+	rec := httptest.NewRecorder()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		h.ServeHTTP(rec, req)
+	}()
+
+	if _, err := pw.Write([]byte("chunk-1")); err != nil {
+		t.Fatal(err)
+	}
+	// If MITMHandler called ReplayBody to buffer until EOF, upstream would never
+	// receive chunk-1 before pw.Close().
+	<-firstChunkArrived
+	if _, err := pw.Write([]byte("-chunk-2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := pw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+
+	if rec.Code != http.StatusOK || seenBody != "chunk-1-chunk-2" {
+		t.Fatalf("status=%d seenBody=%q body=%q", rec.Code, seenBody, rec.Body.String())
+	}
+}
+
+func TestKiroExtractThinkingSplitTags(t *testing.T) {
+	var state kiroStreamState
+	if think, plain := state.extractThinking("plain text without tags"); think != "" || plain != "plain text without tags" {
+		t.Fatalf("plain = (%q, %q)", think, plain)
+	}
+	if think, plain := state.extractThinking("before <think>part1</thi"); think != "" || plain != "before" {
+		t.Fatalf("chunk1 = (%q, %q)", think, plain)
+	}
+	if think, plain := state.extractThinking("nk> after"); think != "part1" || plain != "after" {
+		t.Fatalf("chunk2 = (%q, %q)", think, plain)
+	}
+	if think, plain := state.extractThinking("next <thinking>deep</thinking> done"); think != "deep" || plain != "nextdone" {
+		t.Fatalf("inline = (%q, %q)", think, plain)
+	}
+}

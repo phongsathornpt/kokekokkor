@@ -40,11 +40,13 @@ func (s *Store) LoadResponse(ctx context.Context, id string) (responsestate.Reco
 	return responsestate.Record{
 		Messages:    messages,
 		Continuable: continuable != 0,
-		Payload:     append([]byte(nil), payload...),
+		Payload:     payload,
 		Status:      status,
 		ExpiresAt:   expiresAt,
 	}, nil
 }
+
+const responseStatePruneInterval = 64
 
 func (s *Store) SaveResponse(ctx context.Context, id string, record responsestate.Record) error {
 	if id == "" {
@@ -82,8 +84,10 @@ func (s *Store) SaveResponse(ctx context.Context, id string, record responsestat
 	`, id, encoded, continuable, payload, status, expiresAt.Unix()); err != nil {
 		return fmt.Errorf("save response state %q: %w", id, err)
 	}
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM response_states WHERE expires_at <= ?`, time.Now().Unix()); err != nil {
-		return fmt.Errorf("prune expired response states: %w", err)
+	if s.responseWrites.Add(1)%responseStatePruneInterval == 0 {
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM response_states WHERE expires_at <= ?`, time.Now().Unix()); err != nil {
+			return fmt.Errorf("prune expired response states: %w", err)
+		}
 	}
 	return nil
 }

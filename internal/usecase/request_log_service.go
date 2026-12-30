@@ -175,8 +175,10 @@ func (s *RequestLogService) Record(entry requestlog.Entry) {
 		}
 	}
 	if s.archiveCh != nil {
+		// entry.Route was already cloned above and is never mutated after
+		// entering the ring, so archiveLoop can safely share the slice.
 		select {
-		case s.archiveCh <- cloneEntry(entry):
+		case s.archiveCh <- entry:
 		default:
 		}
 	}
@@ -277,6 +279,7 @@ func (s *RequestLogService) GetArchived(ctx context.Context, id string) (request
 }
 
 func snapshotFromEntries(entries []requestlog.Entry, filter requestlog.Filter, version uint64) requestlog.Snapshot {
+	filter = normalizeFilter(filter)
 	limit := filter.Limit
 	if limit <= 0 {
 		limit = defaultRequestLogLimit
@@ -311,7 +314,7 @@ func snapshotFromEntries(entries []requestlog.Entry, filter requestlog.Filter, v
 	var durationCount int
 	matched := 0
 	for _, entry := range entries {
-		if !matchesFilter(entry, filter) {
+		if !matchesNormalizedFilter(entry, filter) {
 			continue
 		}
 		result.Stats.Total++
@@ -337,7 +340,7 @@ func snapshotFromEntries(entries []requestlog.Entry, filter requestlog.Filter, v
 		}
 		matched++
 		if len(result.Entries) < limit {
-			result.Entries = append(result.Entries, cloneEntry(entry))
+			result.Entries = append(result.Entries, entry)
 		}
 	}
 	if durationCount > 0 {
@@ -389,8 +392,7 @@ func containsFold(s, lowerSubstr string) bool {
 	return strings.Contains(strings.ToLower(s), lowerSubstr)
 }
 
-func matchesFilter(entry requestlog.Entry, filter requestlog.Filter) bool {
-	filter = normalizeFilter(filter)
+func matchesNormalizedFilter(entry requestlog.Entry, filter requestlog.Filter) bool {
 	if filter.Status != "" && !strings.EqualFold(entry.Status, filter.Status) {
 		return false
 	}

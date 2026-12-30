@@ -13,8 +13,9 @@ import (
 )
 
 type Store struct {
-	db        *sql.DB
-	logWrites atomic.Uint64
+	db             *sql.DB
+	logWrites      atomic.Uint64
+	responseWrites atomic.Uint64
 }
 
 func Open(ctx context.Context, dsn string) (*Store, error) {

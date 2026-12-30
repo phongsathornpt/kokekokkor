@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"os"
+	"sync"
 	"testing"
 )
 
@@ -64,5 +65,32 @@ func TestEnsureRootCAAndLeafSigning(t *testing.T) {
 		Roots:   roots,
 	}); err != nil {
 		t.Fatalf("leaf certificate verification failed: %v", err)
+	}
+}
+
+func TestHostMintLocksReleaseWhenIdle(t *testing.T) {
+	mgr := NewManager(t.TempDir())
+	var entered int
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			lock := mgr.acquireHostLock("a.example.com")
+			lock.mu.Lock()
+			entered++
+			lock.mu.Unlock()
+			mgr.releaseHostLock("a.example.com", lock)
+		}()
+	}
+	wg.Wait()
+	if entered != 8 {
+		t.Fatalf("expected 8 lock acquisitions, got %d", entered)
+	}
+	mgr.mintMu.Lock()
+	remaining := len(mgr.mintLock)
+	mgr.mintMu.Unlock()
+	if remaining != 0 {
+		t.Fatalf("expected idle host locks to be released, got %d", remaining)
 	}
 }

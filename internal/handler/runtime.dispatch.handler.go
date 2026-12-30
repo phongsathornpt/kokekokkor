@@ -368,16 +368,78 @@ func (b *responsesEventBuffer) Append(event llm.StreamEvent) error {
 	if len(b.events) >= maxBufferedResponsesEvents {
 		return fmt.Errorf("buffered Responses stream exceeds %d events", maxBufferedResponsesEvents)
 	}
-	encoded, err := json.Marshal(event)
-	if err != nil {
-		return fmt.Errorf("measure buffered Responses stream event: %w", err)
-	}
-	if len(encoded) > maxBufferedResponsesBytes-b.bytes {
+	size := estimateStreamEventBytes(event)
+	if size > maxBufferedResponsesBytes-b.bytes {
 		return fmt.Errorf("buffered Responses stream exceeds %d bytes", maxBufferedResponsesBytes)
 	}
 	b.events = append(b.events, event)
-	b.bytes += len(encoded)
+	b.bytes += size
 	return nil
+}
+
+// estimateStreamEventBytes approximates the JSON-encoded size of a StreamEvent
+// without allocating a marshaled buffer per streamed token.
+func estimateStreamEventBytes(event llm.StreamEvent) int {
+	n := 64 + len(event.Type) + len(event.ResponseID) + len(event.Model) +
+		len(event.TextDelta) + len(event.AudioDelta) + len(event.AudioMediaType) +
+		len(event.ReasoningDelta) + len(event.StopReason) + len(event.StopSequence)
+	if event.ToolCallDelta != nil {
+		n += 32 + len(event.ToolCallDelta.ID) + len(event.ToolCallDelta.Name) + len(event.ToolCallDelta.ArgumentsDelta)
+	}
+	if event.Usage != nil {
+		n += 96
+	}
+	if event.Error != nil {
+		n += 32 + len(event.Error.Code) + len(event.Error.Message) + estimateRawMapBytes(event.Error.Metadata)
+	}
+	n += estimateRawMapBytes(event.Metadata)
+	if event.Block != nil {
+		n += estimateContentBlockBytes(event.Block)
+	}
+	return n
+}
+
+func estimateRawMapBytes(m map[string]json.RawMessage) int {
+	n := 0
+	for k, v := range m {
+		n += len(k) + len(v) + 6
+	}
+	return n
+}
+
+func estimateContentBlockBytes(block llm.ContentBlock) int {
+	switch b := block.(type) {
+	case llm.TextBlock:
+		n := 24 + len(b.Text)
+		for _, c := range b.Citations {
+			n += 32 + len(c.URL) + len(c.Title)
+		}
+		return n
+	case llm.ReasoningBlock:
+		return 24 + len(b.Text) + len(b.Signature) + len(b.RedactedData) + estimateRawMapBytes(b.Metadata)
+	case llm.ToolCallBlock:
+		return 32 + len(b.ID) + len(b.Name) + len(b.Arguments)
+	case llm.ImageBlock:
+		return 32 + len(b.Source.MediaType) + len(b.Source.Data) + len(b.Source.URL) + len(b.Source.FileID) + len(b.AltText)
+	case llm.DocumentBlock:
+		return 32 + len(b.Source.MediaType) + len(b.Source.Data) + len(b.Source.URL) + len(b.Source.FileID) + len(b.Name) + len(b.Context)
+	case llm.ToolResultBlock:
+		n := 32 + len(b.ToolCallID) + len(b.Name)
+		for _, nested := range b.Content {
+			n += estimateContentBlockBytes(nested)
+		}
+		return n
+	case llm.WebSearchCallBlock:
+		n := 24
+		for _, q := range b.Queries {
+			n += len(q) + 4
+		}
+		return n
+	case llm.AudioBlock:
+		return 24 + len(b.MediaType)
+	default:
+		return 64
+	}
 }
 func (b *responsesEventBuffer) Events() []llm.StreamEvent {
 	return b.events

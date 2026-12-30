@@ -29,6 +29,11 @@ const (
 	maxLeafCacheSize = 256
 )
 
+type hostMintLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
 // Manager owns the MITM Root CA on disk and caches dynamically signed leaf
 // certificates in memory for TLS SNI handshakes.
 type Manager struct {
@@ -41,7 +46,7 @@ type Manager struct {
 	leaves map[string]*tls.Certificate
 
 	mintMu   sync.Mutex
-	mintLock map[string]*sync.Mutex
+	mintLock map[string]*hostMintLock
 }
 
 // NewManager creates a certificate manager storing CA files under dir.
@@ -49,7 +54,7 @@ func NewManager(dir string) *Manager {
 	return &Manager{
 		dir:      dir,
 		leaves:   make(map[string]*tls.Certificate),
-		mintLock: make(map[string]*sync.Mutex),
+		mintLock: make(map[string]*hostMintLock),
 	}
 }
 
@@ -222,9 +227,12 @@ func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, 
 	}
 	m.mu.RUnlock()
 
-	hostLock := m.lockForHost(serverName)
-	hostLock.Lock()
-	defer hostLock.Unlock()
+	hostLock := m.acquireHostLock(serverName)
+	hostLock.mu.Lock()
+	defer func() {
+		hostLock.mu.Unlock()
+		m.releaseHostLock(serverName, hostLock)
+	}()
 
 	now = time.Now()
 	m.mu.RLock()
@@ -273,22 +281,28 @@ func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, 
 	return leaf, nil
 }
 
-func (m *Manager) lockForHost(host string) *sync.Mutex {
+func (m *Manager) acquireHostLock(host string) *hostMintLock {
 	m.mintMu.Lock()
 	defer m.mintMu.Unlock()
 	if m.mintLock == nil {
-		m.mintLock = make(map[string]*sync.Mutex)
+		m.mintLock = make(map[string]*hostMintLock)
 	}
-	lock, ok := m.mintLock[host]
+	entry, ok := m.mintLock[host]
 	if !ok {
-		if len(m.mintLock) >= maxLeafCacheSize*2 {
-			// Cap the per-host lock map; only unused/evicted hosts are recreated.
-			clear(m.mintLock)
-		}
-		lock = &sync.Mutex{}
-		m.mintLock[host] = lock
+		entry = &hostMintLock{}
+		m.mintLock[host] = entry
 	}
-	return lock
+	entry.refs++
+	return entry
+}
+
+func (m *Manager) releaseHostLock(host string, entry *hostMintLock) {
+	m.mintMu.Lock()
+	entry.refs--
+	if entry.refs == 0 && m.mintLock[host] == entry {
+		delete(m.mintLock, host)
+	}
+	m.mintMu.Unlock()
 }
 
 // TLSConfig returns a server TLS configuration backed by GetCertificate.

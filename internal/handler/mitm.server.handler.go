@@ -53,6 +53,18 @@ func (h *MITMHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	isLocal := strings.EqualFold(r.Header.Get("X-Request-Source"), "local")
+	tool, toolOK := domainmitm.ToolForHost(r.Host)
+	isChat := toolOK && domainmitm.IsChatRequest(tool, r.URL.Path, r.Header)
+	shouldDump := h.opts.DebugDump && h.opts.DumpDir != "" && !domainmitm.IsDumpBlacklisted(r.URL.RequestURI())
+
+	// Fast-path passthrough: stream non-intercepted requests directly without
+	// buffering up to MaxReplayBodyBytes (or inflating gzip) in RAM.
+	if !shouldDump && (isLocal || !isChat) && tool != domainmitm.ToolAntigravity {
+		h.passthrough(w, r, nil)
+		return
+	}
+
 	body, err := ReplayBody(r)
 	if err != nil {
 		writeMITMError(w, http.StatusRequestEntityTooLarge, "mitm_error", err.Error())
@@ -68,17 +80,11 @@ func (h *MITMHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.opts.DebugDump && h.opts.DumpDir != "" && !domainmitm.IsDumpBlacklisted(r.URL.RequestURI()) {
+	if shouldDump {
 		h.dumpRequest(r, body)
 	}
 
-	if strings.EqualFold(r.Header.Get("X-Request-Source"), "local") {
-		h.passthrough(w, r, body)
-		return
-	}
-
-	tool, ok := domainmitm.ToolForHost(r.Host)
-	if !ok || !domainmitm.IsChatRequest(tool, r.URL.Path, r.Header) {
+	if isLocal || !isChat {
 		h.passthrough(w, r, body)
 		return
 	}
