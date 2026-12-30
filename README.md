@@ -96,13 +96,23 @@ If `KOKEKOKKOR_API_KEY` is set, include `Authorization: Bearer <key>` on request
 info, and the MITM helpers:
 
 ```bash
-kokekokkor                                                  # start the gateway (same as `kokekokkor serve`)
-kokekokkor serve --host 127.0.0.1 --port 8080               # explicit listen flags
+kokekokkor                                                  # interactive TTY: gateway + TUI (non-TTY: server JSON logs)
+kokekokkor serve --host 127.0.0.1 --port 8080               # server-only mode with explicit listen flags
+kokekokkor tui                                              # start gateway + Bubble Tea TUI
+kokekokkor tui --attach http://127.0.0.1:8080               # attach TUI to a running local gateway
+kokekokkor tray                                             # run gateway in the system tray / menu bar
+kokekokkor --tray                                           # same as `kokekokkor tray`
 kokekokkor status                                           # probe /health/version + /health/ready
 kokekokkor status --url http://127.0.0.1:8080 --json
 kokekokkor version
 kokekokkor --version                                        # same output, root flag
 ```
+
+**Interactive TUI & System Tray** — built with pure Go (`CGO_ENABLED=0`):
+- **TUI tabs (`1`–`5`)**: Overview, Live Logs, Providers (toggle / set masked API key), Routes (add / edit / delete), and MITM (start/stop, trust Root CA, toggle per-tool DNS).
+- **Quick actions**: `w` opens the Admin Web UI, `h` hides to tray (keeps the server running in-process on macOS; spawns a detached `kokekokkor tray` on Windows/Linux), and `q` quits.
+- **Attach auth**: `kokekokkor tui --attach` authenticates with `<dataDir>/auth/cli-secret` (`0600`) via an HMAC-derived `X-Kokekokkor-CLI-Token` header restricted strictly to loopback callers (`127.0.0.1` / `::1`).
+- **Tray icons**: canonical SVGs live in `internal/platform/tray/assets/`; regenerate embedded PNG/ICO files with `make tray-icons`.
 
 `kokekokkor status` exits `0` only when `/health/ready` reports `ready`:
 

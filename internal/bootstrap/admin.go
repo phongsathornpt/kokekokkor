@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/phongsathornpt/kokekokkor/internal/config"
 	domaincatalog "github.com/phongsathornpt/kokekokkor/internal/domain/catalog"
@@ -35,10 +37,11 @@ func resolveAdminHandlerWithLogs(cfg config.Config, snapshot domaincatalog.Snaps
 		}
 	}
 
+	var catalog *usecase.CatalogService
 	var adminHandler http.Handler
 	var err error
 	if store != nil {
-		catalog := usecase.NewCatalogService(store, func(next domaincatalog.Snapshot) error {
+		catalog = usecase.NewCatalogService(store, func(next domaincatalog.Snapshot) error {
 			nextTargets, defaults, routes := routingInputs(next, credentials.Snapshot())
 			return router.ReplaceProtocols(nextTargets, defaults, routes)
 		})
@@ -49,11 +52,11 @@ func resolveAdminHandlerWithLogs(cfg config.Config, snapshot domaincatalog.Snaps
 	if err != nil {
 		return nil, err
 	}
+	var mitmAdmin handler.MITMAdmin
+	if len(mitmAdmins) > 0 {
+		mitmAdmin = mitmAdmins[0]
+	}
 	if requestLogs != nil {
-		var mitmAdmin handler.MITMAdmin
-		if len(mitmAdmins) > 0 {
-			mitmAdmin = mitmAdmins[0]
-		}
 		loadSnapshot := func(ctx context.Context) (domaincatalog.Snapshot, error) {
 			if store != nil {
 				return store.Load(ctx)
@@ -76,5 +79,37 @@ func resolveAdminHandlerWithLogs(cfg config.Config, snapshot domaincatalog.Snaps
 	if oauth.handler != nil {
 		protected.Handle("POST /admin/oauth/{provider}/start", oauth.handler)
 	}
-	return handler.NewSessionAuth(adminPassword, adminConfig.SessionTTL, protected, passwordStore), nil
+	sessionHandler := handler.NewSessionAuth(adminPassword, adminConfig.SessionTTL, protected, passwordStore)
+
+	cliTokens := usecase.NewCLITokenService(cfg.DataDir)
+	if cliTokens == nil {
+		return sessionHandler, nil
+	}
+	if _, err := cliTokens.EnsureToken(); err != nil {
+		return nil, err
+	}
+	var catalogEditor handler.CatalogEditor
+	if catalog != nil {
+		catalogEditor = catalog
+	}
+	cliHandler := handler.NewCLIAdminHandler(handler.CLIAdminConfig{
+		Verifier:    cliTokens,
+		Snapshot:    snapshot,
+		Catalog:     catalogEditor,
+		Credentials: credentials,
+		Tokens:      oauth.tokens,
+		OAuthIDs:    oauth.providerIDs,
+		MITM:        mitmAdmin,
+		Logs:        requestLogs,
+		Ready:       router.Ready,
+		ListenAddr:  cfg.HTTP.Addr,
+		StartedAt:   time.Now().UTC(),
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, handler.CLIAPIPrefix) {
+			cliHandler.ServeHTTP(w, r)
+			return
+		}
+		sessionHandler.ServeHTTP(w, r)
+	}), nil
 }

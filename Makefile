@@ -2,10 +2,13 @@ APP := kokekokkor
 FUZZ_TIME ?= 10s
 TEMPL ?= $(shell which templ 2>/dev/null || echo $(HOME)/go/bin/templ)
 
-.PHONY: run dev test race fuzz modcheck vet lint build templ api-lint api-docs perf-admin release-snapshot
+.PHONY: run dev test race fuzz modcheck vet lint build templ tray-icons api-lint api-docs perf-admin release-snapshot
 
 templ:
 	$(TEMPL) generate -path ./internal/web
+
+tray-icons:
+	./scripts/gen-tray-icons.sh
 
 run: templ
 	go run ./cmd/kokekokkor
